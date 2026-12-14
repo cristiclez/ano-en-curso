@@ -5,6 +5,9 @@ import { GRUPOS, SECCIONES } from './secciones.js';
 import { icono } from './iconos.js';
 import { datos, alCambiar } from './store.js';
 import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
+import { aplicarTema } from './tema.js';
+
+aplicarTema(); // claro u oscuro; y sigue al dispositivo si está en Automático
 
 const app = document.getElementById('app');
 const menu = document.getElementById('menu');

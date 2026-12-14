@@ -19,6 +19,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    // Tema antes de pintar, para que no haya un destello claro de noche (lo mismo que js/tema.js).
+    (function () {
+      var t = localStorage.getItem('ano-en-curso:tema') || 'auto';
+      var oscuro = t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+      if (oscuro) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1B1618');
+    })();
+  </script>
 </head>
 <body>
   <div class="app" id="app">

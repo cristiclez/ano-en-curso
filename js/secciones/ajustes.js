@@ -4,6 +4,7 @@
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
+import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 
 const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'horario', 'repetidas', 'revisiones'];
@@ -86,6 +87,14 @@ function html() {
           </div>
           <p class="nota-pie">Sale en el saludo de Inicio y abajo en el menú.</p>
         </form>
+      </section>
+
+      <section class="tarjeta">
+        <h2 class="tarjeta__titulo" id="titulo-apariencia">Apariencia</h2>
+        <div class="filtros" role="group" aria-labelledby="titulo-apariencia">
+          ${TEMAS.map((t) => `<button class="filtro" type="button" data-elegir-tema="${t.id}" aria-pressed="${t.id === temaElegido()}">${t.nombre}</button>`).join('')}
+        </div>
+        <p class="nota-pie">Automático sigue a tu móvil o tu ordenador: si ellos se ponen oscuros por la noche, la app también. Se elige en cada dispositivo por separado.</p>
       </section>
 
       <section class="tarjeta" id="tarjeta-cuenta">
@@ -195,6 +204,13 @@ export default {
     });
 
     lienzo.addEventListener('click', async (e) => {
+      const tema = e.target.closest('[data-elegir-tema]');
+      if (tema) {
+        elegirTema(tema.dataset.elegirTema);
+        aviso = null;
+        pintar(`[data-elegir-tema="${tema.dataset.elegirTema}"]`);
+        return;
+      }
       if (e.target.closest('[data-salir]')) {
         if (!confirm('¿Cerrar sesión? Tus datos se quedan en este dispositivo, pero dejarán de sincronizarse.')) return;
         await salir();
