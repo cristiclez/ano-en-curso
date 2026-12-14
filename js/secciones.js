@@ -23,6 +23,7 @@ const seccion = (id, nombre, icono, grupo, mostrar = null) => ({
 export const SECCIONES = [
   seccion('inicio', 'Inicio', 'casa', 'Cada día'),
   seccion('planner', 'Planner diario', 'calendario', 'Cada día'),
+  seccion('calendario', 'Mi calendario', 'mes', 'Cada día'),
   seccion('horario', 'Mi horario', 'reloj', 'Cada día'),
   seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),

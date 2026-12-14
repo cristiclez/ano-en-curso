@@ -21,6 +21,11 @@ import {
 
 // Día elegido. Se recuerda mientras la app siga abierta.
 let elegido = hoyISO();
+
+// Para abrir el Planner en un día concreto (lo usa «Mi calendario»).
+export function abrirDia(iso) {
+  elegido = iso;
+}
 let propuesta = null; // resultado de «Organizar mi semana», a la espera de aceptarlo
 let modo = 'semana'; // 'semana' (Organizar mi semana) o 'hoy' (Reorganizar lo que queda de hoy)
 let mensaje = '';

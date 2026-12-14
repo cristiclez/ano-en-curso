@@ -45,7 +45,9 @@
   /* Formas */
   --radio: 14px;
   --radio-peque: 9px;
-  --sombra: 0 1px 2px rgba(60, 30, 30, 0.04), 0 4px 16px rgba(60, 30, 30, 0.04);
+  /* Tarjetas con relieve (pedido el 14-12-2026, inspirado en sus capturas) */
+  --sombra: 0 1px 2px rgba(60, 30, 30, 0.06), 0 6px 18px rgba(60, 30, 30, 0.07), 0 16px 32px -16px rgba(60, 30, 30, 0.16);
+  --sombra-peque: 0 1px 2px rgba(60, 30, 30, 0.07), 0 3px 8px rgba(60, 30, 30, 0.06);
   --ancho-lateral: 248px;
 
   /* Detalles de superficie (cambian en el modo oscuro, al final del archivo) */
@@ -272,8 +274,10 @@ body {
 .tarjeta__titulo {
   margin: 0;
   font-family: var(--serif);
-  font-size: 19px;
-  font-weight: 400;
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-caps: small-caps; /* títulos en versalitas */
+  letter-spacing: 0.03em;
 }
 
 .enlace-suave {
@@ -437,8 +441,9 @@ body {
 }
 .cifra {
   padding: 14px 16px;
-  border: 1px solid rgba(var(--sobre-pastel), 0.05);
+  border: 1px solid rgba(var(--sobre-pastel), 0.06);
   border-radius: var(--radio);
+  box-shadow: var(--sombra-peque);
 }
 .cifra__etiqueta {
   margin: 0;
@@ -1673,7 +1678,8 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   --lila-fuerte: #C3A6CD;
   --melocoton-fuerte: #ECAC88;
 
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3), 0 16px 32px -16px rgba(0, 0, 0, 0.5);
+  --sombra-peque: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.25);
 
   --blanco: #2C2528;
   --campo: #2A2326;
@@ -1808,4 +1814,37 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   .cal__num { font-size: 13px; }
   .marca-dia { width: 6px; height: 6px; }
   .cal__leyenda { font-size: 11.5px; }
+}
+
+/* Relieve de botones (pedido el 14-12-2026) */
+.boton { box-shadow: var(--sombra-peque); }
+.tarjeta { border-color: var(--linea-fuerte); }
+.cal__dia { box-shadow: 0 1px 2px rgba(60, 30, 30, 0.05); }
+
+/* =========================================================
+   MI CALENDARIO: el mes de un vistazo (usa las piezas .cal__ de Nosotros)
+   ========================================================= */
+.mi-calendario {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.marca-dia--pendiente { background: var(--granate); }
+.marca-dia--hecho { background: var(--verde-fuerte); }
+.marca-dia--cita { background: var(--lila-fuerte); }
+.cal__pie { display: flex; justify-content: space-between; gap: 4px; margin-top: auto; font-size: 10.5px; color: var(--tinta-tenue); }
+.cal__habitos { color: var(--verde-fuerte); font-weight: 600; }
+.cal__dia--viaje { background: var(--rayado-1); }
+.resumen-tarea { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--radio-peque); }
+.resumen-tarea--hecha { color: var(--tinta-tenue); text-decoration: line-through; }
+.resumen-sin-hora { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.resumen-sin-hora small { color: var(--tinta-tenue); }
+.resumen-habitos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.mi-calendario .lista-tareas { margin-bottom: 12px; }
+@media (max-width: 1100px) {
+  .mi-calendario { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .cal__pie { font-size: 9.5px; }
 }
