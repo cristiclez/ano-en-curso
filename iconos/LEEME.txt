@@ -1,0 +1,5 @@
+Iconos de la app (los genera un pequeño script de Python; no hace falta tocarlos).
+icono-192.png / icono-512.png   → icono normal (esquinas redondeadas)
+icono-maskable-512.png          → Android, que lo recorta con su propia forma
+apple-touch-icon.png            → iPhone
+favicon.png                     → pestaña del navegador

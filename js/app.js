@@ -1,0 +1,145 @@
+// Arranque de la app: dibuja la barra lateral y muestra la
+// sección que indica la dirección (por ejemplo #/habitos).
+
+import { GRUPOS, SECCIONES } from './secciones.js';
+import { icono } from './iconos.js';
+import { datos, alCambiar } from './store.js';
+import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
+
+const app = document.getElementById('app');
+const menu = document.getElementById('menu');
+const lateral = document.getElementById('lateral');
+const contenido = document.getElementById('contenido');
+const velo = document.getElementById('velo');
+const botonMenu = document.getElementById('abrir-menu');
+const esMovil = window.matchMedia('(max-width: 860px)');
+
+// Rellena los huecos <span data-icono="..."> del HTML.
+document.querySelectorAll('[data-icono]').forEach((el) => {
+  el.outerHTML = icono(el.dataset.icono);
+});
+
+// ---------- Barra lateral ----------
+
+function pintarMenu() {
+  menu.innerHTML = GRUPOS.map((grupo) => {
+    const enlaces = SECCIONES.filter((s) => s.grupo === grupo)
+      .map((s) => `
+        <a class="menu__enlace" href="#/${s.id}" data-id="${s.id}">
+          ${icono(s.icono)}<span>${s.nombre}</span>
+        </a>`)
+      .join('');
+    return enlaces ? `<p class="menu__grupo">${grupo}</p>${enlaces}` : '';
+  }).join('');
+}
+
+// ---------- Menú desplegable en el móvil ----------
+
+function abrirMenu(abrir) {
+  app.classList.toggle('menu-abierto', abrir);
+  velo.hidden = !abrir;
+  botonMenu.setAttribute('aria-expanded', String(abrir));
+  actualizarAccesoMenu();
+  if (abrir) menu.querySelector('[aria-current="page"]')?.focus();
+}
+
+// En el móvil, con el menú cerrado, sus enlaces no deben poder recibir el foco.
+function actualizarAccesoMenu() {
+  lateral.inert = esMovil.matches && !app.classList.contains('menu-abierto');
+}
+
+botonMenu.addEventListener('click', () => abrirMenu(!app.classList.contains('menu-abierto')));
+velo.addEventListener('click', () => abrirMenu(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && app.classList.contains('menu-abierto')) {
+    abrirMenu(false);
+    botonMenu.focus();
+  }
+});
+esMovil.addEventListener('change', () => abrirMenu(false));
+
+// ---------- Mostrar la sección elegida ----------
+
+let turno = 0;
+
+async function mostrarSeccion({ mantenerScroll = false } = {}) {
+  const id = location.hash.replace(/^#\/?/, '') || 'inicio';
+  const seccion = SECCIONES.find((s) => s.id === id) || SECCIONES[0];
+  const miTurno = ++turno;
+
+  menu.querySelectorAll('.menu__enlace').forEach((a) => {
+    if (a.dataset.id === seccion.id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  document.title = `${seccion.nombre} · Año en curso`;
+
+  try {
+    const modulo = await import(`./secciones/${seccion.id}.js`);
+    if (miTurno !== turno) return; // se eligió otra sección mientras cargaba
+    // Cada sección se dibuja en un "lienzo" nuevo, así no se mezclan sus eventos.
+    const lienzo = document.createElement('div');
+    lienzo.className = `seccion seccion--${seccion.id}`;
+    contenido.replaceChildren(lienzo);
+    modulo.default.render(lienzo);
+  } catch (error) {
+    console.error(error);
+    contenido.innerHTML = '<p>No se ha podido cargar esta sección.</p>';
+  }
+
+  if (mantenerScroll) return; // redibujo por datos nuevos: todo se queda donde estaba
+  if (app.classList.contains('menu-abierto')) abrirMenu(false);
+  window.scrollTo(0, 0);
+  contenido.focus({ preventScroll: true });
+}
+
+// ---------- Pie de la barra lateral: nombre y estado de guardado ----------
+
+const nombreUsuaria = document.querySelector('.usuario__nombre');
+const estadoGuardado = document.querySelector('.estado-guardado');
+
+let ultimoResultado = 'guardado';
+
+function pintarPie(resultado = ultimoResultado) {
+  if (resultado !== 'remoto') ultimoResultado = resultado;
+  nombreUsuaria.textContent = datos().perfil.nombre?.trim() || 'Tu nombre';
+  const ok = ultimoResultado !== 'error';
+  const nube = estadoCuenta().fase === 'dentro' && !estadoCuenta().error;
+  const texto = !ok ? 'No se ha podido guardar' : nube ? 'Sincronizado' : 'Todo guardado';
+  estadoGuardado.innerHTML = `${icono(ok ? 'check' : 'cerrar')} ${texto}`;
+  estadoGuardado.classList.toggle('estado-guardado--error', !ok);
+}
+alCambiar(pintarPie);
+alCambiarCuenta(() => pintarPie());
+
+// ---------- Datos que llegan del otro dispositivo ----------
+
+// Se vuelve a dibujar la sección, salvo si estás escribiendo en ella:
+// entonces se espera a que salgas del campo.
+let redibujoPendiente = false;
+alCambiar((resultado) => {
+  if (resultado !== 'remoto') return;
+  const escribiendo = contenido.contains(document.activeElement)
+    && document.activeElement.matches('input, textarea, select');
+  if (escribiendo) redibujoPendiente = true;
+  else mostrarSeccion({ mantenerScroll: true });
+});
+contenido.addEventListener('focusout', () => {
+  if (!redibujoPendiente) return;
+  setTimeout(() => {
+    if (contenido.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+    redibujoPendiente = false;
+    mostrarSeccion({ mantenerScroll: true });
+  }, 0);
+});
+
+pintarMenu();
+pintarPie();
+actualizarAccesoMenu();
+window.addEventListener('hashchange', () => mostrarSeccion());
+mostrarSeccion();
+iniciarSync();
+
+// Para instalarla como app y abrirla sin conexión.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Service worker:', error));
+}

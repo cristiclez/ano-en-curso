@@ -1,0 +1,95 @@
+// =========================================================
+//  SERVICE WORKER · hace que la app se abra sin conexión.
+//  - Los archivos de la app: primero la red (así siempre ves la
+//    última versión) y, si no hay conexión, la copia guardada.
+//  - Tipografías y Firebase: la copia guardada, que no cambian.
+//  Si cambias la lista de ARCHIVOS, sube VERSION.
+// =========================================================
+
+const VERSION = 'v1';
+const CACHE = `ano-en-curso-${VERSION}`;
+
+const ARCHIVOS = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/estilos.css',
+  'iconos/icono-192.png',
+  'iconos/favicon.png',
+  'js/app.js',
+  'js/secciones.js',
+  'js/ui.js',
+  'js/iconos.js',
+  'js/store.js',
+  'js/sync.js',
+  'js/firebase-config.js',
+  'js/fechas.js',
+  'js/tareas.js',
+  'js/areas.js',
+  'js/calculos.js',
+  'js/secciones/inicio.js',
+  'js/secciones/planner.js',
+  'js/secciones/habitos.js',
+  'js/secciones/areas.js',
+  'js/secciones/objetivos.js',
+  'js/secciones/bingo.js',
+  'js/secciones/progreso.js',
+  'js/secciones/ajustes.js',
+];
+
+self.addEventListener('install', (e) => {
+  // Uno a uno: si falta algún archivo, el resto se guarda igual.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.allSettled(ARCHIVOS.map((a) => c.add(a))))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function primeroRed(peticion) {
+  const cache = await caches.open(CACHE);
+  try {
+    const respuesta = await fetch(peticion);
+    if (respuesta.ok) cache.put(peticion, respuesta.clone());
+    return respuesta;
+  } catch {
+    const guardada = await cache.match(peticion, { ignoreSearch: true });
+    if (guardada) return guardada;
+    if (peticion.mode === 'navigate') return cache.match('index.html');
+    throw new Error('Sin conexión');
+  }
+}
+
+async function primeroCopia(peticion) {
+  const cache = await caches.open(CACHE);
+  const guardada = await cache.match(peticion);
+  if (guardada) return guardada;
+  const respuesta = await fetch(peticion);
+  if (respuesta.ok || respuesta.type === 'opaque') cache.put(peticion, respuesta.clone());
+  return respuesta;
+}
+
+self.addEventListener('fetch', (e) => {
+  const { request } = e;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  if (url.origin === self.location.origin) {
+    e.respondWith(primeroRed(request));
+  } else if (
+    url.hostname === 'fonts.googleapis.com'
+    || url.hostname === 'fonts.gstatic.com'
+    || url.pathname.startsWith('/firebasejs/')
+  ) {
+    e.respondWith(primeroCopia(request));
+  }
+  // El resto (Firebase: datos y acceso) va directo a la red.
+});

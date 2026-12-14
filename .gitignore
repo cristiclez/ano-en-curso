@@ -1,0 +1,8 @@
+# Se quedan solo en el portátil (no se publican en GitHub):
+referencias/
+CLAUDE.md
+.claude/
+__pycache__/
+*.pyc
+Thumbs.db
+desktop.ini

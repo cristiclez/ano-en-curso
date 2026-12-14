@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Año en curso · 2027</title>
+  <meta name="theme-color" content="#FBF7F0">
+  <meta name="description" content="Mi organizador personal para 2027">
+
+  <!-- Para instalarla como app (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="iconos/favicon.png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Año en curso">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- Barra superior: solo se ve en el móvil -->
+    <header class="barra-movil">
+      <button class="boton-menu" id="abrir-menu" type="button" aria-label="Abrir menú" aria-controls="lateral" aria-expanded="false">
+        <span data-icono="menu"></span>
+      </button>
+      <a class="marca marca--movil" href="#/inicio">Año <em>en curso</em></a>
+    </header>
+
+    <!-- Barra lateral -->
+    <aside class="lateral" id="lateral">
+      <div class="lateral__cabecera">
+        <a class="marca" href="#/inicio">Año <em>en curso</em></a>
+        <p class="marca__lema">mi 2027, a mi manera</p>
+      </div>
+
+      <nav class="menu" id="menu" aria-label="Secciones"></nav>
+
+      <div class="lateral__pie">
+        <p class="estado-guardado"><span data-icono="check"></span> Todo guardado</p>
+        <div class="usuario">
+          <span class="usuario__avatar"><span data-icono="usuario"></span></span>
+          <div>
+            <p class="usuario__nombre">Tu nombre</p>
+            <p class="usuario__detalle">Edición 2027</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Fondo oscuro detrás del menú en el móvil -->
+    <div class="velo" id="velo" hidden></div>
+
+    <!-- Aquí se dibuja la sección elegida -->
+    <main class="contenido" id="contenido" tabindex="-1"></main>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
