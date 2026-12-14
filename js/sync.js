@@ -14,6 +14,7 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 import { datos, alCambiar, aplicarRemoto, hayDatos } from './store.js';
 import { t, locale } from './i18n.js';
 import { usarNube } from './pareja.js';
+import { usarNubeNosotros } from './nosotros.js';
 
 const VERSION_FIREBASE = '13.5.0';
 const urlModulo = (m) => `https://www.gstatic.com/firebasejs/${VERSION_FIREBASE}/firebase-${m}.js`;
@@ -76,7 +77,9 @@ export async function iniciarSync() {
 function conectar(usuario) {
   referencia = fbStore.doc(db, 'usuarios', usuario.uid);
   actualizar({ fase: 'dentro', email: usuario.email, error: '' });
-  usarNube(nubeCompartida(usuario.uid));
+  const compartida = nubeCompartida(usuario.uid);
+  usarNube(compartida);
+  usarNubeNosotros(compartida);
   const primeraVez = localStorage.getItem(CLAVE_CUENTA) !== usuario.uid;
 
   dejarDeEscuchar = fbStore.onSnapshot(referencia, (foto) => {
@@ -119,6 +122,7 @@ function conectar(usuario) {
 
 function desconectar() {
   usarNube(null);
+  usarNubeNosotros(null);
   dejarDeEscuchar?.();
   dejarDeEscuchar = null;
   referencia = null;
@@ -129,7 +133,7 @@ function desconectar() {
 // Lo que se comparte con la pareja (ver js/pareja.js): compartido/{uid} y codigos/{CODIGO}.
 function nubeCompartida(uid) {
   const {
-    doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp,
+    doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, deleteField,
   } = fbStore;
   const codigo = (c) => doc(db, 'codigos', c);
   const escuchar = (ref, fn, fnError = (e) => console.warn(e)) => onSnapshot(
@@ -144,6 +148,11 @@ function nubeCompartida(uid) {
     borrarCodigo: (c) => deleteDoc(codigo(c)),
     escucharCodigo: (c, fn) => escuchar(codigo(c), fn),
     escucharPareja: (otro, fn, fnError) => escuchar(doc(db, 'compartido', otro), fn, fnError),
+    // parejas/{id}: planes juntos y fechas especiales (ver js/nosotros.js)
+    escribirNosotros: (id, miembros, mapa, clave, valor) => (valor
+      ? setDoc(doc(db, 'parejas', id), { miembros, [mapa]: { [clave]: valor } }, { merge: true })
+      : updateDoc(doc(db, 'parejas', id), { [`${mapa}.${clave}`]: deleteField() })),
+    escucharNosotros: (id, fn, fnError) => escuchar(doc(db, 'parejas', id), fn, fnError),
   };
 }
 

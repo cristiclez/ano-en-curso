@@ -35,12 +35,15 @@ function pintarTextosFijos() {
 }
 
 let idiomaPintado = null;
+let menuPintado = ''; // qué secciones opcionales se ven (p. ej. «Nosotros»)
+const clavesMenu = () => SECCIONES.filter((s) => !s.mostrar || s.mostrar()).map((s) => s.id).join();
 
 function pintarMenu() {
   idiomaPintado = idioma();
+  menuPintado = clavesMenu();
   pintarTextosFijos();
   menu.innerHTML = GRUPOS.map((grupo) => {
-    const enlaces = SECCIONES.filter((s) => s.grupo === grupo)
+    const enlaces = SECCIONES.filter((s) => s.grupo === grupo && (!s.mostrar || s.mostrar()))
       .map((s) => `
         <a class="menu__enlace" href="#/${s.id}" data-id="${s.id}">
           ${icono(s.icono)}<span>${s.nombre}</span>
@@ -84,10 +87,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
   const seccion = SECCIONES.find((s) => s.id === id) || SECCIONES[0];
   const miTurno = ++turno;
 
-  menu.querySelectorAll('.menu__enlace').forEach((a) => {
-    if (a.dataset.id === seccion.id) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
+  marcarActiva(seccion.id);
   document.title = `${seccion.nombre} · Año en curso`;
 
   try {
@@ -109,6 +109,13 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
   contenido.focus({ preventScroll: true });
 }
 
+function marcarActiva(id = location.hash.replace(/^#\/?/, '') || 'inicio') {
+  menu.querySelectorAll('.menu__enlace').forEach((a) => {
+    if (a.dataset.id === id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+}
+
 // ---------- Pie de la barra lateral: nombre y estado de guardado ----------
 
 const nombreUsuaria = document.querySelector('.usuario__nombre');
@@ -122,6 +129,9 @@ function pintarPie(resultado = ultimoResultado) {
   if (idioma() !== idiomaPintado) {
     pintarMenu();
     mostrarSeccion({ mantenerScroll: true });
+  } else if (clavesMenu() !== menuPintado) {
+    pintarMenu(); // se ha enlazado o desenlazado: aparece o desaparece «Nosotros»
+    marcarActiva();
   }
   nombreUsuaria.textContent = datos().perfil.nombre?.trim() || t('Tu nombre');
   const ok = ultimoResultado !== 'error';

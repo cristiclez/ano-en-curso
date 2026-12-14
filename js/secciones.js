@@ -10,18 +10,21 @@
 // =========================================================
 
 import { t } from './i18n.js';
+import { datos } from './store.js';
 
 // Grupos de la barra lateral, en orden. (Se traducen al mostrarlos.)
 export const GRUPOS = ['Cada día', 'Mi 2027', 'Mi avance', 'Cuenta'];
 
-const seccion = (id, nombre, icono, grupo) => ({
-  id, icono, grupo, get nombre() { return t(nombre); },
+// mostrar: si existe, la sección solo sale en el menú cuando devuelve true.
+const seccion = (id, nombre, icono, grupo, mostrar = null) => ({
+  id, icono, grupo, mostrar, get nombre() { return t(nombre); },
 });
 
 export const SECCIONES = [
   seccion('inicio', 'Inicio', 'casa', 'Cada día'),
   seccion('planner', 'Planner diario', 'calendario', 'Cada día'),
   seccion('horario', 'Mi horario', 'reloj', 'Cada día'),
+  seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),
   seccion('areas', 'Áreas de vida', 'carpeta', 'Mi 2027'),
   seccion('objetivos', 'Mis objetivos', 'diana', 'Mi 2027'),

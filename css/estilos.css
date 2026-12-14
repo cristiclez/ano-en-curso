@@ -1287,7 +1287,7 @@ button.casilla-bingo:hover { border-color: var(--granate); }
 /* Horas ocupadas de la pareja (fase «Mi pareja») */
 .ocupado--pareja { background: var(--azul); border-style: dashed; border-color: var(--azul-fuerte); color: var(--tinta); }
 .punto--pareja { background: var(--azul-fuerte); }
-.dia-info--pareja { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.dia-info--pareja { display: flex; align-items: baseline; gap: 6px; }
 .dia-info--pareja .punto { align-self: center; }
 .codigo-pareja {
   font-family: var(--serif); font-size: 34px; letter-spacing: .12em;
@@ -1697,3 +1697,115 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   --nivel-4: #E2809A;
 }
 :root[data-tema="oscuro"] .bingo-aviso { color: var(--granate-oscuro); }
+
+/* =========================================================
+   NOSOTROS: calendario de los dos, planes juntos y fechas especiales
+   ========================================================= */
+.ocupado--plan { background: var(--granate-suave); border-style: solid; border-color: transparent; color: var(--granate-oscuro); }
+.punto--yo { background: var(--rosa-fuerte); }
+.subtitulo { margin: 18px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
+.etiqueta-dia { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--granate); min-height: 1px; }
+
+.nosotros {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas: "cal dia" "fechas dia";
+  gap: 20px;
+  align-items: start;
+}
+.nosotros__calendario { grid-area: cal; }
+.nosotros__dia { grid-area: dia; }
+.nosotros__fechas { grid-area: fechas; }
+.nosotros .tarjeta { margin: 0; }
+
+/* Propuestas */
+.tarjeta--propuestas { border-top: 3px solid var(--granate); margin-bottom: 20px; }
+.props-plan { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.prop-plan { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--granate-suave); border-radius: var(--radio-peque); }
+.prop-plan--no { background: var(--rosa); }
+.prop-plan__texto { font-size: 14px; line-height: 1.45; }
+.prop-plan__quien { display: block; font-size: 12px; color: var(--tinta-suave); }
+.prop-plan__cuando { color: var(--tinta-suave); }
+.prop-plan__botones { display: flex; gap: 6px; align-items: center; }
+.plan__nota { display: block; font-size: 12.5px; color: var(--tinta-suave); }
+
+/* Calendario del mes */
+.cal__cabecera { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cal__titulo { flex: 1; margin: 0; text-align: center; font-family: var(--serif); font-size: 20px; font-weight: 500; text-transform: capitalize; }
+.cal__hoy { order: 4; }
+.cal__rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal__inicial { text-align: center; font-size: 11px; font-weight: 600; color: var(--tinta-tenue); padding-bottom: 4px; }
+.cal__dia {
+  display: flex; flex-direction: column; align-items: stretch; gap: 3px;
+  min-height: 64px; padding: 6px 6px 5px; text-align: left;
+  font: inherit; color: var(--tinta); background: var(--blanco);
+  border: 1px solid var(--linea); border-radius: 8px; cursor: pointer;
+}
+.cal__dia:hover { border-color: var(--granate); }
+.cal__dia:focus-visible { outline: 2px solid var(--granate); outline-offset: 1px; }
+.cal__dia--fuera { opacity: .45; }
+.cal__dia--pasado .cal__num { color: var(--tinta-tenue); }
+.cal__dia--hoy { border-color: var(--granate); box-shadow: inset 0 0 0 1px var(--granate); }
+.cal__dia--elegido { background: var(--granate-suave); border-color: var(--granate); }
+.cal__num { display: flex; justify-content: space-between; font-family: var(--serif); font-size: 15px; line-height: 1; }
+.cal__viaje { font-size: 11px; color: var(--tinta-suave); }
+.cal__marcas { display: flex; gap: 3px; flex-wrap: wrap; min-height: 8px; }
+.marca-dia { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; }
+.marca-dia--plan { background: var(--granate); }
+.marca-dia--propuesto { background: transparent; box-shadow: inset 0 0 0 1.5px var(--granate); }
+.marca-dia--fecha { background: var(--amarillo-fuerte); }
+.cal__barras { display: grid; gap: 2px; margin-top: auto; }
+.cal__barra { display: block; height: 4px; border-radius: 2px; background: var(--linea); overflow: hidden; }
+.cal__barra > span { display: block; height: 100%; border-radius: 2px; }
+.cal__barra--yo > span { background: var(--rosa-fuerte); }
+.cal__barra--pareja > span { background: var(--azul-fuerte); }
+.cal__barra--nada { background: transparent; border: 1px dashed var(--linea); box-sizing: border-box; }
+.cal__barra--muestra { display: inline-block; width: 18px; vertical-align: middle; }
+.cal__leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; font-size: 12px; color: var(--tinta-suave); }
+.cal__leyenda > span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Detalle del día */
+.dia-fechas, .planes, .quien, .huecos, .fechas-esp { list-style: none; margin: 0; padding: 0; }
+.dia-fechas { display: grid; gap: 4px; margin-bottom: 10px; font-size: 14px; }
+.planes { display: grid; gap: 8px; margin-bottom: 12px; }
+.plan { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--granate-suave); border-radius: var(--radio-peque); }
+.plan__texto { flex: 1; min-width: 0; font-size: 14px; }
+.plan__botones { display: flex; align-items: center; gap: 4px; }
+.chip--propuesta { color: var(--granate); background: var(--blanco); }
+.quien { display: grid; gap: 6px; font-size: 13.5px; color: var(--tinta-suave); }
+.quien li { display: flex; align-items: baseline; gap: 6px; }
+.quien .punto { align-self: center; }
+.huecos { display: grid; gap: 6px; }
+.hueco {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
+  font: inherit; font-size: 14px; color: var(--tinta); text-align: left;
+  background: var(--verde); border: 0; border-radius: var(--radio-peque); cursor: pointer;
+}
+.hueco small { color: var(--tinta-suave); }
+.hueco__mas { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--granate); }
+.hueco__mas .icono { width: 13px; height: 13px; }
+.hueco:hover { box-shadow: inset 0 0 0 1px var(--granate); }
+.hueco:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.form-plan, .form-fecha { display: grid; gap: 8px; }
+.form-fecha { margin-top: 14px; }
+.form-plan__fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.form-plan .boton, .form-fecha .boton { justify-self: start; }
+
+/* Fechas especiales */
+.fechas-esp { display: grid; gap: 6px; }
+.fecha-esp { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.fecha-esp:last-child { border-bottom: 0; }
+.fecha-esp__emoji { font-size: 18px; }
+.fecha-esp__texto { flex: 1; display: grid; font-size: 14px; }
+.fecha-esp__texto small { font-size: 12px; color: var(--tinta-suave); }
+.fecha-esp:hover .boton-icono { opacity: 1; }
+
+@media (max-width: 1100px) {
+  .nosotros { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cal" "dia" "fechas"; }
+}
+@media (max-width: 860px) {
+  .cal__dia { min-height: 52px; padding: 4px 3px; }
+  .cal__num { font-size: 13px; }
+  .marca-dia { width: 6px; height: 6px; }
+  .cal__leyenda { font-size: 11.5px; }
+}

@@ -3,6 +3,7 @@
 
 import { desdeISO } from './fechas.js';
 import { t } from './i18n.js';
+import { planesOcupados } from './nosotros.js';
 
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
 export const DURACION_POR_DEFECTO = 30;
@@ -52,10 +53,12 @@ export function planDelDia(d, iso) {
   const citas = h.puntuales
     .filter((p) => p.fecha === iso)
     .map((p) => ({ nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));
+  // Planes juntos ya aceptados (js/nosotros.js)
+  const planes = planesOcupados(iso).map((p) => ({ ...p, inicio: aMin(p.inicio), fin: aMin(p.fin) }));
 
   return {
     jornada: { inicio: aMin(j.inicio), fin: aMin(j.fin) },
-    ocupados: [...fijos, ...citas].sort((a, b) => a.inicio - b.inicio),
+    ocupados: [...fijos, ...citas, ...planes].sort((a, b) => a.inicio - b.inicio),
     excepcion,
   };
 }
