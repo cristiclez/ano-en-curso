@@ -1,4 +1,4 @@
-// INICIO · resumen del día: cifras, tareas de hoy, intención,
+// INICIO · resumen del día: cifras, tareas de hoy,
 // hábitos de hoy y objetivos en marcha.
 
 import { cabecera, esc } from '../ui.js';
@@ -128,11 +128,6 @@ function html() {
           })}
         </section>
 
-        <section class="tarjeta">
-          <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${t('Mi intención para hoy')}</h2></div>
-          <textarea class="campo campo--intencion" data-campo="intencion" maxlength="280"
-            aria-label="${t('Mi intención para hoy')}" placeholder="${t('Una frase que te acompañe durante el día…')}">${esc(d.intenciones[hoy] || '')}</textarea>
-        </section>
       </div>
 
       <div class="columna">
@@ -193,19 +188,6 @@ export default {
       }
     });
 
-    // La intención se guarda mientras escribes, sin redibujar la página.
-    let espera;
-    lienzo.addEventListener('input', (e) => {
-      if (e.target.dataset.campo !== 'intencion') return;
-      clearTimeout(espera);
-      const texto = e.target.value;
-      espera = setTimeout(() => {
-        cambiar((d) => {
-          if (texto.trim()) d.intenciones[hoy] = texto;
-          else delete d.intenciones[hoy];
-        });
-      }, 400);
-    });
 
     pintar();
   },

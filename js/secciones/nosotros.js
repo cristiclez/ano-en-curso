@@ -13,6 +13,7 @@ import {
   aMin, deMin, durTexto, restar,
 } from '../horario.js';
 import { enlaceGoogle } from '../calendario.js';
+import { cabezasDelDia } from '../juegos.js';
 import {
   estadoPareja, nombrePareja, ocupadoPareja, hayDatosPareja, ocupadoDelDia, alCambiarPareja,
 } from '../pareja.js';
@@ -160,7 +161,7 @@ function htmlMes() {
     celdas.push(`
       <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''}"
         type="button" data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(etiqueta)}">
-        <span class="cal__num">${dia.getDate()}${viaje}</span>
+        <span class="cal__num">${dia.getDate()}<span class="cal__iconos">${cabezasDelDia(iso)}${viaje}</span></span>
         <span class="cal__marcas">${marcas}</span>
         <span class="cal__barras">${barra(mio, 'cal__barra--yo')}${sabe ? barra(suyo, 'cal__barra--pareja') : '<span class="cal__barra cal__barra--nada"></span>'}</span>
       </button>`);

@@ -8,7 +8,9 @@
 //      planes: { id: { id, titulo, fecha, inicio: 'HH:MM', fin: 'HH:MM', nota,
 //                      creadoPor: uid, estado: 'propuesto' | 'aceptado' | 'rechazado', creado } },
 //      fechas: { id: { id, titulo, fecha: 'AAAA-MM-DD', tipo: 'cumple' | 'aniversario' | 'otra',
-//                      anual: true | false, creadoPor } } }
+//                      anual: true | false, creadoPor } },
+//      marcador: { 'uid_AAAA-MM-DD': { uid, fecha, puntos, terminado } },   (js/juegos.js)
+//      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } } }
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
 //
@@ -61,8 +63,10 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
+  cache.marcador ||= {};
+  cache.monigotes ||= {};
   return cache;
 }
 
@@ -142,6 +146,12 @@ export function anadirFecha({ titulo, fecha, tipo, anual }) {
 }
 export const borrarFecha = (id) => escribir('fechas', id, null);
 
+// Juegos (js/juegos.js): puntos de cada día y el monigote de cada uno.
+export const marcador = () => actual().marcador;
+export const monigotes = () => actual().monigotes;
+export const guardarPuntos = (iso, valor) => escribir('marcador', `${yoSoy()}_${iso}`, valor);
+export const guardarMonigoteCompartido = (m) => escribir('monigotes', yoSoy(), m);
+
 // ---------- Escuchar ----------
 
 function vigilar() {
@@ -154,7 +164,10 @@ function vigilar() {
   if (!clave) { avisar(); return; }
   dejar = nube.escucharNosotros(p.id, (doc) => {
     if (par()?.id !== p.id) return;
-    cache = { id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {} };
+    cache = {
+      id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
+      marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {},
+    };
     guardarCache();
     avisar();
   }, (error) => console.warn('No se han podido leer los planes juntos', error));

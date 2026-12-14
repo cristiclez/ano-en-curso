@@ -62,6 +62,7 @@
   --rayado-1: #F4EDE6;
   --rayado-2: #F8F3EE;
   --lila-texto: #5B4A66;
+  --verde-texto: #4E6B23;
   --rosa-suave: #FBEFF2;
   --crema-velo: rgba(251, 247, 240, 0.92);
   color-scheme: light;
@@ -1645,6 +1646,39 @@ button.casilla-bingo:hover { border-color: var(--granate); }
    según lo elegido en Ajustes (Automático sigue al dispositivo).
    Mismos nombres de variables: nada más cambia.
    ========================================================= */
+/* =========================================================
+   EL DÍA POR HORAS (Planner y Mi calendario)
+   ========================================================= */
+/* Sin zoom con dos dedos ni doble toque, y nada se sale de lado en el móvil */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: clip; }
+
+.vista-dia { margin: 4px 0 12px; }
+.horas { position: relative; margin: 6px 0 10px; }
+.horas__linea { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--linea); }
+.horas__linea span { position: absolute; top: -8px; left: 0; width: 42px; font-size: 11px; color: var(--tinta-tenue); background: var(--papel); font-variant-numeric: tabular-nums; }
+.horas__bloques { position: absolute; top: 0; bottom: 0; left: 48px; right: 0; }
+.horas__bloque {
+  position: absolute; overflow: hidden; display: flex; flex-direction: column; gap: 1px;
+  padding: 4px 8px; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.25; color: var(--tinta);
+  background: var(--amarillo); border: 1px solid rgba(var(--sobre-pastel), 0.12); border-left: 3px solid var(--amarillo-fuerte); border-radius: 8px;
+}
+.horas__bloque strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.horas__bloque small { font-size: 11px; color: var(--tinta-suave); }
+.horas__bloque--bajo { flex-direction: row; align-items: center; padding: 0 8px; }
+button.horas__bloque { cursor: pointer; box-shadow: var(--sombra-peque); }
+button.horas__bloque:hover { border-color: var(--granate); }
+button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-offset: 1px; }
+.horas__bloque--hecha { opacity: 0.6; }
+.horas__bloque--hecha strong { text-decoration: line-through; }
+.horas__bloque--propuesta { background: var(--papel); border: 1.5px dashed var(--granate); border-left-width: 1.5px; box-shadow: none; }
+.horas__bloque--bloque { background: repeating-linear-gradient(135deg, var(--rayado-1) 0 6px, var(--rayado-2) 6px 12px); border-left-color: var(--tinta-tenue); }
+.horas__bloque--cita { background: var(--lila); border-left-color: var(--lila-fuerte); }
+.horas__bloque--plan { background: var(--granate-suave); border-left-color: var(--granate); }
+.horas__bloque--pareja { background: transparent; border: 1.5px dashed var(--azul-fuerte); border-left-width: 1.5px; }
+.horas__ahora { position: absolute; left: -6px; right: 0; height: 0; border-top: 2px solid var(--granate); }
+.horas__ahora::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--granate); }
+
 :root[data-tema="oscuro"] {
   color-scheme: dark;
 
@@ -1692,6 +1726,7 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   --rayado-1: #2C2528;
   --rayado-2: #322A2D;
   --lila-texto: #DCCBE3;
+  --verde-texto: #B5D38A;
   --rosa-suave: #3B232A;
   --crema-velo: rgba(27, 22, 24, 0.92);
 
@@ -1847,4 +1882,110 @@ button.casilla-bingo:hover { border-color: var(--granate); }
 }
 @media (max-width: 860px) {
   .cal__pie { font-size: 9.5px; }
+}
+
+/* =========================================================
+   JUEGOS: reto del día, escalera, marcador y monigote
+   ========================================================= */
+.juegos { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.tarjeta--escalera { grid-column: 1 / -1; }
+.escalera__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
+.escalera__cabecera .lista-sub { margin: 0 0 2px; }
+.escalera__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.escalera__chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; font-size: 13px; background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 99px; box-shadow: var(--sombra-peque); font-variant-numeric: tabular-nums; }
+.escalera__chip strong { font-weight: 600; }
+.fases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fase { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; color: var(--tinta-tenue); background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-peque); }
+.fase__num { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; font-size: 12px; font-weight: 600; border-radius: 50%; background: var(--pista); }
+.fase__pts { margin-left: auto; font-family: var(--serif); font-variant-numeric: tabular-nums; }
+.fase--ahora { color: var(--tinta); border-color: var(--granate); box-shadow: var(--sombra-peque); }
+.fase--ahora .fase__num { color: #fff; background: var(--granate); }
+.fase--hecha { color: var(--tinta-suave); }
+.fase--hecha .fase__num { color: var(--verde-texto); background: var(--verde); }
+.series-hechas { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.series-hechas li { margin: 0; }
+.reto__total { margin: 4px 0 12px; font-size: 14px; color: var(--tinta-suave); }
+.reto__total strong { font-family: var(--serif); font-size: 40px; font-weight: 500; color: var(--granate); }
+.juegos__reto, .juegos__lado { display: grid; gap: 20px; }
+.juegos .tarjeta { margin: 0; }
+.hoy-toca { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.hoy-toca .lista-sub { margin: 0; }
+.hoy-toca__emoji { font-size: 34px; line-height: 1; }
+.hoy-toca__total { margin: 0 0 0 auto; font-size: 13px; color: var(--tinta-suave); }
+.hoy-toca__total strong { font-family: var(--serif); font-size: 30px; font-weight: 500; color: var(--granate); }
+.reto__puntos { font-family: var(--serif); font-size: 15px; color: var(--granate); }
+.reto__ok { margin: 10px 0 0; font-size: 14px; font-weight: 500; color: var(--verde-texto); }
+.reto__mal { margin: 10px 0 0; font-size: 14px; color: var(--tinta-suave); }
+.reto__pista { display: block; margin-top: 6px; font-size: 13px; color: var(--granate); }
+.reto .texto-suave { margin-bottom: 12px; }
+.reto__form, .calculo__form { display: flex; align-items: center; gap: 8px; }
+.campo--numero { width: 110px; flex: none; font-variant-numeric: tabular-nums; }
+.campo--mal { animation: temblar 0.35s; border-color: var(--granate); }
+@keyframes temblar { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+.series { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.serie { display: grid; gap: 8px; padding: 14px 16px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--radio-peque); }
+.serie__nivel { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
+.serie__terminos { font-family: var(--serif); font-size: 24px; letter-spacing: 0.02em; }
+.serie__terminos strong { color: var(--granate); }
+.serie .reto__ok, .serie .reto__mal { margin: 0; }
+
+.numero__objetivo { display: flex; flex-direction: column; align-items: center; margin: 4px 0 14px; font-family: var(--serif); font-size: 46px; line-height: 1; color: var(--granate); }
+.numero__objetivo small { font-family: var(--sans); font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta-tenue); margin-bottom: 4px; }
+.numero__fichas, .numero__ops { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.ficha {
+  min-width: 52px; height: 48px; padding: 0 10px;
+  font-family: var(--serif); font-size: 20px; color: var(--tinta);
+  background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 10px;
+  box-shadow: var(--sombra-peque); cursor: pointer;
+}
+.ficha:hover { border-color: var(--granate); }
+.ficha:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.ficha[aria-pressed="true"] { color: #fff; background: var(--granate); border-color: var(--granate); }
+.ficha--nueva { background: var(--amarillo); }
+.ficha--op { min-width: 46px; height: 40px; font-family: var(--sans); font-size: 18px; background: var(--pista); box-shadow: none; }
+.ficha:disabled { opacity: 0.4; cursor: default; }
+.numero__aviso { margin: 0 0 10px; text-align: center; font-size: 13px; color: var(--tinta-suave); min-height: 1.3em; }
+.numero__pasos { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.numero__pasos li { padding: 3px 10px; font-size: 13px; background: var(--pista); border-radius: 99px; font-variant-numeric: tabular-nums; }
+.reto .ajuste-botones { justify-content: center; }
+
+.calculo { display: grid; justify-items: center; gap: 12px; padding: 8px 0; }
+.calculo__reloj { font-family: var(--serif); font-size: 15px; color: var(--granate); padding: 3px 12px; background: var(--granate-suave); border-radius: 99px; font-variant-numeric: tabular-nums; }
+.calculo__cuenta { font-family: var(--serif); font-size: 30px; }
+.calculo__aciertos { font-size: 13px; color: var(--tinta-suave); }
+
+.escalera { display: block; width: 100%; height: 300px; margin: 4px auto 0; }
+@media (max-width: 860px) { .escalera { height: 250px; } }
+.monigote { overflow: visible; flex: none; }
+
+.marcador { width: 100%; border-collapse: collapse; font-size: 14px; }
+.marcador th, .marcador td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--linea); }
+.marcador thead th { font-family: var(--serif); font-size: 15px; font-weight: 500; }
+.marcador tbody th { text-align: left; font-weight: 400; color: var(--tinta-suave); }
+.marcador td { font-family: var(--serif); font-size: 17px; }
+.marcador tr:last-child th, .marcador tr:last-child td { border-bottom: 0; }
+.marcador__racha { margin: 10px 0 0; font-size: 14px; }
+
+.monigote-vista { display: flex; justify-content: center; padding: 18px 0 6px; margin-bottom: 10px; background: var(--pista); border-radius: var(--radio-peque); }
+.monigote-opcion { display: grid; gap: 6px; margin-bottom: 12px; }
+.monigote-opcion__nombre { font-size: 12px; color: var(--tinta-suave); }
+.monigote-opcion__valores { display: flex; flex-wrap: wrap; gap: 6px; }
+.color-muestra { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--papel); box-shadow: 0 0 0 1px var(--linea-fuerte); cursor: pointer; }
+.color-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--granate); }
+.color-muestra:focus-visible { outline: 2px solid var(--granate); outline-offset: 3px; }
+.tarjeta--monigote .boton--suave { justify-self: start; }
+
+.cal__iconos { display: inline-flex; align-items: center; gap: 1px; }
+.cal__iconos .monigote { margin-top: -3px; }
+
+@media (max-width: 1100px) {
+  .juegos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .numero__objetivo { font-size: 40px; }
+  .ficha { min-width: 46px; height: 44px; font-size: 18px; }
+  .cal__iconos .monigote { width: auto; height: 13px; }
+  .fase { padding: 6px 8px; font-size: 12px; gap: 6px; line-height: 1.2; }
+  .fase__pts { display: none; }
 }

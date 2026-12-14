@@ -26,6 +26,7 @@ export const SECCIONES = [
   seccion('calendario', 'Mi calendario', 'mes', 'Cada día'),
   seccion('horario', 'Mi horario', 'reloj', 'Cada día'),
   seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
+  seccion('juegos', 'Juegos', 'dado', 'Cada día'),
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),
   seccion('areas', 'Áreas de vida', 'carpeta', 'Mi 2027'),
   seccion('objetivos', 'Mis objetivos', 'diana', 'Mi 2027'),

@@ -11,9 +11,10 @@ import { htmlTareas, conectarTareas, abrirEditor } from '../tareas.js';
 import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
 import { icono } from '../iconos.js';
 import {
-  planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin,
+  planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin, aMin,
 } from '../horario.js';
 import { organizar, aplicarPropuesta } from '../organizador.js';
+import { htmlDiaPorHoras } from '../dia-horas.js';
 import { archivoCalendario, enlaceGoogle, descargar } from '../calendario.js';
 import {
   ocupadoPareja, hayDatosPareja, nombrePareja, estadoPareja, alCambiarPareja,
@@ -31,6 +32,7 @@ let modo = 'semana'; // 'semana' (Organizar mi semana) o 'hoy' (Reorganizar lo q
 let mensaje = '';
 let calendario = false; // panel «Pasar al calendario» abierto
 let avisoMin = 10;
+let vistaDia = 'lista'; // 'lista' o 'horas'
 
 // Tareas pendientes con hora del periodo que se ve (desde hoy si es la semana actual).
 function tareasConHora() {
@@ -273,6 +275,30 @@ function tarjetaRepetidas() {
     </section>`;
 }
 
+// El día por horas: lo que ya tiene hora, y las que no tienen hora colocadas
+// (en discontinua) donde las pondría el organizador. Se pueden solapar.
+function htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, desdeMin) {
+  const bloques = [
+    ...plan.ocupados.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo })),
+    ...ocupadosPareja.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'pareja' })),
+    ...ts.filter((x) => x.hora).map((x) => ({
+      inicio: aMin(x.hora), fin: Math.min(24 * 60, aMin(x.hora) + duracionDe(x)), texto: x.texto, tipo: 'tarea', id: x.id, hecha: x.hecha,
+    })),
+  ];
+  const sinHora = ts.filter((x) => !x.hora);
+  let colocadas = [];
+  if (elegido >= hoyISO() && sinHora.some((x) => !x.hecha) && plan.jornada) {
+    const r = organizar(d, { desde: elegido, hasta: elegido });
+    colocadas = r.colocadas.filter((c) => c.dia === elegido && sinHora.some((x) => x.id === c.id));
+    colocadas.forEach((c) => bloques.push({ inicio: c.inicio, fin: c.fin, texto: c.texto, tipo: 'propuesta', id: c.id }));
+  }
+  return `
+    ${htmlDiaPorHoras(bloques, { ahora: esHoy ? desdeMin : null })}
+    ${colocadas.length ? `<p class="nota-pie">${tr('En discontinua, las tareas sin hora: así quedarían si organizas el día. Toca una tarea para cambiarle la hora; puede coincidir con otra cosa si tú quieres.')}</p>` : `<p class="nota-pie">${tr('Toca una tarea para cambiarle la hora; puede coincidir con otra cosa si tú quieres.')}</p>`}
+    ${sinHora.length ? `<p class="lista-sub">${tr('Sin hora')}</p>` : ''}
+    ${htmlTareas(sinHora, { vacio: '', placeholder: tr('Añade una tarea para este día'), detalles: true, dia: elegido })}`;
+}
+
 function html() {
   const fecha = desdeISO(elegido);
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana(fecha), i));
@@ -337,7 +363,11 @@ function html() {
           <div class="reorganizar">
             <button class="boton boton--suave boton--mini" type="button" data-reorganizar-hoy>${icono('varita')} ${tr('Reorganizar lo que queda de hoy')}</button>
           </div>` : ''}
-        ${htmlTareas(ts, {
+        <div class="filtros vista-dia" role="group" aria-label="${tr('Cómo ver el día')}">
+          <button class="filtro" type="button" data-vista-dia="lista" aria-pressed="${vistaDia === 'lista'}">${tr('Lista')}</button>
+          <button class="filtro" type="button" data-vista-dia="horas" aria-pressed="${vistaDia === 'horas'}">${tr('Por horas')}</button>
+        </div>
+        ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, desdeMin) : htmlTareas(ts, {
           vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
           placeholder: tr('Añade una tarea para este día'),
           detalles: true,
@@ -364,6 +394,20 @@ export default {
     conectarTareas(lienzo, () => elegido, pintar);
 
     lienzo.addEventListener('click', (e) => {
+      const vista = e.target.closest('[data-vista-dia]');
+      if (vista) {
+        vistaDia = vista.dataset.vistaDia;
+        pintar(`[data-vista-dia="${vistaDia}"]`);
+        return;
+      }
+      const bloque = e.target.closest('[data-bloque-tarea]');
+      if (bloque) { // del día por horas al editor de la tarea
+        vistaDia = 'lista';
+        abrirEditor(bloque.dataset.bloqueTarea);
+        pintar('#et-texto');
+        lienzo.querySelector('.tarea-editor')?.scrollIntoView({ block: 'center' });
+        return;
+      }
       if (e.target.closest('[data-calendario]')) {
         calendario = true;
         propuesta = null;

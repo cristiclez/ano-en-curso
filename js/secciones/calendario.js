@@ -10,10 +10,12 @@ import { t, tn, locale } from '../i18n.js';
 import {
   aISO, desdeISO, hoyISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS,
 } from '../fechas.js';
-import { aMin, deMin, durTexto, duracionDe, planDelDia, diaSemana, excepcionDe } from '../horario.js';
+import { aMin, durTexto, duracionDe, planDelDia, diaSemana, excepcionDe } from '../horario.js';
+import { htmlDiaPorHoras } from '../dia-horas.js';
 import { asegurarRepetidas } from '../repetidas.js';
 import { planesDelDia, fechasDelDia, aniosDe } from '../nosotros.js';
 import { abrirDia } from './planner.js';
+import { cabezasDelDia } from '../juegos.js';
 
 const EMOJI_FECHA = { cumple: '🎂', aniversario: '💞', otra: '⭐' };
 
@@ -70,7 +72,7 @@ function htmlMes(d) {
     celdas.push(`
       <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''} ${x.excepcion?.modo === 'nada' ? 'cal__dia--viaje' : ''}"
         type="button" data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(etiqueta)}">
-        <span class="cal__num">${dia.getDate()}${viaje}</span>
+        <span class="cal__num">${dia.getDate()}<span class="cal__iconos">${cabezasDelDia(iso)}${viaje}</span></span>
         <span class="cal__marcas">${marcas.slice(0, 5).join('')}</span>
         <span class="cal__pie">${pie}${habitos}</span>
       </button>`);
@@ -104,18 +106,15 @@ function htmlDia(d) {
   const iso = elegido;
   const x = delDia(d, iso);
   const lista = [];
-  const tramo = (inicio, fin) => `<span class="tarea__hora">${inicio}<small>${fin}</small></span>`;
-
-  // Lo que tiene hora, ordenado: ocupaciones fijas, citas, planes y tareas con hora.
+  // Lo que tiene hora, como bloques en el día por horas: ocupaciones fijas, citas, planes y tareas.
   const conHora = [
-    ...x.fijos.map((b) => ({ min: aMin(b.inicio), html: `<li class="ocupado">${tramo(b.inicio, b.fin)}<span class="ocupado__nombre">${esc(b.nombre)}</span></li>` })),
-    ...x.citas.map((c) => ({ min: aMin(c.inicio), html: `<li class="ocupado ocupado--cita">${tramo(c.inicio, c.fin)}<span class="ocupado__nombre">${esc(c.nombre)}</span></li>` })),
-    ...x.planes.map((p) => ({ min: aMin(p.inicio), html: `<li class="ocupado ocupado--plan">${tramo(p.inicio, p.fin)}<span class="ocupado__nombre">♥ ${esc(p.titulo)}</span></li>` })),
+    ...x.fijos.map((b) => ({ inicio: aMin(b.inicio), fin: aMin(b.fin), texto: b.nombre, tipo: 'bloque' })),
+    ...x.citas.map((c) => ({ inicio: aMin(c.inicio), fin: aMin(c.fin), texto: c.nombre, tipo: 'cita' })),
+    ...x.planes.map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: p.titulo, tipo: 'plan' })),
     ...x.tareas.filter((tarea) => tarea.hora).map((tarea) => ({
-      min: aMin(tarea.hora),
-      html: `<li class="resumen-tarea ${tarea.hecha ? 'resumen-tarea--hecha' : ''}">${tramo(tarea.hora, deMin(Math.min(24 * 60 - 1, aMin(tarea.hora) + duracionDe(tarea))))}<span>${tarea.hecha ? '✓ ' : ''}${esc(tarea.texto)}</span></li>`,
+      inicio: aMin(tarea.hora), fin: Math.min(24 * 60, aMin(tarea.hora) + duracionDe(tarea)), texto: tarea.texto, tipo: 'tarea', hecha: tarea.hecha,
     })),
-  ].sort((a, b) => a.min - b.min);
+  ];
   const sinHora = x.tareas.filter((tarea) => !tarea.hora);
 
   if (x.excepcion) {
@@ -128,7 +127,10 @@ function htmlDia(d) {
       return `<li>${EMOJI_FECHA[f.tipo] || '⭐'} <strong>${esc(f.titulo)}</strong>${anios > 0 ? ` · ${tn(anios, '{n} año', '{n} años')}` : ''}</li>`;
     }).join('')}</ul>`);
   }
-  if (conHora.length) lista.push(`<ul class="lista-tareas agenda">${conHora.map((c) => c.html).join('')}</ul>`);
+  if (conHora.length) {
+    const ahora = new Date();
+    lista.push(htmlDiaPorHoras(conHora, { ahora: iso === hoyISO() ? ahora.getHours() * 60 + ahora.getMinutes() : null }));
+  }
   if (sinHora.length) {
     lista.push(`<p class="lista-sub">${t('Sin hora')}</p>
       <ul class="resumen-sin-hora">${sinHora.map((tarea) => `<li class="${tarea.hecha ? 'resumen-tarea--hecha' : ''}">${tarea.hecha ? '✓' : '○'} ${esc(tarea.texto)} <small>${durTexto(duracionDe(tarea))}</small></li>`).join('')}</ul>`);

@@ -1,0 +1,496 @@
+// =========================================================
+//  JUEGOS · retos diarios, puntos y monigotes.
+//
+//  Los retos se generan a partir de la fecha (con un azar «con semilla»),
+//  así que los dos jugáis exactamente al mismo reto ese día.
+//
+//  Qué toca cada día (0 = lunes): ROTACION. Mientras un juego no está
+//  hecho todavía, ese día toca «logica».
+//
+//  Reto de lógica y números (100 puntos):
+//    · Secuencias: 3 series, de fácil a difícil. 10 puntos a la primera, 5 a la segunda.
+//    · Número del día: llegar al objetivo combinando 6 números. 40 si es exacto.
+//    · Cálculo rápido: 60 segundos; 2 puntos por acierto, hasta 30.
+//
+//  Datos privados (sincronizados entre sus dispositivos):
+//    juegos: { monigote: { piel, color, pelo, colorPelo, cara, accesorio },
+//              partidas: { 'AAAA-MM-DD': { juego: 'logica',
+//                 secuencias: [ { intentos: [n…], puntos } × 3 ],
+//                 numero: { pasos: [ [a, op, b] … ], entregado, valor, puntos },
+//                 calculo: { inicio (ms), aciertos, terminado, puntos } } } }
+//  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
+//    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado }
+//    monigotes[uid] = monigote
+// =========================================================
+
+import { datos, cambiar } from './store.js';
+import { t } from './i18n.js';
+import { hoyISO, aISO, sumarDias, inicioSemana, desdeISO } from './fechas.js';
+import {
+  hayNosotros, yoSoy, marcador, monigotes, guardarPuntos, guardarMonigoteCompartido,
+} from './nosotros.js';
+
+// ---------- Azar con semilla ----------
+
+function semillaDe(texto) {
+  let h = 1779033703 ^ texto.length;
+  for (let i = 0; i < texto.length; i += 1) {
+    h = Math.imul(h ^ texto.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return h >>> 0;
+}
+
+export function azar(texto) {
+  let a = semillaDe(texto);
+  return () => { // mulberry32
+    a = (a + 0x6D2B79F5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const entre = (r, min, max) => min + Math.floor(r() * (max - min + 1));
+const uno = (r, lista) => lista[Math.floor(r() * lista.length)];
+// Barajar siempre igual con la misma semilla (Fisher-Yates; no depende del navegador).
+function barajar(r, lista) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(r() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+
+// ---------- Qué toca hoy ----------
+
+export const JUEGOS = {
+  logica: { emoji: '🧮', get nombre() { return t('Lógica y números'); } },
+  acertijos: { emoji: '🗝️', get nombre() { return t('Acertijos'); } },
+  rara: { emoji: '🪜', get nombre() { return t('La respuesta menos común'); } },
+  mezcla: { emoji: '🎲', get nombre() { return t('Mezcla'); } },
+};
+const ROTACION = ['logica', 'acertijos', 'rara', 'logica', 'acertijos', 'rara', 'mezcla'];
+const HECHOS = new Set(['logica']); // los que ya existen
+
+export function juegoDelDia(iso) {
+  const dia = (desdeISO(iso).getDay() + 6) % 7;
+  const toca = ROTACION[dia];
+  return HECHOS.has(toca) ? toca : 'logica';
+}
+
+// ---------- Secuencias ----------
+
+function serie(r, nivel) {
+  const tipos = {
+    1: [
+      () => { const a = entre(r, 2, 20); const d = entre(r, 2, 9); return (i) => a + d * i; },
+      () => { const a = entre(r, 60, 99); const d = entre(r, 3, 9); return (i) => a - d * i; },
+    ],
+    2: [
+      () => { const a = entre(r, 1, 4); const k = entre(r, 2, 3); return (i) => a * k ** i; },
+      () => { const a = entre(r, 1, 10); const d = entre(r, 1, 3); return (i) => a + d * (i * (i + 1)) / 2; }, // +d, +2d, +3d…
+      () => { const a = entre(r, 5, 20); const s = entre(r, 4, 9); const b = entre(r, 1, 3); return (i) => a + Math.ceil(i / 2) * s - Math.floor(i / 2) * b; }, // +s, −b…
+      () => { const c = entre(r, 0, 5); const o = entre(r, 1, 4); return (i) => (i + o) ** 2 + c; },
+    ],
+    3: [
+      () => { const a = entre(r, 1, 5); const b = entre(r, 2, 7); const f = [a, b]; for (let i = 2; i < 8; i += 1) f.push(f[i - 1] + f[i - 2]); return (i) => f[i]; },
+      () => { const a = entre(r, 1, 4); return (i) => { let x = a; for (let k = 0; k < i; k += 1) x = x * 2 + 1; return x; }; },
+      () => { const o = entre(r, 1, 3); return (i) => (i + o) ** 3 - (i + o); },
+      () => { const a = entre(r, 2, 9); const b = entre(r, 20, 40); const da = entre(r, 2, 5); const db = entre(r, 2, 6); return (i) => (i % 2 ? b - db * ((i - 1) / 2) : a + da * (i / 2)); }, // dos series entrelazadas
+      () => { const a = entre(r, 2, 6); return (i) => { let x = a; for (let k = 1; k <= i; k += 1) x = k % 2 ? x * 2 : x + 3; return x; }; }, // ×2, +3, ×2, +3…
+    ],
+  };
+  const termino = uno(r, tipos[nivel])();
+  const terminos = [0, 1, 2, 3, 4].map(termino);
+  return { terminos, respuesta: termino(5) };
+}
+
+// ---------- Número del día ----------
+
+const OPS = {
+  '+': (a, b) => a + b,
+  '−': (a, b) => (a > b ? a - b : null),
+  '×': (a, b) => a * b,
+  '÷': (a, b) => (b > 1 && a % b === 0 ? a / b : null),
+};
+export const OPERADORES = Object.keys(OPS);
+export const operar = (a, op, b) => OPS[op]?.(a, b) ?? null;
+
+function numeroDelDia(r) {
+  const grandes = barajar(r, [25, 50, 75, 100]).slice(0, 2);
+  const pequenos = Array.from({ length: 4 }, () => entre(r, 1, 10));
+  const numeros = [...grandes, ...pequenos];
+  // El objetivo sale de combinar algunos de los números al azar: así siempre tiene solución.
+  for (let intento = 0; intento < 500; intento += 1) {
+    const usados = barajar(r, numeros).slice(0, entre(r, 3, 6));
+    let v = usados[0];
+    const pasos = [];
+    for (const n of usados.slice(1)) {
+      const posibles = OPERADORES.flatMap((op) => [[v, op, n], [n, op, v]])
+        .map(([a, op, b]) => [a, op, b, operar(a, op, b)])
+        .filter((x) => x[3] !== null && x[3] > 0 && !(x[1] === '×' && (x[0] === 1 || x[2] === 1)));
+      // Sin rodeos: que ninguna cuenta vuelva a un valor que ya salió.
+      const vistos = new Set([v, ...pasos.map((x) => x[3])]);
+      const utiles = posibles.filter((x) => !vistos.has(x[3]));
+      if (!utiles.length) break;
+      const paso = uno(r, utiles);
+      pasos.push(paso);
+      [, , , v] = paso;
+    }
+    if (pasos.length === usados.length - 1 && v >= 101 && v <= 999 && !numeros.includes(v)) {
+      return { numeros, objetivo: v, solucion: pasos };
+    }
+  }
+  const v = numeros[0] * numeros[2] + numeros[3];
+  return { numeros, objetivo: v, solucion: [[numeros[0], '×', numeros[2], numeros[0] * numeros[2]], [numeros[0] * numeros[2], '+', numeros[3], v]] };
+}
+
+// Fichas disponibles tras unos pasos: [{ valor, id }]
+export function fichasTras(numeros, pasos) {
+  let fichas = numeros.map((valor, id) => ({ valor, id: `n${id}` }));
+  pasos.forEach(([ia, op, ib], k) => {
+    const a = fichas.find((f) => f.id === ia);
+    const b = fichas.find((f) => f.id === ib);
+    if (!a || !b) return;
+    const v = operar(a.valor, op, b.valor);
+    if (v === null) return;
+    fichas = fichas.filter((f) => f !== a && f !== b);
+    fichas.push({ valor: v, id: `p${k}`, nueva: true });
+  });
+  return fichas;
+}
+
+export function puntosNumero(objetivo, valor) {
+  const dif = Math.abs(objetivo - valor);
+  if (dif === 0) return 40;
+  if (dif <= 5) return 30;
+  if (dif <= 10) return 20;
+  if (dif <= 25) return 10;
+  return 5;
+}
+
+// ---------- Cálculo rápido ----------
+
+export const SEGUNDOS_CALCULO = 60;
+
+function cuentas(r) {
+  return Array.from({ length: 60 }, (_, i) => {
+    const op = uno(r, i < 8 ? ['+', '−'] : OPERADORES);
+    if (op === '+') { const a = entre(r, 6, 60); const b = entre(r, 3, 40); return { texto: `${a} + ${b}`, respuesta: a + b }; }
+    if (op === '−') { const a = entre(r, 20, 90); const b = entre(r, 3, a - 1); return { texto: `${a} − ${b}`, respuesta: a - b }; }
+    if (op === '×') { const a = entre(r, 2, 12); const b = entre(r, 2, 12); return { texto: `${a} × ${b}`, respuesta: a * b }; }
+    const b = entre(r, 2, 10); const c = entre(r, 2, 12); return { texto: `${b * c} ÷ ${b}`, respuesta: c };
+  });
+}
+
+// ---------- El reto del día ----------
+
+const cacheRetos = new Map();
+export function retoLogica(iso) {
+  if (!cacheRetos.has(iso)) {
+    const r = azar(`logica-${iso}`);
+    cacheRetos.set(iso, {
+      secuencias: [1, 2, 3].map((nivel) => serie(r, nivel)),
+      numero: numeroDelDia(r),
+      cuentas: cuentas(r),
+    });
+  }
+  return cacheRetos.get(iso);
+}
+
+// La partida (privada) de un día; la crea si no existe.
+export function partida(iso) {
+  return datos().juegos?.partidas?.[iso] || null;
+}
+export function cambiarPartida(iso, fn) {
+  cambiar((d) => {
+    d.juegos ||= {};
+    d.juegos.partidas ||= {};
+    const p = (d.juegos.partidas[iso] ||= {
+      juego: juegoDelDia(iso),
+      secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
+      numero: { pasos: [], entregado: false },
+      calculo: { inicio: 0, aciertos: 0, terminado: false },
+    });
+    fn(p);
+  });
+  publicarPuntos(iso);
+}
+
+// El cálculo rápido termina solo cuando pasa el minuto (aunque se cierre la app).
+export function calculoTerminado(p) {
+  const c = p?.calculo;
+  if (!c?.inicio) return false;
+  return c.terminado || Date.now() - c.inicio >= SEGUNDOS_CALCULO * 1000;
+}
+
+export function puntosDe(p) {
+  if (!p) return { total: 0, secuencias: 0, numero: 0, calculo: 0, terminado: false };
+  const secuencias = (p.secuencias || []).reduce((s, x) => s + (x.puntos || 0), 0);
+  const numero = p.numero?.entregado ? p.numero.puntos || 0 : 0;
+  const calculo = Math.min(30, (p.calculo?.aciertos || 0) * 2);
+  const secuenciasHechas = (p.secuencias || []).every((x) => x.puntos !== undefined);
+  const terminado = secuenciasHechas && !!p.numero?.entregado && calculoTerminado(p);
+  return { total: secuencias + numero + calculo, secuencias, numero, calculo, terminado };
+}
+
+// ---------- Marcador ----------
+
+// Sube mis puntos de ese día al documento común (si estamos enlazados).
+function publicarPuntos(iso) {
+  if (!hayNosotros()) return;
+  const { total, terminado } = puntosDe(partida(iso));
+  const clave = `${yoSoy()}_${iso}`;
+  const ya = marcador()[clave];
+  if (ya && ya.puntos === total && ya.terminado === terminado) return;
+  guardarPuntos(iso, { uid: yoSoy(), fecha: iso, puntos: total, terminado });
+}
+
+// Al abrir Juegos: sube lo de los últimos 60 días que falte (por ejemplo, de antes de enlazarse).
+export function ponerAlDia() {
+  if (!hayNosotros()) return;
+  const desde = aISO(sumarDias(new Date(), -60));
+  Object.keys(datos().juegos?.partidas || {}).filter((iso) => iso >= desde).forEach(publicarPuntos);
+  const mio = datos().juegos?.monigote;
+  if (mio && JSON.stringify(monigotes()[yoSoy()] || null) !== JSON.stringify(mio)) guardarMonigoteCompartido(mio);
+}
+
+// Puntos de los dos un día: { yo: {puntos, terminado} | null, pareja: … | null }
+export function puntosDelDia(iso) {
+  const mio = partida(iso);
+  const otro = datos().pareja?.uid;
+  const suyo = otro ? marcador()[`${otro}_${iso}`] : null;
+  return {
+    yo: mio ? { puntos: puntosDe(mio).total, terminado: puntosDe(mio).terminado } : null,
+    pareja: suyo ? { puntos: suyo.puntos, terminado: suyo.terminado } : null,
+  };
+}
+
+// Quién ganó un día: 'yo' | 'pareja' | 'empate' | null (solo si los dos han jugado,
+// y si es hoy, cuando los dos han terminado).
+export function ganadorDelDia(iso) {
+  const { yo, pareja } = puntosDelDia(iso);
+  if (!yo || !pareja) return null;
+  if (iso === hoyISO() && !(yo.terminado && pareja.terminado)) return null;
+  if (yo.puntos === pareja.puntos) return 'empate';
+  return yo.puntos > pareja.puntos ? 'yo' : 'pareja';
+}
+
+export function resumenSemana(lunesISO) {
+  let yo = 0; let pareja = 0;
+  for (let i = 0; i < 7; i += 1) {
+    const p = puntosDelDia(aISO(sumarDias(desdeISO(lunesISO), i)));
+    yo += p.yo?.puntos || 0;
+    pareja += p.pareja?.puntos || 0;
+  }
+  return { yo, pareja };
+}
+
+// Victorias de cada uno (todos los días jugados por los dos) y racha actual.
+export function resumenTotal() {
+  const dias = new Set(Object.keys(datos().juegos?.partidas || {}));
+  const otro = datos().pareja?.uid;
+  Object.values(marcador()).filter((m) => m.uid === otro).forEach((m) => dias.add(m.fecha));
+  const orden = [...dias].sort();
+  let yo = 0; let pareja = 0; let empates = 0;
+  let racha = { quien: null, dias: 0 };
+  orden.forEach((iso) => {
+    const g = ganadorDelDia(iso);
+    if (!g) return;
+    if (g === 'yo') yo += 1; else if (g === 'pareja') pareja += 1; else empates += 1;
+    if (g === racha.quien) racha.dias += 1; else racha = { quien: g, dias: 1 };
+  });
+  return { yo, pareja, empates, racha: racha.quien === 'empate' ? { quien: null, dias: 0 } : racha };
+}
+
+export const lunesDe = (iso) => aISO(inicioSemana(desdeISO(iso)));
+
+// ---------- Monigote ----------
+
+export const OPCIONES_MONIGOTE = {
+  piel: ['#F6DCC5', '#E8B993', '#C68B62', '#8D5A3B'],
+  color: ['rosa', 'azul', 'verde', 'amarillo', 'lila', 'melocoton'],
+  pelo: ['corto', 'largo', 'mono', 'rizos', 'ninguno'],
+  colorPelo: ['#5A3B2B', '#2A2124', '#D9B45A', '#B5562F', '#9C9C9C'],
+  cara: ['sonrisa', 'guino', 'sorpresa', 'tranquila'],
+  accesorio: ['nada', 'gafas', 'gorro', 'pajarita', 'flor'],
+};
+export const MONIGOTE_POR_DEFECTO = { piel: '#F6DCC5', color: 'rosa', pelo: 'largo', colorPelo: '#5A3B2B', cara: 'sonrisa', accesorio: 'nada' };
+
+export const miMonigote = () => ({ ...MONIGOTE_POR_DEFECTO, ...(datos().juegos?.monigote || {}) });
+export const suMonigote = () => {
+  const otro = datos().pareja?.uid;
+  return { ...MONIGOTE_POR_DEFECTO, color: 'azul', pelo: 'corto', ...(otro ? monigotes()[otro] || {} : {}) };
+};
+
+export function guardarMonigote(m) {
+  cambiar((d) => { d.juegos ||= {}; d.juegos.monigote = m; });
+  if (hayNosotros()) guardarMonigoteCompartido(m);
+}
+
+// ---------- Dibujo en bloques (perspectiva isométrica) ----------
+// Todo se dibuja con cubitos. x va hacia abajo a la derecha, y hacia abajo a la izquierda, z hacia arriba.
+// Se pinta de atrás adelante (x + y menor primero, y de abajo arriba).
+
+const ROPA = { rosa: '#E59AAE', azul: '#6FA9C6', verde: '#9DBF5E', amarillo: '#E9C46A', lila: '#B88FC4', melocoton: '#EDA57B' };
+const TINTA = '#2A2124';
+const ORO = '#E9C46A';
+
+function sombra(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(c * f).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Un lienzo isométrico: A = píxeles por unidad. Guarda la caja que ocupa lo dibujado.
+function lienzoIso(A) {
+  const caja = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const P = (x, y, z) => {
+    const p = [(x - y) * A, ((x + y) * A) / 2 - z * A];
+    caja.x0 = Math.min(caja.x0, p[0]); caja.x1 = Math.max(caja.x1, p[0]);
+    caja.y0 = Math.min(caja.y0, p[1]); caja.y1 = Math.max(caja.y1, p[1]);
+    return p;
+  };
+  const pol = (pts, fill, extra = '') => `<polygon points="${pts.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')}" fill="${fill}"${extra}/>`;
+  // caras: qué caras pintar (arriba, derecha = x+, frente = y+). marcas: rectángulos sobre la cara de frente (ojos, boca…).
+  function cubo(x, y, z, s, c, { arriba = true, derecha = true, frente = true, marcas = [] } = {}) {
+    let o = '';
+    if (arriba) o += pol([P(x, y, z + s), P(x + s, y, z + s), P(x + s, y + s, z + s), P(x, y + s, z + s)], c);
+    if (derecha) o += pol([P(x + s, y, z), P(x + s, y + s, z), P(x + s, y + s, z + s), P(x + s, y, z + s)], sombra(c, 0.78));
+    if (frente) o += pol([P(x, y + s, z), P(x + s, y + s, z), P(x + s, y + s, z + s), P(x, y + s, z + s)], sombra(c, 0.9));
+    marcas.forEach(({ u0, u1, v0, v1, fill = TINTA, borde }) => {
+      o += pol([P(x + u0 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v1 * s), P(x + u0 * s, y + s, z + v1 * s)],
+        fill, borde ? ` stroke="${borde}" stroke-width="${(A * s * 0.08).toFixed(2)}"` : '');
+    });
+    return o;
+  }
+  return { cubo, caja };
+}
+
+// Los cubitos del monigote, en unidades de cubito. Solo valores de listas cerradas.
+function cubitosMonigote(m, { corona = false, soloCabeza = false } = {}) {
+  const x = { ...MONIGOTE_POR_DEFECTO, ...m };
+  const piel = OPCIONES_MONIGOTE.piel.includes(x.piel) ? x.piel : MONIGOTE_POR_DEFECTO.piel;
+  const pelo = OPCIONES_MONIGOTE.colorPelo.includes(x.colorPelo) ? x.colorPelo : MONIGOTE_POR_DEFECTO.colorPelo;
+  const ropa = ROPA[x.color] || ROPA.rosa;
+  const tipoPelo = OPCIONES_MONIGOTE.pelo.includes(x.pelo) ? x.pelo : 'corto';
+  const L = [];
+  const V = (dx, dy, dz, c, extra = {}) => L.push({ dx, dy, dz, s: 1, c, ...extra });
+
+  if (!soloCabeza) {
+    for (const dy of [0, 1]) {
+      for (const dx of [0, 2]) for (const dz of [0, 1]) V(dx, dy, dz, sombra(ropa, 0.72));
+      for (let dx = 0; dx < 3; dx += 1) for (const dz of [2, 3]) V(dx, dy, dz, ropa);
+    }
+    for (const dx of [-1, 3]) { V(dx, 1, 3, ropa); V(dx, 1, 2, piel); }
+    if (x.accesorio === 'pajarita') {
+      L.find((c) => c.dx === 1 && c.dy === 1 && c.dz === 3).marcas = [{ u0: 0.05, u1: 0.95, v0: 0.55, v1: 0.95, fill: '#7A2638' }];
+    }
+  }
+
+  // Cara (en la cara de frente de los cubitos de la cabeza)
+  const ojo = { u0: 0.32, u1: 0.68, v0: 0.25, v1: 0.75 };
+  const cerrado = { u0: 0.2, u1: 0.8, v0: 0.42, v1: 0.56 };
+  const cara = OPCIONES_MONIGOTE.cara.includes(x.cara) ? x.cara : 'sonrisa';
+  let ojoIzq = cara === 'guino' || cara === 'tranquila' ? cerrado : ojo;
+  let ojoDer = cara === 'tranquila' ? cerrado : ojo;
+  const boca = { sonrisa: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 }, guino: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 },
+    sorpresa: { u0: 0.3, u1: 0.7, v0: 0.3, v1: 0.8 }, tranquila: { u0: 0.3, u1: 0.7, v0: 0.58, v1: 0.7 } }[cara];
+  const gafas = x.accesorio === 'gafas';
+  const marcasOjo = (o) => (gafas
+    ? [{ u0: 0.08, u1: 0.92, v0: 0.15, v1: 0.85, fill: 'rgba(255,255,255,.45)', borde: TINTA }, { ...o, u0: 0.38, u1: 0.62 }]
+    : [o]);
+
+  const conPeloAtras = tipoPelo !== 'ninguno';
+  for (const dy of [0, 1]) {
+    for (let dx = 0; dx < 3; dx += 1) {
+      for (const dz of [4, 5]) {
+        const atras = dy === 0 && conPeloAtras && (dz === 5 || tipoPelo === 'largo');
+        let marcas = [];
+        if (dy === 1 && dz === 5 && dx === 0) marcas = marcasOjo(ojoIzq);
+        if (dy === 1 && dz === 5 && dx === 2) marcas = marcasOjo(ojoDer);
+        if (dy === 1 && dz === 5 && dx === 1 && gafas) marcas = [{ u0: 0, u1: 1, v0: 0.48, v1: 0.58 }];
+        if (dy === 1 && dz === 4 && dx === 1) marcas = [boca];
+        V(dx, dy, dz, atras ? pelo : piel, { marcas });
+      }
+      // Lo de arriba de la cabeza: gorro, pelo o la propia cabeza
+      if (x.accesorio === 'gorro') V(dx, dy, 6, '#7A2638');
+      else if (tipoPelo !== 'ninguno') V(dx, dy, 6, pelo);
+    }
+  }
+  if (tipoPelo === 'largo') for (const dx of [-1, 3]) for (const dz of [3, 4, 5]) V(dx, 0, dz, pelo);
+  if (tipoPelo === 'rizos' && x.accesorio !== 'gorro') for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]]) V(dx, dy, 7, pelo);
+  if (tipoPelo === 'rizos') for (const dx of [-1, 3]) V(dx, 0, 5, pelo);
+  if (tipoPelo === 'mono') V(1, 0, 7, pelo);
+  if (x.accesorio === 'gorro') { for (let dx = 0; dx < 3; dx += 1) V(dx, 2, 6, '#5E1B2A'); L.push({ dx: 1.2, dy: 0.5, dz: 7, s: 0.6, c: '#5E1B2A' }); }
+  if (x.accesorio === 'flor') { L.push({ dx: 2.4, dy: 1.2, dz: 6.1, s: 0.7, c: '#E59AAE' }); L.push({ dx: 2.55, dy: 1.35, dz: 6.75, s: 0.4, c: ORO }); }
+  if (corona) for (const [dx, dy] of [[0, 0], [2, 0], [0, 1], [2, 1]]) V(dx, dy, 7 + (tipoPelo === 'rizos' || tipoPelo === 'mono' ? 1 : 0), ORO);
+
+  return L.sort((a, b) => (a.dx + a.dy) - (b.dx + b.dy) || a.dz - b.dz);
+}
+
+// SVG del monigote suelto. tam = alto en px.
+export function monigoteSVG(m, { tam = 60, corona = false, soloCabeza = false, titulo = '' } = {}) {
+  const { cubo, caja } = lienzoIso(10);
+  const cubitos = cubitosMonigote(m, { corona, soloCabeza });
+  const dentro = cubitos.map((c) => cubo(c.dx, c.dy, soloCabeza ? c.dz - 4 : c.dz, c.s, c.c, { marcas: c.marcas })).join('');
+  const w = caja.x1 - caja.x0 + 2; const h = caja.y1 - caja.y0 + 2;
+  const etiqueta = titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"';
+  return `<svg class="monigote" viewBox="${(caja.x0 - 1).toFixed(1)} ${(caja.y0 - 1).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" width="${Math.round((tam * w) / h)}" height="${tam}" ${etiqueta}><g stroke="rgba(40,20,25,.18)" stroke-width=".4" stroke-linejoin="round">${dentro}</g></svg>`;
+}
+
+// ---------- La escalera de hoy ----------
+export const ESCALONES = 10;           // uno cada 10 puntos; arriba del todo, 100
+export const escalonDe = (puntos) => Math.max(0, Math.min(ESCALONES, Math.floor((puntos || 0) / 10)));
+const A_ESCALERA = 22;
+const TAM_CUBITO = 0.2;                // un cubito del monigote, en bloques de la escalera
+
+// Figuras sobre la escalera: [{ m, escalon (puede tener decimales mientras salta), bx, corona }]
+export function figurasSVG(figuras) {
+  const { cubo } = lienzoIso(A_ESCALERA);
+  return [...figuras].sort((a, b) => b.escalon - a.escalon).map((f) => {
+    const k = Math.floor(f.escalon); const t = f.escalon - k;
+    const salto = t > 0 ? Math.sin(Math.PI * t) * 0.7 : 0;
+    const by = -2 * f.escalon - 1.2; const bz = k + 1 + t + salto;
+    return cubitosMonigote(f.m, { corona: f.corona })
+      .map((c) => cubo(f.bx + c.dx * TAM_CUBITO, by + c.dy * TAM_CUBITO, bz + c.dz * TAM_CUBITO, c.s * TAM_CUBITO, c.c, { marcas: c.marcas }))
+      .join('');
+  }).join('');
+}
+
+export function escaleraSVG(figuras, { etiqueta = '' } = {}) {
+  const oscuro = document.documentElement.dataset.tema === 'oscuro';
+  const tonos = oscuro ? ['#3E3437', '#362D30', '#8C7A45'] : ['#F6EFE5', '#EDE3D5', '#F7E4A3'];
+  const { cubo, caja } = lienzoIso(A_ESCALERA);
+  let bloques = '';
+  // Cada escalón: 2 bloques de ancho (x) y 2 de fondo (y), y k + 1 de alto. Solo se pintan las caras que se ven.
+  for (let k = ESCALONES; k >= 0; k -= 1) {
+    const color = k === ESCALONES ? tonos[2] : tonos[k % 2];
+    for (const yy of [-2 * k - 2, -2 * k - 1]) {
+      for (const xx of [0, 1]) {
+        for (let z = 0; z <= k; z += 1) {
+          bloques += cubo(xx, yy, z, 1, color, { arriba: z === k, derecha: xx === 1, frente: yy === -2 * k - 1 && (z === k || k === 0) });
+        }
+      }
+    }
+  }
+  // Bandera de meta
+  const fx = 1.72; const fy = -2 * ESCALONES - 1.9; const fz = ESCALONES + 1;
+  for (let i = 0; i < 8; i += 1) bloques += cubo(fx, fy, fz + i * 0.16, 0.16, '#8B7B6E');
+  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 2; j += 1) bloques += cubo(fx, fy - 0.16 - i * 0.16, fz + 0.96 + j * 0.16, 0.16, '#7A2638');
+  const x0 = caja.x0 - 6; const y0 = caja.y0 - A_ESCALERA * 1.6; const w = caja.x1 - caja.x0 + 12; const h = caja.y1 - y0 + 6;
+  return `<svg class="escalera" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="${etiqueta}">
+    <g stroke="rgba(40,20,25,.12)" stroke-width=".6" stroke-linejoin="round">${bloques}<g data-figuras>${figurasSVG(figuras)}</g></g></svg>`;
+}
+
+// Para los calendarios: la cabecita del ganador del día (las dos si hay empate).
+// Si no hay pareja, la mía los días que he jugado. '' si no hay nada.
+export function cabezasDelDia(iso, tam = 15) {
+  const cabeza = (m) => monigoteSVG(m, { tam, soloCabeza: true });
+  if (!hayNosotros()) return partida(iso) ? cabeza(miMonigote()) : '';
+  const g = ganadorDelDia(iso);
+  if (g === 'yo') return cabeza(miMonigote());
+  if (g === 'pareja') return cabeza(suMonigote());
+  if (g === 'empate') return cabeza(miMonigote()) + cabeza(suMonigote());
+  return '';
+}
