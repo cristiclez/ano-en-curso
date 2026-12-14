@@ -1,6 +1,7 @@
-// MIS OBJETIVOS · lista con porcentaje y, al elegir uno: por qué,
-// fecha límite, hitos (calculan el %) y pasos de acción (se pueden
-// llevar a las tareas de hoy).
+// MIS OBJETIVOS · lista con porcentaje y, al elegir uno: su tipo y cómo
+// se mide (una vez, una cifra, cada mes o un hábito), cómo será
+// conseguirlo, por qué, obstáculos y plan B, hitos y pasos de acción
+// (se pueden llevar a las tareas de hoy). Los tipos están en js/metas.js.
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, nuevoId } from '../store.js';
@@ -9,11 +10,24 @@ import { progresoObjetivo } from '../calculos.js';
 import { hoyISO, desdeISO, diasEntre } from '../fechas.js';
 import { icono } from '../iconos.js';
 import { tr, locale } from '../i18n.js';
+import { TIPOS_OBJETIVO, tipoDe, nombreTipo, mesesDe, nombreMesCorto, semanasCumplidas } from '../metas.js';
+
+// Los textos largos del objetivo; se guardan solos mientras escribes.
+const TEXTOS = [
+  { campo: 'vision', etiqueta: 'Cómo será cuando lo consiga', ejemplo: 'Imagínalo: qué verás, qué sentirás, qué habrá cambiado…' },
+  { campo: 'porque', etiqueta: 'Por qué es importante para mí', ejemplo: 'Lo que cambiará en tu vida cuando lo consigas…' },
+  { campo: 'obstaculos', etiqueta: 'Qué me puede frenar', ejemplo: 'Falta de tiempo, el cansancio, gastos imprevistos…' },
+  { campo: 'planB', etiqueta: 'Mi plan B', ejemplo: 'Si pasa eso, haré…' },
+];
 
 // Se recuerdan mientras la app siga abierta.
 let seleccionado = null;
 let filtro = 'todos';
 let editando = false;
+
+function opcionesTipo(elegido) {
+  return TIPOS_OBJETIVO.map((x) => `<option value="${x.id}" ${x.id === elegido ? 'selected' : ''}>${x.nombre}</option>`).join('');
+}
 
 const FILTROS = [
   { id: 'todos', nombre: 'Todos' },
@@ -48,7 +62,7 @@ function filaObjetivo(o, activo) {
           <span class="objetivo-fila__pct">${pct}%</span>
         </span>
         <span class="barra"><span style="width: ${pct}%; background: var(--${a.color}-fuerte)"></span></span>
-        <span class="objetivo-fila__area">${a.nombre}</span>
+        <span class="objetivo-fila__area">${a.nombre} · ${nombreTipo(o)}</span>
       </button>
     </li>`;
 }
@@ -127,6 +141,25 @@ function cabezaDetalle(o, pct) {
           <span>${tr('Fecha límite')}</span>
           <input class="campo campo--corto" type="date" name="fecha" value="${o.fecha || ''}">
         </label>
+        <label class="campo-fecha">
+          <span>${tr('Tipo')}</span>
+          <select class="campo campo--corto" name="tipo" data-tipo-edicion>${opcionesTipo(tipoDe(o))}</select>
+        </label>
+        <div class="config-tipo" data-config="cifra" ${tipoDe(o) === 'cifra' ? '' : 'hidden'}>
+          <label class="campo-fecha"><span>${tr('Cifra que quiero alcanzar')}</span>
+            <input class="campo campo--corto" type="number" name="meta" min="0" step="any" inputmode="decimal" value="${o.cifra?.meta ?? ''}" placeholder="3000"></label>
+          <label class="campo-fecha"><span>${tr('En qué la mido')}</span>
+            <input class="campo campo--corto" name="unidad" maxlength="20" value="${esc(o.cifra?.unidad || '')}" placeholder="${tr('€, libros, km…')}"></label>
+        </div>
+        <div class="config-tipo" data-config="habito" ${tipoDe(o) === 'habito' ? '' : 'hidden'}>
+          <label class="campo-fecha"><span>${tr('Hábito')}</span>
+            <select class="campo campo--corto" name="habito">${datos().habitos.length
+              ? datos().habitos.map((h) => `<option value="${h.id}" ${h.id === o.habitoId ? 'selected' : ''}>${esc(h.nombre)}</option>`).join('')
+              : `<option value="">${tr('Aún no tienes hábitos')}</option>`}</select></label>
+          <label class="campo-fecha"><span>${tr('Semanas cumpliendo su meta')}</span>
+            <input class="campo campo--corto" type="number" name="semanas" min="1" max="104" value="${o.semanas || 12}"></label>
+        </div>
+        <p class="nota-pie">${TIPOS_OBJETIVO.find((x) => x.id === tipoDe(o)).ayuda}</p>
         <button class="boton" type="submit">${tr('Guardar')}</button>
         <button class="boton boton--suave" type="button" data-cancelar-edicion>${tr('Cancelar')}</button>
       </form>`;
@@ -149,6 +182,59 @@ function cabezaDetalle(o, pct) {
     </div>`;
 }
 
+// Cómo se mide, según el tipo.
+function medida(o, conHitos) {
+  const tipo = tipoDe(o);
+  if (tipo === 'cifra') {
+    const c = o.cifra || {};
+    if (!(Number(c.meta) > 0)) {
+      return `<p class="aviso-medida">${tr('Falta la cifra que quieres alcanzar.')} <button class="enlace-boton" type="button" data-editar-objetivo>${tr('Ponerla')}</button></p>`;
+    }
+    const num = (n) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(Number(n) || 0);
+    return `
+      <div class="medida">
+        <p class="medida__cifra"><strong>${num(c.actual)}</strong> ${tr('de {x}', { x: num(c.meta) })} ${esc(c.unidad || '')}</p>
+        <form class="medida__form" data-accion="cifra">
+          <input class="campo campo--corto" name="valor" type="number" step="any" inputmode="decimal" aria-label="${tr('Cantidad')}" placeholder="0">
+          <button class="boton boton--mini" type="submit" name="modo" value="sumar">${tr('Sumar')}</button>
+          <button class="boton boton--mini boton--suave" type="submit" name="modo" value="poner">${tr('Poner total')}</button>
+        </form>
+      </div>`;
+  }
+  if (tipo === 'mensual') {
+    const actual = hoyISO().slice(0, 7);
+    const meses = mesesDe(o);
+    const variosAnios = new Set(meses.map((m) => m.slice(0, 4))).size > 1;
+    return `
+      <div class="medida">
+        <p class="etiqueta">${tr('Toca cada mes que lo cumplas')}</p>
+        <div class="meses-objetivo">${meses.map((m) => `
+          <button class="mes-objetivo ${o.meses?.[m] ? 'mes-objetivo--hecho' : ''} ${m === actual ? 'mes-objetivo--actual' : ''}" type="button" data-mes-objetivo="${m}" aria-pressed="${!!o.meses?.[m]}" ${m > actual ? 'disabled' : ''}>
+            ${o.meses?.[m] ? '✓ ' : ''}${nombreMesCorto(m)}${variosAnios ? ` <small>${m.slice(2, 4)}</small>` : ''}
+          </button>`).join('')}</div>
+      </div>`;
+  }
+  if (tipo === 'habito') {
+    const h = datos().habitos.find((x) => x.id === o.habitoId);
+    if (!h) {
+      return `<p class="aviso-medida">${tr('Elige qué hábito cuenta para este objetivo.')} <button class="enlace-boton" type="button" data-editar-objetivo>${tr('Elegir')}</button></p>`;
+    }
+    return `
+      <div class="medida">
+        <p class="medida__cifra"><strong>${semanasCumplidas(o, datos())}</strong> ${tr('de {x} semanas cumpliendo «{h}»', { x: o.semanas || 12, h: esc(h.nombre) })}</p>
+        <p class="nota-pie">${tr('Cuenta cada semana en la que marcas el hábito al menos {n} días. Se marca en Hábitos.', { n: h.metaSemanal || 7 })}</p>
+      </div>`;
+  }
+  return conHitos
+    ? `<p class="nota-pie">${tr('El porcentaje se calcula con los hitos cumplidos.')}</p>`
+    : `
+      <div class="deslizador">
+        <label class="etiqueta" for="progreso-manual">${tr('Progreso a mano')}</label>
+        <input type="range" id="progreso-manual" min="0" max="100" step="5" value="${o.progreso || 0}" data-campo="progreso">
+        <p class="nota-pie">${tr('Si añades hitos, el porcentaje se calculará solo.')}</p>
+      </div>`;
+}
+
 function detalle(o) {
   if (!o) {
     return `
@@ -166,19 +252,15 @@ function detalle(o) {
       ${cabezaDetalle(o, pct)}
       ${pct === 100 ? `<p class="conseguido">${tr('¡Conseguido! Tómate un momento para celebrarlo. 🎉')}</p>` : ''}
       <div class="barra barra--gruesa"><span data-barra style="width: ${pct}%; background: var(--tono-fuerte)"></span></div>
-      ${conHitos
-        ? `<p class="nota-pie">${tr('El porcentaje se calcula con los hitos cumplidos.')}</p>`
-        : `
-          <div class="deslizador">
-            <label class="etiqueta" for="progreso-manual">${tr('Progreso a mano')}</label>
-            <input type="range" id="progreso-manual" min="0" max="100" step="5" value="${o.progreso || 0}" data-campo="progreso">
-            <p class="nota-pie">${tr('Si añades hitos, el porcentaje se calculará solo.')}</p>
-          </div>`}
+      ${medida(o, conHitos)}
 
-      <div class="detalle-objetivo__bloque">
-        <label class="etiqueta" for="porque">${tr('Por qué es importante para mí')}</label>
-        <textarea class="campo campo--intencion" id="porque" data-campo="porque" maxlength="500"
-          placeholder="${tr('Lo que cambiará en tu vida cuando lo consigas…')}">${esc(o.porque || '')}</textarea>
+      <div class="textos-objetivo">
+        ${TEXTOS.map((x) => `
+          <div class="detalle-objetivo__bloque">
+            <label class="etiqueta" for="texto-${x.campo}">${tr(x.etiqueta)}</label>
+            <textarea class="campo campo--intencion" id="texto-${x.campo}" data-texto="${x.campo}" maxlength="600"
+              placeholder="${tr(x.ejemplo)}">${esc(o[x.campo] || '')}</textarea>
+          </div>`).join('')}
       </div>
 
       <div class="detalle-objetivo__bloque">
@@ -194,7 +276,7 @@ function detalle(o) {
 
       ${editando ? '' : `
         <div class="detalle-objetivo__acciones">
-          <button class="boton boton--suave" type="button" data-editar-objetivo>${icono('lapiz')} ${tr('Editar título, área y fecha')}</button>
+          <button class="boton boton--suave" type="button" data-editar-objetivo>${icono('lapiz')} ${tr('Editar título, área, fecha y tipo')}</button>
           <button class="boton-texto" type="button" data-eliminar-objetivo>${tr('Eliminar objetivo')}</button>
         </div>`}
     </section>`;
@@ -214,6 +296,7 @@ function html() {
         <form class="habito-form" data-accion="nuevo-objetivo">
           <input class="campo" name="titulo" maxlength="100" required placeholder="${tr('Ej.: Ahorrar 3.000 €')}" aria-label="${tr('Título del nuevo objetivo')}" autocomplete="off">
           <select class="campo campo--corto" name="area" aria-label="${tr('Área de vida')}">${opcionesArea('carrera')}</select>
+          <select class="campo campo--corto" name="tipo" aria-label="${tr('Tipo')}">${opcionesTipo('puntual')}</select>
           <button class="boton" type="submit">${icono('mas')} ${tr('Añadir')}</button>
         </form>
       </section>
@@ -250,12 +333,13 @@ export default {
 
     lienzo.addEventListener('input', (e) => {
       const campo = e.target.dataset.campo;
-      if (campo === 'porque') {
+      const clave = e.target.dataset.texto;
+      if (clave) {
         const texto = e.target.value;
         const id = objetivoElegido()?.id;
         pendiente = () => cambiar((d) => {
           const o = d.objetivos.find((x) => x.id === id);
-          if (o) o.porque = texto;
+          if (o) o[clave] = texto;
         });
         clearTimeout(espera);
         espera = setTimeout(guardarTexto, 400);
@@ -269,6 +353,13 @@ export default {
     });
 
     lienzo.addEventListener('change', (e) => {
+      if (e.target.hasAttribute('data-tipo-edicion')) { // muestra los campos del tipo elegido
+        lienzo.querySelectorAll('[data-config]').forEach((x) => { x.hidden = x.dataset.config !== e.target.value; });
+        const ayuda = TIPOS_OBJETIVO.find((x) => x.id === e.target.value)?.ayuda;
+        const nota = e.target.closest('form').querySelector('.nota-pie');
+        if (nota && ayuda) nota.textContent = ayuda;
+        return;
+      }
       if (e.target.dataset.campo === 'progreso') {
         const v = Number(e.target.value);
         conObjetivo((o) => { o.progreso = v; });
@@ -300,10 +391,12 @@ export default {
         if (!titulo) return;
         const id = nuevoId();
         cambiar((d) => {
-          d.objetivos.push({ id, titulo, area: form.area.value, porque: '', fecha: '', progreso: 0, hitos: [], pasos: [] });
+          d.objetivos.push({ id, titulo, area: form.area.value, tipo: form.tipo.value, creado: hoyISO(), porque: '', fecha: '', progreso: 0, hitos: [], pasos: [] });
         });
         seleccionado = id;
-        editando = false;
+        // Con cifra o hábito, se abre la edición para completar lo que falta.
+        editando = ['cifra', 'habito'].includes(form.tipo.value);
+        if (editando) { pintar('.editar-objetivo [name="tipo"]'); verDetalle(); return; }
         if (filtro === 'conseguidos') filtro = 'todos';
         pintar('[data-anadir="hitos"] .campo');
         verDetalle();
@@ -317,9 +410,31 @@ export default {
           o.titulo = titulo;
           o.area = form.area.value;
           o.fecha = form.fecha.value || '';
+          o.tipo = form.tipo.value;
+          o.creado ||= hoyISO();
+          if (o.tipo === 'cifra') {
+            const meta = Number(form.meta.value);
+            o.cifra = { actual: o.cifra?.actual || 0, meta: meta > 0 ? meta : 0, unidad: form.unidad.value.trim() };
+          }
+          if (o.tipo === 'habito') {
+            o.habitoId = form.habito.value || null;
+            o.semanas = Math.max(1, Math.min(104, Math.round(Number(form.semanas.value) || 12)));
+          }
         });
         editando = false;
         pintar('[data-editar-objetivo]');
+        return;
+      }
+
+      if (form.dataset.accion === 'cifra') {
+        const valor = Number(form.valor.value);
+        if (form.valor.value === '' || !Number.isFinite(valor)) { form.valor.focus(); return; }
+        const poner = e.submitter?.value === 'poner';
+        conObjetivo((o) => {
+          o.cifra ||= { meta: 0, actual: 0, unidad: '' };
+          o.cifra.actual = Math.round(((poner ? 0 : Number(o.cifra.actual) || 0) + valor) * 100) / 100;
+        });
+        pintar('.medida__form [name="valor"]');
         return;
       }
 
@@ -349,6 +464,13 @@ export default {
         const { quitar: tipo, id } = b.dataset;
         conObjetivo((o) => { o[tipo] = (o[tipo] || []).filter((x) => x.id !== id); });
         pintar(`[data-anadir="${tipo}"] .campo`);
+      } else if ((b = el('[data-mes-objetivo]'))) {
+        const mes = b.dataset.mesObjetivo;
+        conObjetivo((o) => {
+          o.meses ||= {};
+          if (o.meses[mes]) delete o.meses[mes]; else o.meses[mes] = true;
+        });
+        pintar(`[data-mes-objetivo="${mes}"]`);
       } else if ((b = el('[data-a-hoy]'))) {
         const pasoId = b.dataset.aHoy;
         const hoy = hoyISO();

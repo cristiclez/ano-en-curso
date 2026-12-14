@@ -1745,6 +1745,63 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 }
 @media (max-width: 420px) { .categorias { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
+/* =========================================================
+   OBJETIVOS (tipos y medida) y BINGO QUE CRECE
+   ========================================================= */
+.config-tipo { display: contents; }
+.config-tipo[hidden] { display: none; }
+.editar-objetivo .nota-pie { flex-basis: 100%; margin: 0; }
+.medida { margin: 14px 0 4px; }
+.medida__cifra { margin: 0 0 10px; font-size: 14px; color: var(--tinta-suave); }
+.medida__cifra strong { font-family: var(--serif); font-size: 26px; font-weight: 500; color: var(--tinta); margin-right: 2px; }
+.medida__form { display: flex; flex-wrap: wrap; gap: 6px; }
+.medida__form .campo { width: 110px; }
+.aviso-medida { margin: 14px 0 4px; padding: 10px 12px; font-size: 14px; background: var(--amarillo); border-radius: var(--radio-peque); }
+.meses-objetivo { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.mes-objetivo {
+  padding: 8px 4px; font: inherit; font-size: 13px; text-transform: capitalize; color: var(--tinta-suave);
+  background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 10px; cursor: pointer;
+}
+.mes-objetivo small { font-size: 10px; color: var(--tinta-tenue); }
+.mes-objetivo:hover:not(:disabled) { border-color: var(--granate); }
+.mes-objetivo--actual { border-color: var(--granate); color: var(--tinta); }
+.mes-objetivo--hecho { color: #fff; background: var(--tono-fuerte, var(--granate)); border-color: transparent; font-weight: 500; }
+.mes-objetivo:disabled { opacity: 0.45; cursor: default; }
+.textos-objetivo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.textos-objetivo .campo--intencion { min-height: 84px; }
+
+.bingo { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+.casilla-bingo { position: relative; }
+.bingo[style*="--n: 3"] .casilla-bingo { font-size: 15px; }
+.bingo[style*="--n: 4"] .casilla-bingo { font-size: 14px; }
+.casilla-bingo small { display: block; margin-top: 3px; font-size: 0.78em; opacity: 0.75; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.casilla-bingo__texto { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.casilla-bingo--vacia { color: var(--tinta-tenue); background: var(--pista); border-style: dashed; cursor: pointer; }
+.casilla-bingo--vacia .icono { width: 22px; height: 22px; }
+.casilla-bingo--eligiendo { border-color: var(--granate); color: var(--granate); border-style: solid; }
+.casilla-bingo--perdida { opacity: 0.6; text-decoration: line-through; }
+.casilla-bingo__quitar {
+  position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+  color: var(--tinta); background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 50%; cursor: pointer;
+}
+.casilla-bingo__quitar .icono { width: 12px; height: 12px; }
+.bingo-rellenar { margin-top: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.bingo-aviso--crecer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.elegir-casilla { margin-top: 16px; }
+.opciones-casilla { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.opcion-casilla {
+  display: grid; gap: 1px; padding: 6px 10px; font: inherit; font-size: 13.5px; text-align: left; color: var(--tinta);
+  background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 10px; cursor: pointer;
+}
+.opcion-casilla small { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-tenue); }
+.opcion-casilla:hover { border-color: var(--granate); }
+.opcion-casilla--hecha { color: var(--tinta-suave); }
+@media (max-width: 860px) {
+  .meses-objetivo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .textos-objetivo { grid-template-columns: minmax(0, 1fr); }
+  .casilla-bingo small { display: none; }
+}
+
 :root[data-tema="oscuro"] {
   color-scheme: dark;
 

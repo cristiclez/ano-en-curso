@@ -1,6 +1,8 @@
 // Cálculos que usan varias secciones.
 
 import { aISO, desdeISO, sumarDias, diasEntre } from './fechas.js';
+import { datos } from './store.js';
+import { progresoSegunTipo } from './metas.js';
 
 // Racha actual de un hábito: días seguidos marcados hasta hoy.
 // Si hoy aún no está marcado, cuenta hasta ayer (el día no ha terminado).
@@ -77,11 +79,8 @@ export function lineasBingo(hechas) {
   return LINEAS_BINGO.filter((linea) => linea.every((i) => hechas[i]));
 }
 
-// Porcentaje de un objetivo: según sus hitos cumplidos, o el número que tenga guardado.
-export function progresoObjetivo(objetivo) {
-  const hitos = objetivo.hitos || [];
-  if (hitos.length) {
-    return Math.round((hitos.filter((h) => h.hecho).length / hitos.length) * 100);
-  }
-  return Math.max(0, Math.min(100, Math.round(objetivo.progreso || 0)));
+// Porcentaje de un objetivo según su tipo (ver js/metas.js): hitos o a mano,
+// una cifra, los meses cumplidos o las semanas cumpliendo un hábito.
+export function progresoObjetivo(objetivo, d = datos()) {
+  return progresoSegunTipo(objetivo, d);
 }

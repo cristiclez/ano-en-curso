@@ -21,10 +21,10 @@
 //                         descanso: minutos entre tareas }
 //    habitos:           [ { id, nombre, color, metaSemanal } ]
 //    registrosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }
-//    objetivos:         [ { id, titulo, area, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ]
+//    objetivos:         [ { id, titulo, area, tipo, …, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ] (ver js/metas.js)
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
-//    bingo:             { centroLibre: true, casillas: [ 25 × { texto, hecha } ] }
+//    bingo:             { version: 2, tamano: 3|4|5, casillas: [ null | { clave, texto } | { propia, texto, hecha } ] } (ver js/metas.js)
 //    pareja:            null | { codigo, creado } | { uid, nombre, visto? }  (ver js/pareja.js)
 //    juegos:            { monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
 //    dinero:            { gastos: [ {…} ], huchas: [ {…} ] }               (ver js/dinero.js)
@@ -50,10 +50,7 @@ const vacio = () => ({
   pareja: null,
   juegos: { partidas: {} },
   dinero: { gastos: [], huchas: [] },
-  bingo: {
-    centroLibre: true,
-    casillas: Array.from({ length: 25 }, () => ({ texto: '', hecha: false })),
-  },
+  bingo: { version: 2, tamano: 3, casillas: Array(9).fill(null) },
   horario: {
     jornadas: [0, 1, 2, 3, 4, 5, 6].map((i) => (i < 5 ? { inicio: '08:00', fin: '21:00' } : { inicio: '10:00', fin: '20:00' })),
     bloques: [],

@@ -60,7 +60,7 @@ function htmlCuenta() {
 
 function resumenDatos(d) {
   const tareas = Object.values(d.tareas).reduce((s, l) => s + l.length, 0);
-  const bingo = d.bingo.casillas.filter((c) => c.texto.trim()).length;
+  const bingo = (d.bingo?.casillas || []).filter((c) => c?.texto?.trim()).length;
   return [
     tn(tareas, '{n} tarea', '{n} tareas'),
     tn(d.habitos.length, '{n} hábito', '{n} hábitos'),
