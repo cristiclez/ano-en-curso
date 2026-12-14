@@ -13,6 +13,7 @@
 import { FIREBASE_CONFIG } from './firebase-config.js';
 import { datos, alCambiar, aplicarRemoto, hayDatos } from './store.js';
 import { t, locale } from './i18n.js';
+import { usarNube } from './pareja.js';
 
 const VERSION_FIREBASE = '13.5.0';
 const urlModulo = (m) => `https://www.gstatic.com/firebasejs/${VERSION_FIREBASE}/firebase-${m}.js`;
@@ -75,6 +76,7 @@ export async function iniciarSync() {
 function conectar(usuario) {
   referencia = fbStore.doc(db, 'usuarios', usuario.uid);
   actualizar({ fase: 'dentro', email: usuario.email, error: '' });
+  usarNube(nubeCompartida(usuario.uid));
   const primeraVez = localStorage.getItem(CLAVE_CUENTA) !== usuario.uid;
 
   dejarDeEscuchar = fbStore.onSnapshot(referencia, (foto) => {
@@ -116,11 +118,33 @@ function conectar(usuario) {
 }
 
 function desconectar() {
+  usarNube(null);
   dejarDeEscuchar?.();
   dejarDeEscuchar = null;
   referencia = null;
   clearTimeout(temporizador);
   actualizar({ fase: 'fuera', email: '', ultima: null });
+}
+
+// Lo que se comparte con la pareja (ver js/pareja.js): compartido/{uid} y codigos/{CODIGO}.
+function nubeCompartida(uid) {
+  const {
+    doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp,
+  } = fbStore;
+  const codigo = (c) => doc(db, 'codigos', c);
+  const escuchar = (ref, fn, fnError = (e) => console.warn(e)) => onSnapshot(
+    ref, (foto) => fn(foto.exists() ? foto.data() : null), fnError,
+  );
+  return {
+    uid,
+    publicar: (contenido) => setDoc(doc(db, 'compartido', uid), { ...contenido, actualizado: serverTimestamp() }),
+    crearCodigo: (c, datosCodigo) => setDoc(codigo(c), datosCodigo),
+    leerCodigo: async (c) => { const foto = await getDoc(codigo(c)); return foto.exists() ? foto.data() : null; },
+    aceptarCodigo: (c, cambios) => updateDoc(codigo(c), cambios),
+    borrarCodigo: (c) => deleteDoc(codigo(c)),
+    escucharCodigo: (c, fn) => escuchar(codigo(c), fn),
+    escucharPareja: (otro, fn, fnError) => escuchar(doc(db, 'compartido', otro), fn, fnError),
+  };
 }
 
 function programarSubida() {

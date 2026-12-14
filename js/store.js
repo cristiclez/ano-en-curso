@@ -25,6 +25,7 @@
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
 //    bingo:             { centroLibre: true, casillas: [ 25 × { texto, hecha } ] }
+//    pareja:            null | { codigo, creado } | { uid, nombre, visto? }  (ver js/pareja.js)
 //    modificado:        marca de tiempo (ms) del último cambio; la usa
 //                       js/sync.js para saber qué copia es más nueva.
 //
@@ -44,6 +45,7 @@ const vacio = () => ({
   objetivos: [],
   intenciones: {},
   areas: {},
+  pareja: null,
   bingo: {
     centroLibre: true,
     casillas: Array.from({ length: 25 }, () => ({ texto: '', hecha: false })),

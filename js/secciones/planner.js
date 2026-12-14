@@ -15,6 +15,9 @@ import {
 } from '../horario.js';
 import { organizar, aplicarPropuesta } from '../organizador.js';
 import { archivoCalendario, enlaceGoogle, descargar } from '../calendario.js';
+import {
+  ocupadoPareja, hayDatosPareja, nombrePareja, estadoPareja, alCambiarPareja,
+} from '../pareja.js';
 
 // Día elegido. Se recuerda mientras la app siga abierta.
 let elegido = hoyISO();
@@ -290,6 +293,24 @@ function html() {
     tiempo = `<p class="dia-info ${carga > libres ? 'dia-info--sobrecarga' : ''}">${esHoy ? tr('Te quedan {x} libres', { x: durTexto(libres) }) : tr('Libre {x}', { x: durTexto(libres) })} · ${carga ? tr('tareas {x}', { x: durTexto(carga) }) : tr('sin tareas pendientes')}${carga > libres ? ` · <strong>${tr('hay más tareas que tiempo')}</strong>` : ''}</p>`;
   }
 
+  // Horario de la pareja (si estáis enlazados): una línea y sus horas en la agenda.
+  const pareja = estadoPareja();
+  const conPareja = ['enlazada', 'sin-acceso'].includes(pareja.fase) || hayDatosPareja(elegido);
+  const suyo = ocupadoPareja(elegido);
+  const quien = esc(nombrePareja() || tr('Tu pareja'));
+  let lineaPareja = '';
+  if (conPareja) {
+    let detalle;
+    if (!hayDatosPareja(elegido)) detalle = tr('aún no sé su horario de este día');
+    else if (!suyo.length) detalle = tr('libre todo el día');
+    else if (suyo.length === 1 && suyo[0].inicio === 0 && suyo[0].fin >= 24 * 60) detalle = tr('ocupado todo el día');
+    else detalle = `${tr('ocupado')} ${suyo.map((o) => `${deMin(o.inicio)}–${deMin(o.fin)}`).join(' · ')}`;
+    lineaPareja = `<p class="dia-info dia-info--pareja"><span class="punto punto--pareja" aria-hidden="true"></span> <span><strong>${quien}</strong>: ${detalle}</span></p>`;
+  }
+  const ocupadosPareja = suyo
+    .filter((o) => !(o.inicio === 0 && o.fin >= 24 * 60))
+    .map((o) => ({ ...o, tipo: 'pareja', nombre: `${nombrePareja() || tr('Tu pareja')} · ${tr('ocupado')}` }));
+
   return `
     ${cabecera({ etiqueta: 'Planner diario', titulo: 'Lo de hoy, *paso a paso*' })}
     ${selectorSemana(dias)}
@@ -305,6 +326,7 @@ function html() {
           <span class="contador">${tn(ts.length - hechas, '{n} pendiente', '{n} pendientes')} · ${tn(hechas, '{n} hecha', '{n} hechas')}</span>
         </div>
         ${tiempo}
+        ${lineaPareja}
         ${mensaje && modo === 'hoy' && elegido === hoyISO() ? `<p class="aviso aviso--ok" id="aviso-hoy" role="status">${esc(mensaje)}</p>` : ''}
         ${elegido === hoyISO() && ts.some((t) => !t.hecha && !t.fija) ? `
           <div class="reorganizar">
@@ -314,7 +336,7 @@ function html() {
           vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
           placeholder: tr('Añade una tarea para este día'),
           detalles: true,
-          ocupados: plan.ocupados,
+          ocupados: [...plan.ocupados, ...ocupadosPareja],
           dia: elegido,
         })}
       </section>
@@ -451,6 +473,13 @@ export default {
 
     lienzo.addEventListener('change', (e) => {
       if (e.target.matches('[data-aviso]')) avisoMin = Number(e.target.value);
+    });
+
+    // Si llega su horario mientras miras el Planner, se actualiza (salvo si estás escribiendo).
+    const dejar = alCambiarPareja(() => {
+      if (!lienzo.isConnected) { dejar(); return; }
+      if (lienzo.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+      pintar();
     });
 
     propuesta = null;

@@ -1284,6 +1284,16 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   border-radius: var(--radio-peque);
 }
 .ocupado--cita { background: var(--lila); border-style: solid; border-color: transparent; color: var(--tinta); }
+/* Horas ocupadas de la pareja (fase «Mi pareja») */
+.ocupado--pareja { background: var(--azul); border-style: dashed; border-color: var(--azul-fuerte); color: var(--tinta); }
+.punto--pareja { background: var(--azul-fuerte); }
+.dia-info--pareja { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.dia-info--pareja .punto { align-self: center; }
+.codigo-pareja {
+  font-family: var(--serif); font-size: 34px; letter-spacing: .12em;
+  color: var(--granate); margin: 8px 0 4px; user-select: all;
+}
+.campo--codigo { text-transform: uppercase; letter-spacing: .08em; }
 .ocupado__nombre { font-weight: 500; }
 .lista-sub { margin: 4px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
 

@@ -6,6 +6,7 @@ import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
 import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
+import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
 import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
@@ -110,6 +111,8 @@ function html() {
         ${htmlCuenta()}
       </section>
 
+      ${htmlTarjetaPareja()}
+
       <section class="tarjeta">
         <h2 class="tarjeta__titulo">${t('Copia de seguridad')}</h2>
         <p class="texto-suave">${t('Ahora tienes: {x}.', { x: resumenDatos(d) })}</p>
@@ -173,6 +176,7 @@ export default {
       if (campoEmail && email) campoEmail.value = email;
       if (enfocar) tarjeta.querySelector(enfocar)?.focus();
     };
+    conectarTarjetaPareja(lienzo);
     const dejar = alCambiarCuenta(() => {
       if (!lienzo.isConnected) { dejar(); return; } // ya no estás en Ajustes
       pintarCuenta();
