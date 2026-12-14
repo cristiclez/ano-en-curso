@@ -11,7 +11,8 @@
 //                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),
 //                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),
 //                         fija (true si ella puso la hora a mano: el organizador no la mueve),
-//                         objetivoId?, pasoId? } ] }
+//                         objetivoId?, pasoId?, repetidaId? (viene de una regla de repetidas) } ] }
+//    repetidas:         [ reglas de las tareas que se repiten ] (forma en js/repetidas.js)
 //    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
 //                         bloques: [ { id, nombre, dias: [0-6], inicio, fin } ]   ocupaciones fijas,
 //                         puntuales: [ { id, nombre, fecha, inicio, fin } ]       citas sueltas,
@@ -35,6 +36,7 @@ const CLAVE = 'ano-en-curso:v1';
 const vacio = () => ({
   perfil: { nombre: '' },
   tareas: {},
+  repetidas: [],
   habitos: [],
   registrosHabitos: {},
   objetivos: [],

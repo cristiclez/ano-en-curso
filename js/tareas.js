@@ -13,8 +13,18 @@ import { aISO, desdeISO, sumarDias, hoyISO } from './fechas.js';
 import {
   DURACIONES, IMPORTANCIAS, duracionDe, importanciaDe, aMin, deMin, durTexto,
 } from './horario.js';
+import { reglaDe, describir, guardarRepeticion } from './repetidas.js';
 
 let editando = null; // id de la tarea que se está editando
+
+// Abre el editor de una tarea (lo usa el Planner desde «No caben»).
+export function abrirEditor(id) {
+  editando = id;
+}
+
+const TAMANOS_PARTE = [30, 60, 90, 120];
+const DIAS_CHIP = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const NOMBRES_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 const fechaCorta = (iso) => new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' }).format(desdeISO(iso));
 
@@ -37,11 +47,65 @@ function chips(t) {
     partes.push(`<span class="chip ${l.urgente && !t.hecha ? 'chip--urgente' : ''}">⏰ ${l.texto}</span>`);
   }
   if (t.fija && t.hora) partes.push('<span class="chip" title="Hora puesta a mano: el organizador no la mueve">📌 fija</span>');
+  const regla = reglaDe(t);
+  if (regla) partes.push(`<span class="chip chip--repite" title="Se repite">↻ ${describir(regla)}</span>`);
   return partes.length ? `<span class="tarea__chips">${partes.join('')}</span>` : '';
 }
 
-function editor(t) {
+// Bloque «Repetir» del editor. dia: el día de la tarea.
+function bloqueRepetir(t, dia) {
+  const r = reglaDe(t);
+  const modo = !r ? 'no' : r.tipo === 'mensual' ? 'mes' : (r.dias.length === 7 && (r.cada || 1) === 1 ? 'dia' : 'semana');
+  const diaSem = (desdeISO(dia).getDay() + 6) % 7;
+  const dias = r?.dias || [diaSem];
+  const cada = r?.cada || 1;
+  const diaMes = r?.diaMes || desdeISO(dia).getDate();
+  return `
+    <fieldset class="repetir" data-modo="${modo}">
+      <legend>Repetir</legend>
+      <select class="campo" name="repetir" aria-label="Cómo se repite">
+        <option value="no" ${modo === 'no' ? 'selected' : ''}>No se repite</option>
+        <option value="dia" ${modo === 'dia' ? 'selected' : ''}>Cada día</option>
+        <option value="semana" ${modo === 'semana' ? 'selected' : ''}>Ciertos días de la semana</option>
+        <option value="mes" ${modo === 'mes' ? 'selected' : ''}>Una vez al mes</option>
+      </select>
+      <div class="repetir__semana">
+        <div class="dias-chips" role="group" aria-label="Días">
+          ${DIAS_CHIP.map((n, i) => `
+            <label class="dia-chip" title="${NOMBRES_DIA[i]}">
+              <input type="checkbox" name="rdias" value="${i}" ${dias.includes(i) ? 'checked' : ''}><span>${n}</span>
+            </label>`).join('')}
+        </div>
+        <select class="campo campo--mini" name="rcada" aria-label="Cada cuántas semanas">
+          ${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === cada ? 'selected' : ''}>${n === 1 ? 'todas las semanas' : `cada ${n} semanas`}</option>`).join('')}
+        </select>
+      </div>
+      <label class="repetir__mes">El día
+        <input class="campo campo--mini" type="number" name="rdiames" min="1" max="31" value="${diaMes}">
+        de cada mes
+      </label>
+      <p class="nota-pie repetir__nota">Aparecerá sola en tu Planner, de este día en adelante. Si la cambias, cambian también las próximas.</p>
+    </fieldset>`;
+}
+
+// Fila «Dividir en partes» (solo si la tarea dura al menos 1 h).
+function bloqueDividir(t) {
+  const dur = duracionDe(t);
+  const tamanos = TAMANOS_PARTE.filter((m) => m < dur);
+  if (dur < 60 || t.hecha) return '';
+  return `
+    <div class="dividir">
+      <label for="et-dividir">Dividir en partes de</label>
+      <select class="campo campo--mini" id="et-dividir" name="tamano">
+        ${tamanos.map((m) => `<option value="${m}" ${m === Math.min(120, tamanos.at(-1)) ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
+      </select>
+      <button class="boton boton--suave" type="button" data-dividir="${t.id}">Dividir</button>
+    </div>`;
+}
+
+function editor(t, dia) {
   const imp = importanciaDe(t);
+  const durs = DURACIONES.includes(duracionDe(t)) ? DURACIONES : [...DURACIONES, duracionDe(t)].sort((a, b) => a - b);
   return `
     <li class="tarea-editor">
       <form data-accion="editar-tarea" data-id="${t.id}">
@@ -50,7 +114,7 @@ function editor(t) {
         <div class="tarea-editor__fila">
           <label>Duración
             <select class="campo" name="duracion">
-              ${DURACIONES.map((m) => `<option value="${m}" ${m === duracionDe(t) ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
+              ${durs.map((m) => `<option value="${m}" ${m === duracionDe(t) ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
             </select>
           </label>
           <fieldset class="importancia">
@@ -71,6 +135,8 @@ function editor(t) {
           </label>
         </div>
         <p class="nota-pie">Con hora fija, «Organizar mi semana» la deja donde está. Sin ella, la coloca en tu mejor hueco libre.</p>
+        ${bloqueRepetir(t, dia)}
+        ${bloqueDividir(t)}
         <div class="tarea-editor__botones">
           <button class="boton" type="submit">Guardar</button>
           <button class="boton boton--suave" type="button" data-cancelar-tarea>Cancelar</button>
@@ -80,8 +146,8 @@ function editor(t) {
 }
 
 // Si la tarea viene de un paso de un objetivo, debajo se ve el objetivo.
-function item(t, { detalles }) {
-  if (editando === t.id) return editor(t);
+function item(t, { detalles, dia }) {
+  if (editando === t.id && detalles) return editor(t, dia);
   const objetivo = t.objetivoId && datos().objetivos.find((o) => o.id === t.objetivoId);
   const hora = t.hora ? `<span class="tarea__hora">${t.hora}<small>${deMin(aMin(t.hora) + duracionDe(t))}</small></span>` : '';
   const imp = importanciaDe(t);
@@ -109,12 +175,12 @@ const filaOcupada = (o) => `
     <span class="ocupado__nombre">${esc(o.nombre)}</span>
   </li>`;
 
-export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', detalles = false, ocupados = [] }) {
+export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', detalles = false, ocupados = [], dia = hoyISO() }) {
   // Agenda: lo que tiene hora (tareas y ocupaciones) por orden; luego lo que no tiene hora.
   const conHora = tareas.filter((t) => t.hora);
   const sinHora = tareas.filter((t) => !t.hora);
   const agenda = [
-    ...conHora.map((t) => ({ inicio: aMin(t.hora), html: item(t, { detalles }) })),
+    ...conHora.map((t) => ({ inicio: aMin(t.hora), html: item(t, { detalles, dia }) })),
     ...(conHora.length || ocupados.length ? ocupados.map((o) => ({ inicio: o.inicio, html: filaOcupada(o) })) : []),
   ].sort((a, b) => a.inicio - b.inicio);
   const hayAgenda = conHora.length > 0;
@@ -124,7 +190,7 @@ export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', de
     : `${hayAgenda ? `<ul class="lista-tareas agenda">${agenda.map((x) => x.html).join('')}</ul>` : ''}
        ${sinHora.length ? `
          ${hayAgenda ? '<p class="lista-sub">Sin hora</p>' : ''}
-         <ul class="lista-tareas">${sinHora.map((t) => item(t, { detalles })).join('')}</ul>` : ''}`;
+         <ul class="lista-tareas">${sinHora.map((t) => item(t, { detalles, dia })).join('')}</ul>` : ''}`;
 
   const extras = detalles ? `
       <select class="campo campo--mini" name="duracion" aria-label="Duración">
@@ -143,6 +209,47 @@ export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', de
       ${extras}
       <button class="boton-redondo" type="submit" aria-label="Añadir tarea">${icono('mas')}</button>
     </form>`;
+}
+
+// Lee el bloque «Repetir» del editor → null o { tipo, dias, cada, diaMes }.
+function leerRepeticion(f, dia) {
+  const modo = f.repetir?.value || 'no';
+  if (modo === 'no') return null;
+  if (modo === 'dia') return { tipo: 'semanal', dias: [0, 1, 2, 3, 4, 5, 6], cada: 1 };
+  if (modo === 'mes') {
+    const n = Math.min(31, Math.max(1, Math.round(Number(f.rdiames.value) || desdeISO(dia).getDate())));
+    return { tipo: 'mensual', diaMes: n };
+  }
+  let dias = [...f.querySelectorAll('[name="rdias"]:checked')].map((x) => Number(x.value));
+  if (!dias.length) dias = [(desdeISO(dia).getDay() + 6) % 7];
+  return { tipo: 'semanal', dias, cada: Number(f.rcada.value) || 1 };
+}
+
+// Parte una tarea en trozos de «tamano» minutos: «Pintar (1/4)», «Pintar (2/4)»…
+// Se quedan en el mismo día, sin hora, para que el organizador las reparta.
+function dividir(d, dia, id, tamano) {
+  const lista = d.tareas[dia] || [];
+  const pos = lista.findIndex((x) => x.id === id);
+  if (pos < 0) return;
+  const t = lista[pos];
+  const total = duracionDe(t);
+  const n = Math.ceil(total / tamano);
+  if (n < 2) return;
+  const partes = Array.from({ length: n }, (_, i) => {
+    const p = {
+      id: nuevoId(),
+      texto: `${t.texto} (${i + 1}/${n})`,
+      hecha: false,
+      duracion: i < n - 1 ? tamano : total - tamano * (n - 1),
+      importancia: importanciaDe(t),
+    };
+    if (t.limite) p.limite = t.limite;
+    if (t.objetivoId) p.objetivoId = t.objetivoId;
+    // El paso del objetivo se marca al terminar la última parte.
+    if (t.pasoId && i === n - 1) p.pasoId = t.pasoId;
+    return p;
+  });
+  lista.splice(pos, 1, ...partes);
 }
 
 // fecha: función que devuelve el día ('AAAA-MM-DD') de la lista que se ve.
@@ -174,6 +281,7 @@ export function conectarTareas(lienzo, fecha, pintar) {
           delete t.hora;
           delete t.fija;
         }
+        guardarRepeticion(d, t, dia, leerRepeticion(f, dia));
       });
       editando = null;
       pintar(`[data-editar-tarea="${id}"]`);
@@ -196,6 +304,10 @@ export function conectarTareas(lienzo, fecha, pintar) {
   });
 
   lienzo.addEventListener('change', (e) => {
+    if (e.target.name === 'repetir') {
+      e.target.closest('.repetir').dataset.modo = e.target.value;
+      return;
+    }
     const id = e.target.dataset.tarea;
     if (!id) return;
     const dia = fecha();
@@ -218,6 +330,16 @@ export function conectarTareas(lienzo, fecha, pintar) {
     if (editar) {
       editando = editar.dataset.editarTarea;
       pintar('#et-texto');
+      return;
+    }
+    const partir = e.target.closest('[data-dividir]');
+    if (partir) {
+      const id = partir.dataset.dividir;
+      const tamano = Number(partir.closest('form').tamano.value);
+      const dia = fecha();
+      cambiar((d) => dividir(d, dia, id, tamano));
+      editando = null;
+      pintar(alCampo);
       return;
     }
     if (e.target.closest('[data-cancelar-tarea]')) {

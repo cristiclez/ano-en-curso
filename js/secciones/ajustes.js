@@ -6,7 +6,7 @@ import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 
-const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'horario'];
+const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'horario', 'repetidas'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
 let errorCuenta = '';
 let ocupada = false; // mientras se habla con Firebase

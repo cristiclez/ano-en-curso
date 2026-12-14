@@ -4,6 +4,7 @@
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import { htmlTareas, conectarTareas } from '../tareas.js';
+import { asegurarRepetidas } from '../repetidas.js';
 import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { area } from '../areas.js';
@@ -143,6 +144,7 @@ export default {
 
     // Vuelve a dibujar y devuelve el foco a donde estaba.
     const pintar = (enfocar) => {
+      asegurarRepetidas(hoy);
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };

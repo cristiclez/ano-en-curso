@@ -6,7 +6,8 @@ import { datos, cambiar } from '../store.js';
 import {
   aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS,
 } from '../fechas.js';
-import { htmlTareas, conectarTareas } from '../tareas.js';
+import { htmlTareas, conectarTareas, abrirEditor } from '../tareas.js';
+import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
 import { icono } from '../iconos.js';
 import {
   planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin,
@@ -58,7 +59,11 @@ function htmlPropuesta() {
     <div class="propuesta__nocaben" role="note">
       <h3 class="propuesta__titulo-dia">No caben (${noCaben.length})</h3>
       <ul class="propuesta__lista">
-        ${noCaben.map((n) => `<li><span class="propuesta__texto"><strong>${esc(n.texto)}</strong> · ${n.motivo}</span></li>`).join('')}
+        ${noCaben.map((n) => `
+          <li>
+            <span class="propuesta__texto"><strong>${esc(n.texto)}</strong> · ${n.motivo}</span>
+            ${n.larga ? `<button class="boton boton--suave boton--mini" type="button" data-partir="${n.id}" data-origen="${n.origen}">Dividir</button>` : ''}
+          </li>`).join('')}
       </ul>
       <p class="nota-pie">Se quedan en su día, sin hora. Puedes acortarlas, quitar algo o hacer hueco en <a href="#/horario">Mi horario</a>.</p>
     </div>` : '';
@@ -155,6 +160,30 @@ function resumenSemana(dias) {
     </section>`;
 }
 
+function tarjetaRepetidas() {
+  const rs = datos().repetidas || [];
+  return `
+    <section class="tarjeta" aria-labelledby="titulo-repetidas">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-repetidas">Se repiten</h2>
+        ${rs.length ? `<span class="contador">${rs.length}</span>` : ''}
+      </div>
+      ${rs.length ? `
+        <ul class="lista-repetidas">
+          ${rs.map((r) => `
+            <li class="repetida">
+              <span class="repetida__textos">
+                <span class="repetida__texto">${esc(r.texto)}</span>
+                <span class="repetida__cuando">↻ ${describir(r)} · ${durTexto(r.duracion || 30)}${r.hora ? ` · ${r.hora}` : ''}</span>
+              </span>
+              <button class="boton-icono" type="button" data-no-repetir="${r.id}" aria-label="Dejar de repetir «${esc(r.texto)}»" title="Dejar de repetir">${icono('cerrar')}</button>
+            </li>`).join('')}
+        </ul>
+        <p class="consejo">Para cambiar una, pulsa ${icono('lapiz')} en cualquiera de sus días.</p>`
+      : `<p class="vacio">Para que una tarea se repita (cada día, ciertos días, cada mes…), pulsa ${icono('lapiz')} en ella y elige en «Repetir».</p>`}
+    </section>`;
+}
+
 function html() {
   const fecha = desdeISO(elegido);
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana(fecha), i));
@@ -195,15 +224,21 @@ function html() {
           placeholder: 'Añade una tarea para este día',
           detalles: true,
           ocupados: plan.ocupados,
+          dia: elegido,
         })}
       </section>
-      ${resumenSemana(dias)}
+      <div class="columna">
+        ${resumenSemana(dias)}
+        ${tarjetaRepetidas()}
+      </div>
     </div>`;
 }
 
 export default {
   render(lienzo) {
     const pintar = (enfocar) => {
+      // Crea las tareas repetidas que falten hasta el domingo de la semana que se ve.
+      asegurarRepetidas(aISO(sumarDias(inicioSemana(desdeISO(elegido)), 6)));
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
@@ -228,6 +263,24 @@ export default {
         mensaje = `¡Listo! ${final.colocadas.length} ${final.colocadas.length === 1 ? 'tarea tiene' : 'tareas tienen'} ya su día y su hora.`;
         propuesta = null;
         pintar('[data-organizar]');
+        return;
+      }
+      const partir = e.target.closest('[data-partir]');
+      if (partir) {
+        // Abre el editor de esa tarea en su día, con «Dividir en partes» a mano.
+        elegido = partir.dataset.origen;
+        abrirEditor(partir.dataset.partir);
+        propuesta = null;
+        pintar('#et-dividir');
+        lienzo.querySelector('.tarea-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const noRepetir = e.target.closest('[data-no-repetir]');
+      if (noRepetir) {
+        const r = (datos().repetidas || []).find((x) => x.id === noRepetir.dataset.noRepetir);
+        if (!r || !confirm(`¿Dejar de repetir «${r.texto}»?\n\nSe quitarán sus tareas pendientes a partir de mañana. Las de hoy y las de días pasados se quedan.`)) return;
+        cambiar((d) => dejarDeRepetir(d, r.id));
+        pintar('#titulo-repetidas');
         return;
       }
       if (e.target.closest('[data-descartar]')) {

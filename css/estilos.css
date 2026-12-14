@@ -1288,6 +1288,42 @@ button.casilla-bingo:hover { border-color: var(--granate); }
 .tarea-editor__fila { display: flex; flex-wrap: wrap; gap: 12px; }
 .tarea-editor__fila > label { display: grid; flex: 1 1 140px; gap: 4px; font-size: 13px; color: var(--tinta-suave); }
 .tarea-editor__botones { display: flex; gap: 8px; }
+
+/* Repetir y dividir, dentro del editor */
+.repetir { display: grid; gap: 8px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px dashed var(--linea); }
+.repetir legend { float: left; margin-bottom: 6px; padding: 0; font-size: 13px; color: var(--tinta-suave); }
+.repetir > select { clear: both; }
+.repetir__semana { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.repetir .dias-chips { flex-wrap: nowrap; gap: 4px; }
+.repetir .dia-chip span { width: 32px; height: 32px; }
+.repetir__mes { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.repetir__mes .campo { width: 72px; padding-right: 8px; }
+.repetir[data-modo="no"] .repetir__semana,
+.repetir[data-modo="no"] .repetir__mes,
+.repetir[data-modo="no"] .repetir__nota,
+.repetir[data-modo="dia"] .repetir__semana,
+.repetir[data-modo="dia"] .repetir__mes,
+.repetir[data-modo="semana"] .repetir__mes,
+.repetir[data-modo="mes"] .repetir__semana { display: none; }
+.repetir__nota { margin: 0; }
+.dividir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--linea);
+  font-size: 14px;
+}
+.chip--repite { color: #5B4A66; background: var(--lila); }
+.boton--mini { flex: none; padding: 5px 12px; font-size: 13px; }
+
+/* Tarjeta «Se repiten» del Planner */
+.lista-repetidas { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.repetida { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio-peque); }
+.repetida__textos { display: grid; flex: 1; min-width: 0; }
+.repetida__texto { overflow-wrap: anywhere; }
+.repetida__cuando { font-size: 13px; color: var(--tinta-suave); }
 .opcional { color: var(--tinta-tenue); }
 .importancia { display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
 .importancia legend { width: 100%; margin-bottom: 4px; padding: 0; font-size: 13px; color: var(--tinta-suave); }
