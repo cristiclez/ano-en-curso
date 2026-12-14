@@ -4,7 +4,7 @@
 import { cabecera, barraSemana, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import {
-  aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS,
+  aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS, numeroSemana,
 } from '../fechas.js';
 import { htmlTareas, conectarTareas, abrirEditor } from '../tareas.js';
 import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
@@ -13,12 +13,79 @@ import {
   planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin,
 } from '../horario.js';
 import { organizar, aplicarPropuesta } from '../organizador.js';
+import { archivoCalendario, enlaceGoogle, descargar } from '../calendario.js';
 
 // Día elegido. Se recuerda mientras la app siga abierta.
 let elegido = hoyISO();
 let propuesta = null; // resultado de «Organizar mi semana», a la espera de aceptarlo
 let modo = 'semana'; // 'semana' (Organizar mi semana) o 'hoy' (Reorganizar lo que queda de hoy)
 let mensaje = '';
+let calendario = false; // panel «Pasar al calendario» abierto
+let avisoMin = 10;
+
+// Tareas pendientes con hora del periodo que se ve (desde hoy si es la semana actual).
+function tareasConHora() {
+  const p = periodo();
+  if (!p) return [];
+  const d = datos();
+  const lista = [];
+  const ahora = new Date();
+  const yaPasada = (t, iso) => iso === hoyISO() && t.hora < `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  for (let iso = p.desde; iso <= p.hasta; iso = aISO(sumarDias(desdeISO(iso), 1))) {
+    (d.tareas[iso] || []).filter((t) => t.hora && !t.hecha && !yaPasada(t, iso))
+      .sort((a, b) => a.hora.localeCompare(b.hora))
+      .forEach((t) => lista.push({ t, iso }));
+  }
+  return lista;
+}
+
+const diaCorto = (iso) => new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' }).format(desdeISO(iso));
+
+function htmlCalendario() {
+  if (!calendario) return '';
+  const lista = tareasConHora();
+  const filas = lista.map(({ t, iso }) => `
+    <li>
+      <span class="propuesta__hora">${diaCorto(iso)} · ${t.hora}</span>
+      <span class="propuesta__texto">${esc(t.texto)}</span>
+      <a class="boton boton--suave boton--mini" href="${esc(enlaceGoogle(t, iso))}" target="_blank" rel="noopener">Añadir</a>
+    </li>`).join('');
+  return `
+    <section class="tarjeta propuesta" aria-labelledby="titulo-calendario">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-calendario" tabindex="-1">Pasar a Google Calendar</h2>
+        <span class="contador">${lista.length} ${lista.length === 1 ? 'tarea con hora' : 'tareas con hora'}</span>
+      </div>
+      ${!lista.length ? '<p class="vacio">Aún no hay tareas con hora en estos días. Pulsa antes «Organizar mi semana» para que cada una tenga la suya.</p>' : `
+        <p class="nota-pie">Así tu móvil te avisará de cada tarea, aunque no abras la app.</p>
+        <div class="calendario-opcion">
+          <h3 class="propuesta__titulo-dia">Una a una <small>(desde el móvil)</small></h3>
+          <p class="nota-pie">Pulsa «Añadir» y, en Google Calendar, «Guardar». Te avisará según tus avisos habituales de Google Calendar.</p>
+          <ul class="propuesta__lista calendario-lista">${filas}</ul>
+        </div>
+        <div class="calendario-opcion">
+          <h3 class="propuesta__titulo-dia">Todas de una vez <small>(desde el portátil)</small></h3>
+          <div class="calendario-descarga">
+            <label>Avisarme
+              <select class="campo campo--mini" data-aviso>
+                ${[0, 5, 10, 15, 30, 60].map((m) => `<option value="${m}" ${m === avisoMin ? 'selected' : ''}>${m ? `${m < 60 ? `${m} min` : '1 h'} antes` : 'a la hora'}</option>`).join('')}
+              </select>
+            </label>
+            <button class="boton" type="button" data-descargar-ics>Descargar archivo</button>
+          </div>
+          <ol class="pasos-lista">
+            <li>Pulsa «Descargar archivo».</li>
+            <li>Abre <strong>calendar.google.com</strong>, pulsa la rueda ⚙ → <strong>Configuración</strong> → <strong>Importar y exportar</strong>.</li>
+            <li>En «Importar», elige el archivo que has descargado y pulsa <strong>Importar</strong>.</li>
+            <li>En un minuto estarán en el Google Calendar de tu móvil, con su aviso.</li>
+          </ol>
+          <p class="nota-pie">Ojo: si después cambias la hora de una tarea, al importar otra vez saldrá como nueva y tendrás que borrar la antigua en Google Calendar.</p>
+        </div>`}
+      <div class="ajuste-botones">
+        <button class="boton boton--suave" type="button" data-cerrar-calendario>Cerrar</button>
+      </div>
+    </section>`;
+}
 
 // Lo que se organiza en cada modo. En 'hoy': desde ahora hasta el final del día.
 function periodoDe(m) {
@@ -133,6 +200,7 @@ function selectorSemana(dias) {
       <div class="semana__organizar">
         ${p
           ? `<button class="boton" type="button" data-organizar>${icono('varita')} Organizar mi semana</button>
+             <button class="boton boton--suave" type="button" data-calendario>📅 Pasar al calendario</button>
              <span class="semana__organizar-texto">${p.desde === hoy ? 'De hoy al domingo' : 'Esta semana'}, según tu horario, la prisa y la importancia.
                <a href="#/horario">Mi horario</a></span>`
           : '<span class="semana__organizar-texto">Esta semana ya pasó.</span>'}
@@ -222,6 +290,7 @@ function html() {
     ${cabecera({ etiqueta: 'Planner diario', titulo: 'Lo de hoy, *paso a paso*' })}
     ${selectorSemana(dias)}
     ${htmlPropuesta()}
+    ${htmlCalendario()}
     <div class="planner-rejilla">
       <section class="tarjeta">
         <div class="tarjeta__cabecera">
@@ -264,8 +333,28 @@ export default {
     conectarTareas(lienzo, () => elegido, pintar);
 
     lienzo.addEventListener('click', (e) => {
+      if (e.target.closest('[data-calendario]')) {
+        calendario = true;
+        propuesta = null;
+        mensaje = '';
+        pintar('#titulo-calendario');
+        lienzo.querySelector('#titulo-calendario')?.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (e.target.closest('[data-cerrar-calendario]')) {
+        calendario = false;
+        pintar('[data-calendario]');
+        return;
+      }
+      if (e.target.closest('[data-descargar-ics]')) {
+        const lista = tareasConHora();
+        const lunes = inicioSemana(desdeISO(elegido));
+        descargar(`ano-en-curso-semana-${numeroSemana(lunes)}.ics`, archivoCalendario(lista, avisoMin));
+        return;
+      }
       const pedir = e.target.closest('[data-organizar], [data-reorganizar-hoy]');
       if (pedir) {
+        calendario = false;
         modo = pedir.matches('[data-reorganizar-hoy]') ? 'hoy' : 'semana';
         const p = periodoDe(modo);
         if (!p) return;
@@ -356,7 +445,12 @@ export default {
       }
     });
 
+    lienzo.addEventListener('change', (e) => {
+      if (e.target.matches('[data-aviso]')) avisoMin = Number(e.target.value);
+    });
+
     propuesta = null;
+    calendario = false;
     mensaje = '';
     pintar();
   },
