@@ -2,14 +2,15 @@
 // cada día y qué huecos quedan libres para tareas.
 
 import { desdeISO } from './fechas.js';
+import { t } from './i18n.js';
 
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
 export const DURACION_POR_DEFECTO = 30;
 
 export const IMPORTANCIAS = {
-  alta: { nombre: 'Alta', peso: 3 },
-  media: { nombre: 'Media', peso: 2 },
-  baja: { nombre: 'Baja', peso: 1 },
+  alta: { get nombre() { return t('Alta'); }, peso: 3 },
+  media: { get nombre() { return t('Media'); }, peso: 2 },
+  baja: { get nombre() { return t('Baja'); }, peso: 1 },
 };
 
 export const duracionDe = (t) => t.duracion || DURACION_POR_DEFECTO;
@@ -24,10 +25,10 @@ export const deMin = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:
 
 // 30 → «30 min», 90 → «1 h 30», 120 → «2 h»
 export function durTexto(min) {
-  if (min < 60) return `${min} min`;
+  if (min < 60) return t('{n} min', { n: min });
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return m ? `${h} h ${m}` : `${h} h`;
+  return m ? t('{h} h {m}', { h, m }) : t('{h} h', { h });
 }
 
 // 0 = lunes … 6 = domingo

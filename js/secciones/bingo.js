@@ -5,6 +5,7 @@ import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import { lineasBingo } from '../calculos.js';
 import { icono } from '../iconos.js';
+import { t, tn } from '../i18n.js';
 
 const CENTRO = 12;
 let modo = null; // 'marcar' | 'escribir' (se elige solo la primera vez)
@@ -19,23 +20,23 @@ function estadoCarton() {
 
 function casillaMarcar(c, i, est) {
   if (est.esLibre(i)) {
-    return `<div class="casilla-bingo casilla-bingo--hecha casilla-bingo--libre ${est.enLinea.has(i) ? 'casilla-bingo--linea' : ''}">Libre ✦</div>`;
+    return `<div class="casilla-bingo casilla-bingo--hecha casilla-bingo--libre ${est.enLinea.has(i) ? 'casilla-bingo--linea' : ''}">${t('Libre')} ✦</div>`;
   }
   const texto = c.texto.trim();
   const hecha = est.hechas[i];
   return `
     <button class="casilla-bingo ${hecha ? 'casilla-bingo--hecha' : ''} ${est.enLinea.has(i) ? 'casilla-bingo--linea' : ''}"
-      type="button" data-casilla="${i}" aria-pressed="${hecha}" ${texto ? '' : 'disabled aria-label="Casilla vacía"'}>
+      type="button" data-casilla="${i}" aria-pressed="${hecha}" ${texto ? '' : `disabled aria-label="${t('Casilla vacía')}"`}>
       ${texto ? esc(texto) : '·'}
     </button>`;
 }
 
 function casillaEscribir(c, i, est) {
-  if (est.esLibre(i)) return '<div class="casilla-bingo casilla-bingo--hecha casilla-bingo--libre">Libre ✦</div>';
+  if (est.esLibre(i)) return `<div class="casilla-bingo casilla-bingo--hecha casilla-bingo--libre">${t('Libre')} ✦</div>`;
   return `
     <label class="casilla-bingo casilla-bingo--editar">
-      <span class="sr-only">Casilla ${i + 1}</span>
-      <textarea data-indice="${i}" maxlength="60" placeholder="Escribe…">${esc(c.texto)}</textarea>
+      <span class="sr-only">${t('Casilla {n}', { n: i + 1 })}</span>
+      <textarea data-indice="${i}" maxlength="60" placeholder="${t('Escribe…')}">${esc(c.texto)}</textarea>
     </label>`;
 }
 
@@ -48,24 +49,24 @@ function html() {
   const pintarCasilla = modo === 'escribir' ? casillaEscribir : casillaMarcar;
 
   let aviso = '';
-  if (modo === 'marcar' && nHechas === 25) aviso = '¡Cartón completo! Qué año más bonito. 🎉';
-  else if (modo === 'marcar' && nLineas) aviso = `¡Bingo! Llevas ${nLineas} ${nLineas === 1 ? 'línea' : 'líneas'}. A por la siguiente.`;
+  if (modo === 'marcar' && nHechas === 25) aviso = t('¡Cartón completo! Qué año más bonito. 🎉');
+  else if (modo === 'marcar' && nLineas) aviso = tn(nLineas, '¡Bingo! Llevas {n} línea. A por la siguiente.', '¡Bingo! Llevas {n} líneas. A por la siguiente.');
 
   return `
     ${cabecera({ etiqueta: 'Bingo de metas · 2027', titulo: 'Veinticinco cosas *que me ilusionan*' })}
 
     <div class="bingo-barra">
-      <div class="filtros" role="group" aria-label="Modo del cartón">
-        <button class="filtro" type="button" data-modo="marcar" aria-pressed="${modo === 'marcar'}">${icono('check')} Marcar</button>
-        <button class="filtro" type="button" data-modo="escribir" aria-pressed="${modo === 'escribir'}">${icono('lapiz')} Escribir</button>
+      <div class="filtros" role="group" aria-label="${t('Modo del cartón')}">
+        <button class="filtro" type="button" data-modo="marcar" aria-pressed="${modo === 'marcar'}">${icono('check')} ${t('Marcar')}</button>
+        <button class="filtro" type="button" data-modo="escribir" aria-pressed="${modo === 'escribir'}">${icono('lapiz')} ${t('Escribir')}</button>
       </div>
       <div class="bingo-cifras">
         <div class="cifra cifra--mini" style="background: var(--amarillo)">
-          <p class="cifra__etiqueta">Casillas</p>
+          <p class="cifra__etiqueta">${t('Casillas')}</p>
           <p class="cifra__valor">${nHechas}<small>/25</small></p>
         </div>
         <div class="cifra cifra--mini" style="background: var(--rosa)">
-          <p class="cifra__etiqueta">Líneas</p>
+          <p class="cifra__etiqueta">${t('Líneas')}</p>
           <p class="cifra__valor">${nLineas}<small>/12</small></p>
         </div>
       </div>
@@ -73,7 +74,7 @@ function html() {
 
     ${aviso ? `<p class="bingo-aviso" role="status">${aviso}</p>` : ''}
 
-    <section class="tarjeta bingo-carton" aria-label="Cartón de bingo">
+    <section class="tarjeta bingo-carton" aria-label="${t('Cartón de bingo')}">
       <div class="bingo">${est.casillas.map((c, i) => pintarCasilla(c, i, est)).join('')}</div>
     </section>
 
@@ -81,13 +82,13 @@ function html() {
       ? `<div class="bingo-pie">
           <label class="interruptor">
             <input type="checkbox" data-centro ${datos().bingo.centroLibre ? 'checked' : ''}>
-            Casilla libre en el centro
+            ${t('Casilla libre en el centro')}
           </label>
-          <p class="nota-pie">Se guarda mientras escribes. Ideas: cosas grandes, pequeñas, algunas locas… Cuando acabes, pasa a «Marcar».</p>
+          <p class="nota-pie">${t('Se guarda mientras escribes. Ideas: cosas grandes, pequeñas, algunas locas… Cuando acabes, pasa a «Marcar».')}</p>
         </div>`
-      : `<p class="pista">${conTexto <= 1
+      : `<p class="pista">${t(conTexto <= 1
           ? 'Tu cartón está vacío. Pulsa «Escribir» para llenarlo.'
-          : 'Toca una casilla cuando la consigas. Completa una fila, una columna o una diagonal para cantar bingo.'}</p>`}`;
+          : 'Toca una casilla cuando la consigas. Completa una fila, una columna o una diagonal para cantar bingo.')}</p>`}`;
 }
 
 export default {

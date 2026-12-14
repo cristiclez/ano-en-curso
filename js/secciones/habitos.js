@@ -5,6 +5,7 @@ import { datos, cambiar, nuevoId } from '../store.js';
 import { aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS } from '../fechas.js';
 import { racha, mejorRacha } from '../calculos.js';
 import { icono } from '../iconos.js';
+import { tr, tn } from '../i18n.js';
 
 // Se recuerdan mientras la app siga abierta.
 let lunesVisto = aISO(inicioSemana(new Date()));
@@ -18,10 +19,10 @@ function camposHabito(h = {}, colorPorDefecto = 'rosa') {
   const color = h.color || colorPorDefecto;
   const meta = h.metaSemanal || 7;
   return `
-    <input class="campo" name="nombre" maxlength="60" required placeholder="Ej.: Estirar 10 minutos"
-      aria-label="Nombre del hábito" autocomplete="off" value="${esc(h.nombre || '')}">
+    <input class="campo" name="nombre" maxlength="60" required placeholder="${tr('Ej.: Estirar 10 minutos')}"
+      aria-label="${tr('Nombre del hábito')}" autocomplete="off" value="${esc(h.nombre || '')}">
     <fieldset class="colores">
-      <legend class="sr-only">Color</legend>
+      <legend class="sr-only">${tr('Color')}</legend>
       ${TONOS.map((t) => `
         <label class="color" title="${t.nombre}">
           <input type="radio" name="color" value="${t.id}" ${t.id === color ? 'checked' : ''}>
@@ -29,19 +30,19 @@ function camposHabito(h = {}, colorPorDefecto = 'rosa') {
           <span class="sr-only">${t.nombre}</span>
         </label>`).join('')}
     </fieldset>
-    <select class="campo campo--corto" name="meta" aria-label="Veces por semana">
+    <select class="campo campo--corto" name="meta" aria-label="${tr('Veces por semana')}">
       ${[1, 2, 3, 4, 5, 6, 7].map((n) => `
-        <option value="${n}" ${n === meta ? 'selected' : ''}>${n === 7 ? 'Cada día' : `${n} ${n === 1 ? 'vez' : 'veces'} / semana`}</option>`).join('')}
+        <option value="${n}" ${n === meta ? 'selected' : ''}>${n === 7 ? tr('Cada día') : tn(n, '{n} vez / semana', '{n} veces / semana')}</option>`).join('')}
     </select>`;
 }
 
 function filaCabecera(dias, hoy) {
   return `
     <div class="habitos-fila habitos-fila--cabecera" aria-hidden="true">
-      <span class="habitos-fila__nombre">Hábito</span>
+      <span class="habitos-fila__nombre">${tr('Hábito')}</span>
       ${dias.map((f, i) => `
         <span class="habitos-dia ${aISO(f) === hoy ? 'habitos-dia--hoy' : ''}">${DIAS_CORTOS[i]}<small>${f.getDate()}</small></span>`).join('')}
-      <span class="habitos-racha">Racha</span>
+      <span class="habitos-racha">${tr('Racha')}</span>
     </div>`;
 }
 
@@ -51,11 +52,11 @@ function filaHabito(h, dias, hoy, registros) {
       <li class="habitos-fila habitos-fila--editando">
         <form class="habito-form" data-accion="guardar-habito" data-id="${h.id}">
           ${camposHabito(h)}
-          <button class="boton" type="submit">Guardar</button>
-          <button class="boton boton--suave" type="button" data-cancelar>Cancelar</button>
-          <button class="boton-texto" type="button" data-eliminar="${h.id}">Eliminar</button>
+          <button class="boton" type="submit">${tr('Guardar')}</button>
+          <button class="boton boton--suave" type="button" data-cancelar>${tr('Cancelar')}</button>
+          <button class="boton-texto" type="button" data-eliminar="${h.id}">${tr('Eliminar')}</button>
         </form>
-        <p class="habito-form__nota">Mejor racha: ${mejorRacha(registros)} ${mejorRacha(registros) === 1 ? 'día' : 'días'}</p>
+        <p class="habito-form__nota">${tn(mejorRacha(registros), 'Mejor racha: {n} día', 'Mejor racha: {n} días')}</p>
       </li>`;
   }
 
@@ -76,16 +77,16 @@ function filaHabito(h, dias, hoy, registros) {
     <li class="habitos-fila">
       <div class="habitos-fila__nombre">
         <span class="punto" style="background: var(--${h.color}-fuerte)"></span>
-        <button class="habito-nombre" type="button" data-editar="${h.id}" title="Editar hábito" aria-label="Editar «${esc(h.nombre)}»">
+        <button class="habito-nombre" type="button" data-editar="${h.id}" title="${tr('Editar hábito')}" aria-label="${tr('Editar «{x}»', { x: esc(h.nombre) })}">
           ${esc(h.nombre)} ${icono('lapiz')}
         </button>
         <span class="habito-meta ${enSemana >= meta ? 'habito-meta--ok' : ''}">
-          ${enSemana >= meta ? '✓ ' : ''}${enSemana}/${meta} esta semana
+          ${enSemana >= meta ? '✓ ' : ''}${tr('{x} esta semana', { x: `${enSemana}/${meta}` })}
         </span>
       </div>
       ${casillas}
-      <span class="habitos-racha ${r ? '' : 'habitos-racha--cero'}" title="Racha actual: ${r} ${r === 1 ? 'día seguido' : 'días seguidos'}">
-        ${icono('llama')} ${r} d
+      <span class="habitos-racha ${r ? '' : 'habitos-racha--cero'}" title="${tn(r, 'Racha actual: {n} día seguido', 'Racha actual: {n} días seguidos')}">
+        ${icono('llama')} ${tr('{n} d', { n: r })}
       </span>
     </li>`;
 }
@@ -110,35 +111,35 @@ function html() {
         ${d.habitos.map((h) => filaHabito(h, dias, hoy, d.registrosHabitos[h.id] || {})).join('')}
       </ul>
       <div class="habitos-pie">
-        <em>Mejor pequeño y constante que grande y de vez en cuando.</em>
-        <span>${marcasSemana} ${marcasSemana === 1 ? 'marca' : 'marcas'} esta semana</span>
+        <em>${tr('Mejor pequeño y constante que grande y de vez en cuando.')}</em>
+        <span>${tn(marcasSemana, '{n} marca esta semana', '{n} marcas esta semana')}</span>
       </div>`
     : `
-      <p class="vacio">Aún no tienes hábitos. Empieza por uno tan pequeño que puedas cumplirlo hasta en un mal día.</p>
+      <p class="vacio">${tr('Aún no tienes hábitos. Empieza por uno tan pequeño que puedas cumplirlo hasta en un mal día.')}</p>
       <div class="sugerencias">
-        ${SUGERENCIAS.map((s) => `<button class="chip" type="button" data-sugerencia="${esc(s)}">${icono('mas')} ${esc(s)}</button>`).join('')}
+        ${SUGERENCIAS.map((s) => tr(s)).map((s) => `<button class="chip" type="button" data-sugerencia="${esc(s)}">${icono('mas')} ${esc(s)}</button>`).join('')}
       </div>`;
 
   return `
     ${cabecera({ etiqueta: 'Hábitos', titulo: 'Lo pequeño, *cada día*' })}
 
-    <section class="tarjeta semana semana--sola" aria-label="Elegir semana">
+    <section class="tarjeta semana semana--sola" aria-label="${tr('Elegir semana')}">
       ${barraSemana(lunes, { mostrarHoy: !esEstaSemana })}
     </section>
 
     <section class="tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">Mis hábitos</h2>
-        <span class="contador">${hechosHoy} de ${d.habitos.length} hechos hoy</span>
+        <h2 class="tarjeta__titulo">${tr('Mis hábitos')}</h2>
+        <span class="contador">${tr('{x} de {y} hechos hoy', { x: hechosHoy, y: d.habitos.length })}</span>
       </div>
       ${tabla}
     </section>
 
     <section class="tarjeta nuevo-habito">
-      <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">Nuevo hábito</h2></div>
+      <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${tr('Nuevo hábito')}</h2></div>
       <form class="habito-form" data-accion="nuevo-habito">
         ${camposHabito({}, siguienteColor)}
-        <button class="boton" type="submit">${icono('mas')} Añadir</button>
+        <button class="boton" type="submit">${icono('mas')} ${tr('Añadir')}</button>
       </form>
     </section>`;
 }
@@ -207,7 +208,7 @@ export default {
       } else if ((b = el('[data-eliminar]'))) {
         const id = b.dataset.eliminar;
         const h = datos().habitos.find((x) => x.id === id);
-        if (!confirm(`¿Eliminar «${h.nombre}» y todo su historial? No se puede deshacer.`)) return;
+        if (!confirm(tr('¿Eliminar «{x}» y todo su historial? No se puede deshacer.', { x: h.nombre }))) return;
         cambiar((d) => {
           d.habitos = d.habitos.filter((x) => x.id !== id);
           delete d.registrosHabitos[id];

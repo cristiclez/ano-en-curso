@@ -12,6 +12,7 @@
 
 import { FIREBASE_CONFIG } from './firebase-config.js';
 import { datos, alCambiar, aplicarRemoto, hayDatos } from './store.js';
+import { t, locale } from './i18n.js';
 
 const VERSION_FIREBASE = '13.5.0';
 const urlModulo = (m) => `https://www.gstatic.com/firebasejs/${VERSION_FIREBASE}/firebase-${m}.js`;
@@ -87,11 +88,11 @@ function conectar(usuario) {
       let usarRemoto = remoto.modificado > local;
 
       if (primeraVez && hayDatos() && remoto.modificado !== local) {
-        const fecha = new Date(remoto.modificado).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' });
+        const fecha = new Date(remoto.modificado).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short' });
         usarRemoto = confirm(
-          `Tu cuenta ya tiene datos (último cambio: ${fecha}) y este dispositivo también.\n\n`
-          + 'Aceptar: usar los datos de la cuenta (recomendado).\n'
-          + 'Cancelar: usar los de este dispositivo y subirlos a la cuenta.',
+          `${t('Tu cuenta ya tiene datos (último cambio: {fecha}) y este dispositivo también.', { fecha })}\n\n`
+          + `${t('Aceptar: usar los datos de la cuenta (recomendado).')}\n`
+          + t('Cancelar: usar los de este dispositivo y subirlos a la cuenta.'),
         );
       }
 
@@ -110,7 +111,7 @@ function conectar(usuario) {
     if (!foto.metadata.fromCache) actualizar({ ultima: new Date() });
   }, (error) => {
     console.error(error);
-    actualizar({ error: 'No se ha podido sincronizar. Lo intentaré de nuevo.' });
+    actualizar({ error: t('No se ha podido sincronizar. Lo intentaré de nuevo.') });
   });
 }
 
@@ -138,7 +139,7 @@ function subir() {
     .then(() => actualizar({ ultima: new Date(), error: '' }))
     .catch((error) => {
       console.error(error);
-      actualizar({ error: 'No se ha podido subir el último cambio. Lo intentaré de nuevo.' });
+      actualizar({ error: t('No se ha podido subir el último cambio. Lo intentaré de nuevo.') });
     });
 }
 
@@ -155,7 +156,7 @@ const MENSAJES = {
   'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.',
   'auth/network-request-failed': 'No hay conexión a internet.',
 };
-const traducir = (error) => MENSAJES[error?.code] || 'Algo ha fallado. Inténtalo de nuevo.';
+const traducir = (error) => t(MENSAJES[error?.code] || 'Algo ha fallado. Inténtalo de nuevo.');
 
 async function intentar(accion) {
   try {

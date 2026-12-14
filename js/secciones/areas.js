@@ -6,6 +6,7 @@ import { datos, cambiar } from '../store.js';
 import { AREAS, area as buscarArea } from '../areas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { icono } from '../iconos.js';
+import { t, tn } from '../i18n.js';
 
 let abierta = null; // id del área abierta
 
@@ -18,7 +19,7 @@ function progresoArea(objetivos) {
   return Math.round(objetivos.reduce((s, o) => s + progresoObjetivo(o), 0) / objetivos.length);
 }
 
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const objetivosTexto = (n) => tn(n, '{n} objetivo', '{n} objetivos');
 
 // ---------- Carpetas ----------
 
@@ -28,11 +29,11 @@ function carpeta(a) {
   const activa = abierta === a.id;
   return `
     <button class="carpeta ${activa ? 'carpeta--abierta' : ''}" type="button" data-area="${a.id}"
-      aria-expanded="${activa}" aria-label="${a.nombre}: ${plural(objs.length, 'objetivo', 'objetivos')}, ${pct}%"
+      aria-expanded="${activa}" aria-label="${a.nombre}: ${objetivosTexto(objs.length)}, ${pct}%"
       style="--tono: var(--${a.color}); --tono-fuerte: var(--${a.color}-fuerte)">
       <span class="carpeta__fila">
         <span class="carpeta__icono">${icono(a.icono)}</span>
-        <span class="carpeta__cuenta">${plural(objs.length, 'objetivo', 'objetivos')}</span>
+        <span class="carpeta__cuenta">${objetivosTexto(objs.length)}</span>
       </span>
       <span class="carpeta__nombre">${a.nombre}</span>
       <span class="carpeta__progreso">
@@ -58,32 +59,32 @@ function detalle(idArea) {
       data-puntuacion="${n}" aria-pressed="${info.puntuacion === n}">${n}</button>`).join('');
 
   return `
-    <section class="tarjeta detalle-area" id="detalle-area" style="--tono: var(--${a.color})" aria-label="Carpeta ${a.nombre}">
+    <section class="tarjeta detalle-area" id="detalle-area" style="--tono: var(--${a.color})" aria-label="${t('Carpeta')} ${a.nombre}">
       <header class="detalle-area__banda">
         <span class="carpeta__icono">${icono(a.icono)}</span>
         <div class="detalle-area__titulo">
-          <p class="tarjeta__sub">Carpeta</p>
+          <p class="tarjeta__sub">${t('Carpeta')}</p>
           <h2 class="tarjeta__titulo">${a.nombre}</h2>
         </div>
-        <span class="detalle-area__resumen">${plural(objs.length, 'objetivo', 'objetivos')} · ${progresoArea(objs)}%</span>
-        <button class="boton-icono boton-icono--visible" type="button" data-cerrar aria-label="Cerrar carpeta">${icono('cerrar')}</button>
+        <span class="detalle-area__resumen">${objetivosTexto(objs.length)} · ${progresoArea(objs)}%</span>
+        <button class="boton-icono boton-icono--visible" type="button" data-cerrar aria-label="${t('Cerrar carpeta')}">${icono('cerrar')}</button>
       </header>
 
       <div class="detalle-area__cuerpo">
         <div class="detalle-area__bloque">
-          <label class="etiqueta" for="vision-area">Cómo quiero que sea esta área en 2027</label>
+          <label class="etiqueta" for="vision-area">${t('Cómo quiero que sea esta área en 2027')}</label>
           <textarea class="campo campo--intencion" id="vision-area" data-campo="vision" maxlength="600"
-            placeholder="Escríbelo como si ya hubiera pasado…">${esc(info.vision || '')}</textarea>
+            placeholder="${t('Escríbelo como si ya hubiera pasado…')}">${esc(info.vision || '')}</textarea>
         </div>
 
         <div class="detalle-area__bloque">
-          <p class="etiqueta" id="etiqueta-nota">Cómo me siento hoy en esta área</p>
+          <p class="etiqueta" id="etiqueta-nota">${t('Cómo me siento hoy en esta área')}</p>
           <div class="notas" role="group" aria-labelledby="etiqueta-nota">${notas}</div>
-          <p class="nota-pie">1 = muy lejos de donde quiero estar · 10 = justo donde quiero estar</p>
+          <p class="nota-pie">${t('1 = muy lejos de donde quiero estar · 10 = justo donde quiero estar')}</p>
         </div>
 
         <div class="detalle-area__bloque">
-          <p class="etiqueta">Objetivos en esta carpeta</p>
+          <p class="etiqueta">${t('Objetivos en esta carpeta')}</p>
           ${objs.length
             ? `<ul class="lista-objetivos">${objs.map((o) => {
                 const pct = progresoObjetivo(o);
@@ -96,15 +97,15 @@ function detalle(idArea) {
                     <div class="barra"><span style="width: ${pct}%; background: var(--${a.color}-fuerte)"></span></div>
                   </li>`;
               }).join('')}</ul>`
-            : '<p class="vacio">Aún no hay objetivos en esta carpeta. Podrás crearlos en <a href="#/objetivos">Mis objetivos</a>.</p>'}
+            : `<p class="vacio">${t('Aún no hay objetivos en esta carpeta. Podrás crearlos en <a href="#/objetivos">Mis objetivos</a>.')}</p>`}
         </div>
 
         <div class="detalle-area__bloque">
-          <p class="etiqueta">Próximos pasos</p>
+          <p class="etiqueta">${t('Próximos pasos')}</p>
           ${pasos.length
             ? `<ul class="pasos">${pasos.slice(0, 5).map((p) => `
                 <li class="paso"><span class="paso__texto">${esc(p.texto)}</span><span class="paso__objetivo">${esc(p.objetivo)}</span></li>`).join('')}</ul>`
-            : '<p class="vacio">Los pasos pendientes de tus objetivos aparecerán aquí.</p>'}
+            : `<p class="vacio">${t('Los pasos pendientes de tus objetivos aparecerán aquí.')}</p>`}
         </div>
       </div>
     </section>`;
@@ -118,7 +119,7 @@ function html() {
     <div class="carpetas">${AREAS.map(carpeta).join('')}</div>
     ${abierta
       ? detalle(abierta)
-      : '<p class="pista">Toca una carpeta para abrirla y escribir cómo quieres que sea esa parte de tu vida.</p>'}`;
+      : `<p class="pista">${t('Toca una carpeta para abrirla y escribir cómo quieres que sea esa parte de tu vida.')}</p>`}`;
 }
 
 export default {

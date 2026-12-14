@@ -6,7 +6,7 @@
 //  sincronizar el portátil y el móvil, sin tocar las secciones.
 //
 //  Forma de los datos:
-//    perfil:            { nombre }
+//    perfil:            { nombre, idioma? }   idioma: 'es' | 'en' | 'el' (si falta, el del dispositivo)
 //    tareas:            { 'AAAA-MM-DD': [ { id, texto, hecha,
 //                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),
 //                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),

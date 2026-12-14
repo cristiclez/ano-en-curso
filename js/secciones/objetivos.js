@@ -8,6 +8,7 @@ import { AREAS, area as buscarArea } from '../areas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { hoyISO, desdeISO, diasEntre } from '../fechas.js';
 import { icono } from '../iconos.js';
+import { tr, locale } from '../i18n.js';
 
 // Se recuerdan mientras la app siga abierta.
 let seleccionado = null;
@@ -18,7 +19,7 @@ const FILTROS = [
   { id: 'todos', nombre: 'Todos' },
   { id: 'marcha', nombre: 'En marcha' },
   { id: 'conseguidos', nombre: 'Conseguidos' },
-];
+]; // los nombres se traducen al mostrarlos
 
 function objetivoElegido() {
   const objs = datos().objetivos;
@@ -26,7 +27,7 @@ function objetivoElegido() {
 }
 
 function fechaBonita(iso) {
-  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(desdeISO(iso));
+  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(desdeISO(iso));
 }
 
 function opcionesArea(elegida) {
@@ -63,19 +64,19 @@ function lista(elegido) {
   });
 
   let contenido;
-  if (!objs.length) contenido = '<p class="vacio">Todavía no hay objetivos. Escribe el primero abajo.</p>';
-  else if (!visibles.length) contenido = `<p class="vacio">${filtro === 'conseguidos' ? 'Aún no has completado ninguno. ¡Todo llegará!' : 'Todos tus objetivos están conseguidos. 🎉'}</p>`;
+  if (!objs.length) contenido = `<p class="vacio">${tr('Todavía no hay objetivos. Escribe el primero abajo.')}</p>`;
+  else if (!visibles.length) contenido = `<p class="vacio">${tr(filtro === 'conseguidos' ? 'Aún no has completado ninguno. ¡Todo llegará!' : 'Todos tus objetivos están conseguidos. 🎉')}</p>`;
   else contenido = `<ul class="lista-objetivos-grande">${visibles.map((o) => filaObjetivo(o, o.id === elegido?.id)).join('')}</ul>`;
 
   return `
     <section class="tarjeta objetivos-lista">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">Mis objetivos</h2>
-        <span class="contador">${conseguidos} de ${objs.length} conseguidos</span>
+        <h2 class="tarjeta__titulo">${tr('Mis objetivos')}</h2>
+        <span class="contador">${tr('{x} de {y} conseguidos', { x: conseguidos, y: objs.length })}</span>
       </div>
       ${objs.length ? `
-        <div class="filtros" role="group" aria-label="Filtrar objetivos">
-          ${FILTROS.map((f) => `<button class="filtro" type="button" data-filtro="${f.id}" aria-pressed="${filtro === f.id}">${f.nombre}</button>`).join('')}
+        <div class="filtros" role="group" aria-label="${tr('Filtrar objetivos')}">
+          ${FILTROS.map((f) => `<button class="filtro" type="button" data-filtro="${f.id}" aria-pressed="${filtro === f.id}">${tr(f.nombre)}</button>`).join('')}
         </div>` : ''}
       ${contenido}
     </section>`;
@@ -90,8 +91,8 @@ function listaChequeo(o, tipo) {
     let accionHoy = '';
     if (tipo === 'pasos' && !it.hecho) {
       accionHoy = tareasHoy.some((t) => t.pasoId === it.id)
-        ? '<span class="etiqueta-hoy">En hoy</span>'
-        : `<button class="boton-mini" type="button" data-a-hoy="${it.id}" title="Añadir a las tareas de hoy">${icono('calendario')} Hoy</button>`;
+        ? `<span class="etiqueta-hoy">${tr('En hoy')}</span>`
+        : `<button class="boton-mini" type="button" data-a-hoy="${it.id}" title="${tr('Añadir a las tareas de hoy')}">${icono('calendario')} ${tr('Hoy')}</button>`;
     }
     return `
       <li class="tarea ${it.hecho ? 'tarea--hecha' : ''}">
@@ -101,16 +102,16 @@ function listaChequeo(o, tipo) {
           <span class="tarea__texto">${esc(it.texto)}</span>
         </label>
         ${accionHoy}
-        <button class="boton-icono" type="button" data-quitar="${tipo}" data-id="${it.id}" aria-label="Borrar «${esc(it.texto)}»">${icono('cerrar')}</button>
+        <button class="boton-icono" type="button" data-quitar="${tipo}" data-id="${it.id}" aria-label="${tr('Borrar «{x}»', { x: esc(it.texto) })}">${icono('cerrar')}</button>
       </li>`;
   }).join('');
 
-  const ejemplo = tipo === 'hitos' ? 'Nuevo hito, p. ej. «Primeros 1.000 €»' : 'Nuevo paso, p. ej. «Abrir cuenta de ahorro»';
+  const ejemplo = tr(tipo === 'hitos' ? 'Nuevo hito, p. ej. «Primeros 1.000 €»' : 'Nuevo paso, p. ej. «Abrir cuenta de ahorro»');
   return `
     ${items.length ? `<ul class="lista-tareas">${filas}</ul>` : ''}
     <form class="nueva-tarea" data-anadir="${tipo}">
-      <input class="campo" name="texto" maxlength="140" placeholder="${ejemplo}" aria-label="${tipo === 'hitos' ? 'Nuevo hito' : 'Nuevo paso de acción'}" autocomplete="off">
-      <button class="boton-redondo" type="submit" aria-label="Añadir">${icono('mas')}</button>
+      <input class="campo" name="texto" maxlength="140" placeholder="${ejemplo}" aria-label="${tr(tipo === 'hitos' ? 'Nuevo hito' : 'Nuevo paso de acción')}" autocomplete="off">
+      <button class="boton-redondo" type="submit" aria-label="${tr('Añadir')}">${icono('mas')}</button>
     </form>`;
 }
 
@@ -120,22 +121,22 @@ function cabezaDetalle(o, pct) {
   if (editando) {
     return `
       <form class="habito-form editar-objetivo" data-accion="editar-objetivo">
-        <input class="campo" name="titulo" maxlength="100" required value="${esc(o.titulo)}" aria-label="Título del objetivo">
-        <select class="campo campo--corto" name="area" aria-label="Área de vida">${opcionesArea(o.area)}</select>
+        <input class="campo" name="titulo" maxlength="100" required value="${esc(o.titulo)}" aria-label="${tr('Título del objetivo')}">
+        <select class="campo campo--corto" name="area" aria-label="${tr('Área de vida')}">${opcionesArea(o.area)}</select>
         <label class="campo-fecha">
-          <span>Fecha límite</span>
+          <span>${tr('Fecha límite')}</span>
           <input class="campo campo--corto" type="date" name="fecha" value="${o.fecha || ''}">
         </label>
-        <button class="boton" type="submit">Guardar</button>
-        <button class="boton boton--suave" type="button" data-cancelar-edicion>Cancelar</button>
+        <button class="boton" type="submit">${tr('Guardar')}</button>
+        <button class="boton boton--suave" type="button" data-cancelar-edicion>${tr('Cancelar')}</button>
       </form>`;
   }
 
   let plazo = '';
   if (o.fecha) {
     const dias = diasEntre(new Date(), desdeISO(o.fecha));
-    const cuando = dias > 1 ? `quedan ${dias} días` : dias === 1 ? 'queda 1 día' : dias === 0 ? 'es hoy' : 'la fecha ya pasó';
-    plazo = `<p class="detalle-objetivo__plazo">Hasta el ${fechaBonita(o.fecha)} · ${cuando}</p>`;
+    const cuando = dias > 1 ? tr('quedan {n} días', { n: dias }) : dias === 1 ? tr('queda 1 día') : tr(dias === 0 ? 'es hoy' : 'la fecha ya pasó');
+    plazo = `<p class="detalle-objetivo__plazo">${tr('Hasta el {fecha}', { fecha: fechaBonita(o.fecha) })} · ${cuando}</p>`;
   }
   return `
     <div class="detalle-objetivo__cabeza">
@@ -152,8 +153,8 @@ function detalle(o) {
   if (!o) {
     return `
       <section class="tarjeta objetivos-pista">
-        <p>Piensa en algo que te haría ilusión conseguir antes de que acabe 2027.</p>
-        <p>Escríbelo en «Nuevo objetivo» y aquí podrás dividirlo en hitos y pasos pequeños.</p>
+        <p>${tr('Piensa en algo que te haría ilusión conseguir antes de que acabe 2027.')}</p>
+        <p>${tr('Escríbelo en «Nuevo objetivo» y aquí podrás dividirlo en hitos y pasos pequeños.')}</p>
       </section>`;
   }
   const a = buscarArea(o.area);
@@ -163,38 +164,38 @@ function detalle(o) {
   return `
     <section class="tarjeta detalle-objetivo" id="detalle-objetivo" style="--tono: var(--${a.color}); --tono-fuerte: var(--${a.color}-fuerte)">
       ${cabezaDetalle(o, pct)}
-      ${pct === 100 ? '<p class="conseguido">¡Conseguido! Tómate un momento para celebrarlo. 🎉</p>' : ''}
+      ${pct === 100 ? `<p class="conseguido">${tr('¡Conseguido! Tómate un momento para celebrarlo. 🎉')}</p>` : ''}
       <div class="barra barra--gruesa"><span data-barra style="width: ${pct}%; background: var(--tono-fuerte)"></span></div>
       ${conHitos
-        ? '<p class="nota-pie">El porcentaje se calcula con los hitos cumplidos.</p>'
+        ? `<p class="nota-pie">${tr('El porcentaje se calcula con los hitos cumplidos.')}</p>`
         : `
           <div class="deslizador">
-            <label class="etiqueta" for="progreso-manual">Progreso a mano</label>
+            <label class="etiqueta" for="progreso-manual">${tr('Progreso a mano')}</label>
             <input type="range" id="progreso-manual" min="0" max="100" step="5" value="${o.progreso || 0}" data-campo="progreso">
-            <p class="nota-pie">Si añades hitos, el porcentaje se calculará solo.</p>
+            <p class="nota-pie">${tr('Si añades hitos, el porcentaje se calculará solo.')}</p>
           </div>`}
 
       <div class="detalle-objetivo__bloque">
-        <label class="etiqueta" for="porque">Por qué es importante para mí</label>
+        <label class="etiqueta" for="porque">${tr('Por qué es importante para mí')}</label>
         <textarea class="campo campo--intencion" id="porque" data-campo="porque" maxlength="500"
-          placeholder="Lo que cambiará en tu vida cuando lo consigas…">${esc(o.porque || '')}</textarea>
+          placeholder="${tr('Lo que cambiará en tu vida cuando lo consigas…')}">${esc(o.porque || '')}</textarea>
       </div>
 
       <div class="detalle-objetivo__bloque">
-        <p class="etiqueta">Hitos</p>
+        <p class="etiqueta">${tr('Hitos')}</p>
         ${listaChequeo(o, 'hitos')}
       </div>
 
       <div class="detalle-objetivo__bloque">
-        <p class="etiqueta">Pasos de acción</p>
+        <p class="etiqueta">${tr('Pasos de acción')}</p>
         ${listaChequeo(o, 'pasos')}
-        <p class="consejo">Pulsa «Hoy» para llevar un paso a tus tareas de hoy. Cuando lo taches allí, se marcará aquí.</p>
+        <p class="consejo">${tr('Pulsa «Hoy» para llevar un paso a tus tareas de hoy. Cuando lo taches allí, se marcará aquí.')}</p>
       </div>
 
       ${editando ? '' : `
         <div class="detalle-objetivo__acciones">
-          <button class="boton boton--suave" type="button" data-editar-objetivo>${icono('lapiz')} Editar título, área y fecha</button>
-          <button class="boton-texto" type="button" data-eliminar-objetivo>Eliminar objetivo</button>
+          <button class="boton boton--suave" type="button" data-editar-objetivo>${icono('lapiz')} ${tr('Editar título, área y fecha')}</button>
+          <button class="boton-texto" type="button" data-eliminar-objetivo>${tr('Eliminar objetivo')}</button>
         </div>`}
     </section>`;
 }
@@ -209,11 +210,11 @@ function html() {
       ${lista(elegido)}
       ${detalle(elegido)}
       <section class="tarjeta nuevo-objetivo">
-        <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">Nuevo objetivo</h2></div>
+        <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${tr('Nuevo objetivo')}</h2></div>
         <form class="habito-form" data-accion="nuevo-objetivo">
-          <input class="campo" name="titulo" maxlength="100" required placeholder="Ej.: Ahorrar 3.000 €" aria-label="Título del nuevo objetivo" autocomplete="off">
-          <select class="campo campo--corto" name="area" aria-label="Área de vida">${opcionesArea('carrera')}</select>
-          <button class="boton" type="submit">${icono('mas')} Añadir</button>
+          <input class="campo" name="titulo" maxlength="100" required placeholder="${tr('Ej.: Ahorrar 3.000 €')}" aria-label="${tr('Título del nuevo objetivo')}" autocomplete="off">
+          <select class="campo campo--corto" name="area" aria-label="${tr('Área de vida')}">${opcionesArea('carrera')}</select>
+          <button class="boton" type="submit">${icono('mas')} ${tr('Añadir')}</button>
         </form>
       </section>
     </div>`;
@@ -364,7 +365,7 @@ export default {
         pintar('[data-editar-objetivo]');
       } else if (el('[data-eliminar-objetivo]')) {
         const o = objetivoElegido();
-        if (!o || !confirm(`¿Eliminar «${o.titulo}» con sus hitos y pasos? No se puede deshacer.`)) return;
+        if (!o || !confirm(tr('¿Eliminar «{x}» con sus hitos y pasos? No se puede deshacer.', { x: o.titulo }))) return;
         cambiar((d) => { d.objetivos = d.objetivos.filter((x) => x.id !== o.id); });
         seleccionado = null;
         pintar();

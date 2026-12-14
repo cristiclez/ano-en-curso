@@ -6,6 +6,9 @@ import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
 import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
+import {
+  t, tn, IDIOMAS, idioma, locale,
+} from '../i18n.js';
 
 const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'horario', 'repetidas', 'revisiones'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
@@ -21,50 +24,47 @@ function htmlCuenta() {
   const avisoError = error ? `<p class="aviso aviso--error" role="alert">${esc(error)}</p>` : '';
 
   if (c.fase === 'sin-configurar') {
-    return `${estado('pendiente', 'Ahora tus datos se guardan solo en este navegador.')}
-      <p class="texto-suave">Muy pronto podrás entrar con tu usuario y contraseña para tener lo mismo en el portátil y en el móvil.
-        Mientras tanto, descarga de vez en cuando una copia de seguridad.</p>`;
+    return `${estado('pendiente', t('Ahora tus datos se guardan solo en este navegador.'))}
+      <p class="texto-suave">${t('Muy pronto podrás entrar con tu usuario y contraseña para tener lo mismo en el portátil y en el móvil. Mientras tanto, descarga de vez en cuando una copia de seguridad.')}</p>`;
   }
-  if (c.fase === 'cargando') return estado('pendiente', 'Conectando…');
+  if (c.fase === 'cargando') return estado('pendiente', t('Conectando…'));
   if (c.fase === 'sin-conexion') {
-    return `${estado('pendiente', 'Sin conexión.')}
-      <p class="texto-suave">Tus cambios se guardan en este dispositivo. Cuando vuelvas a tener internet, abre la app y se sincronizarán.</p>`;
+    return `${estado('pendiente', t('Sin conexión.'))}
+      <p class="texto-suave">${t('Tus cambios se guardan en este dispositivo. Cuando vuelvas a tener internet, abre la app y se sincronizarán.')}</p>`;
   }
   if (c.fase === 'dentro') {
-    const hora = c.ultima ? c.ultima.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : null;
-    return `${estado('ok', `Conectada como <strong>${esc(c.email)}</strong>`)}
-      <p class="texto-suave">${hora ? `Última sincronización: ${hora}.` : 'Sincronizando…'}
-        Usa esta misma cuenta en el portátil y en el móvil y verás lo mismo en los dos.</p>
+    const hora = c.ultima ? c.ultima.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : null;
+    return `${estado('ok', t('Conectada como {email}', { email: `<strong>${esc(c.email)}</strong>` }))}
+      <p class="texto-suave">${hora ? t('Última sincronización: {hora}.', { hora }) : t('Sincronizando…')}
+        ${t('Usa esta misma cuenta en el portátil y en el móvil y verás lo mismo en los dos.')}</p>
       ${avisoError}
-      <div class="ajuste-botones"><button class="boton boton--suave" type="button" data-salir ${ocupada ? 'disabled' : ''}>Cerrar sesión</button></div>`;
+      <div class="ajuste-botones"><button class="boton boton--suave" type="button" data-salir ${ocupada ? 'disabled' : ''}>${t('Cerrar sesión')}</button></div>`;
   }
   // fase 'fuera'
-  return `${estado('pendiente', 'Sin conectar: tus datos están solo en este dispositivo.')}
+  return `${estado('pendiente', t('Sin conectar: tus datos están solo en este dispositivo.'))}
     <form class="form-cuenta" data-accion="cuenta" novalidate>
-      <label class="campo-etiqueta" for="cuenta-email">Email</label>
+      <label class="campo-etiqueta" for="cuenta-email">${t('Email')}</label>
       <input class="campo" id="cuenta-email" name="email" type="email" autocomplete="username" required>
-      <label class="campo-etiqueta" for="cuenta-clave">Contraseña</label>
+      <label class="campo-etiqueta" for="cuenta-clave">${t('Contraseña')}</label>
       <input class="campo" id="cuenta-clave" name="clave" type="password" autocomplete="current-password" minlength="6" required>
       ${avisoError}
       <div class="ajuste-botones">
-        <button class="boton" type="submit" value="entrar" ${ocupada ? 'disabled' : ''}>Entrar</button>
-        <button class="boton boton--suave" type="submit" value="crear" ${ocupada ? 'disabled' : ''}>Crear mi cuenta</button>
-        <button class="enlace-boton" type="submit" value="recordar" ${ocupada ? 'disabled' : ''}>He olvidado mi contraseña</button>
+        <button class="boton" type="submit" value="entrar" ${ocupada ? 'disabled' : ''}>${t('Entrar')}</button>
+        <button class="boton boton--suave" type="submit" value="crear" ${ocupada ? 'disabled' : ''}>${t('Crear mi cuenta')}</button>
+        <button class="enlace-boton" type="submit" value="recordar" ${ocupada ? 'disabled' : ''}>${t('He olvidado mi contraseña')}</button>
       </div>
-      <p class="nota-pie">La primera vez, pulsa «Crear mi cuenta» (la contraseña, de al menos 6 caracteres). En el otro dispositivo, «Entrar» con los mismos datos.</p>
+      <p class="nota-pie">${t('La primera vez, pulsa «Crear mi cuenta» (la contraseña, de al menos 6 caracteres). En el otro dispositivo, «Entrar» con los mismos datos.')}</p>
     </form>`;
 }
-
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 function resumenDatos(d) {
   const tareas = Object.values(d.tareas).reduce((s, l) => s + l.length, 0);
   const bingo = d.bingo.casillas.filter((c) => c.texto.trim()).length;
   return [
-    plural(tareas, 'tarea', 'tareas'),
-    plural(d.habitos.length, 'hábito', 'hábitos'),
-    plural(d.objetivos.length, 'objetivo', 'objetivos'),
-    `${bingo}/25 casillas de bingo`,
+    tn(tareas, '{n} tarea', '{n} tareas'),
+    tn(d.habitos.length, '{n} hábito', '{n} hábitos'),
+    tn(d.objetivos.length, '{n} objetivo', '{n} objetivos'),
+    t('{n}/25 casillas de bingo', { n: bingo }),
   ].join(' · ');
 }
 
@@ -77,52 +77,60 @@ function html() {
 
     <div class="ajustes">
       <section class="tarjeta">
-        <h2 class="tarjeta__titulo">Sobre ti</h2>
+        <h2 class="tarjeta__titulo">${t('Sobre ti')}</h2>
         <form class="ajuste-fila" data-accion="nombre">
-          <label class="campo-etiqueta" for="ajuste-nombre">¿Cómo quieres que te llame?</label>
+          <label class="campo-etiqueta" for="ajuste-nombre">${t('¿Cómo quieres que te llame?')}</label>
           <div class="ajuste-fila__control">
             <input class="campo" id="ajuste-nombre" name="nombre" maxlength="40" autocomplete="given-name"
-              value="${esc(d.perfil.nombre)}" placeholder="Tu nombre">
-            <button class="boton" type="submit">Guardar</button>
+              value="${esc(d.perfil.nombre)}" placeholder="${t('Tu nombre')}">
+            <button class="boton" type="submit">${t('Guardar')}</button>
           </div>
-          <p class="nota-pie">Sale en el saludo de Inicio y abajo en el menú.</p>
+          <p class="nota-pie">${t('Sale en el saludo de Inicio y abajo en el menú.')}</p>
         </form>
       </section>
 
       <section class="tarjeta">
-        <h2 class="tarjeta__titulo" id="titulo-apariencia">Apariencia</h2>
-        <div class="filtros" role="group" aria-labelledby="titulo-apariencia">
-          ${TEMAS.map((t) => `<button class="filtro" type="button" data-elegir-tema="${t.id}" aria-pressed="${t.id === temaElegido()}">${t.nombre}</button>`).join('')}
+        <h2 class="tarjeta__titulo" id="titulo-idioma">${t('Idioma')}</h2>
+        <div class="filtros" role="group" aria-labelledby="titulo-idioma">
+          ${IDIOMAS.map((i) => `<button class="filtro" type="button" data-idioma="${i.id}" lang="${i.id}" aria-pressed="${i.id === idioma()}">${i.nombre}</button>`).join('')}
         </div>
-        <p class="nota-pie">Automático sigue a tu móvil o tu ordenador: si ellos se ponen oscuros por la noche, la app también. Se elige en cada dispositivo por separado.</p>
+        <p class="nota-pie">${t('Lo que escribes tú (tareas, objetivos, notas…) se queda como lo escribiste. El idioma se guarda en tu cuenta.')}</p>
+      </section>
+
+      <section class="tarjeta">
+        <h2 class="tarjeta__titulo" id="titulo-apariencia">${t('Apariencia')}</h2>
+        <div class="filtros" role="group" aria-labelledby="titulo-apariencia">
+          ${TEMAS.map((x) => `<button class="filtro" type="button" data-elegir-tema="${x.id}" aria-pressed="${x.id === temaElegido()}">${t(x.nombre)}</button>`).join('')}
+        </div>
+        <p class="nota-pie">${t('Automático sigue a tu móvil o tu ordenador: si ellos se ponen oscuros por la noche, la app también. Se elige en cada dispositivo por separado.')}</p>
       </section>
 
       <section class="tarjeta" id="tarjeta-cuenta">
-        <h2 class="tarjeta__titulo">Mi cuenta y sincronización</h2>
+        <h2 class="tarjeta__titulo">${t('Mi cuenta y sincronización')}</h2>
         ${htmlCuenta()}
       </section>
 
       <section class="tarjeta">
-        <h2 class="tarjeta__titulo">Copia de seguridad</h2>
-        <p class="texto-suave">Ahora tienes: ${resumenDatos(d)}.</p>
+        <h2 class="tarjeta__titulo">${t('Copia de seguridad')}</h2>
+        <p class="texto-suave">${t('Ahora tienes: {x}.', { x: resumenDatos(d) })}</p>
         <div class="ajuste-botones">
-          <button class="boton" type="button" data-descargar>Descargar copia</button>
+          <button class="boton" type="button" data-descargar>${t('Descargar copia')}</button>
           <label class="boton boton--suave boton-archivo">
-            Recuperar una copia
+            ${t('Recuperar una copia')}
             <input type="file" accept=".json,application/json" data-recuperar class="sr-only">
           </label>
         </div>
-        <p class="nota-pie">La copia es un archivo que se guarda en tu carpeta de Descargas. Al recuperarla, sustituye lo que hay ahora.</p>
+        <p class="nota-pie">${t('La copia es un archivo que se guarda en tu carpeta de Descargas. Al recuperarla, sustituye lo que hay ahora.')}</p>
       </section>
 
       <section class="tarjeta tarjeta--peligro">
-        <h2 class="tarjeta__titulo">Empezar de cero</h2>
-        <p class="texto-suave">Borra todas tus tareas, hábitos, objetivos, notas y el bingo de este navegador. No se puede deshacer.</p>
-        <button class="boton boton--peligro" type="button" data-borrar-todo>Borrar todos mis datos</button>
+        <h2 class="tarjeta__titulo">${t('Empezar de cero')}</h2>
+        <p class="texto-suave">${t('Borra todas tus tareas, hábitos, objetivos, notas y el bingo de este navegador. No se puede deshacer.')}</p>
+        <button class="boton boton--peligro" type="button" data-borrar-todo>${t('Borrar todos mis datos')}</button>
       </section>
     </div>
 
-    <p class="pie-app">Año <em>en curso</em> · hecho a medida para tu 2027</p>`;
+    <p class="pie-app">${t('Año <em>en curso</em> · hecho a medida para tu 2027')}</p>`;
 }
 
 // ---------- Copia de seguridad ----------
@@ -160,7 +168,7 @@ export default {
       const tarjeta = lienzo.querySelector('#tarjeta-cuenta');
       if (!tarjeta) return;
       const email = tarjeta.querySelector('#cuenta-email')?.value;
-      tarjeta.innerHTML = `<h2 class="tarjeta__titulo">Mi cuenta y sincronización</h2>${htmlCuenta()}`;
+      tarjeta.innerHTML = `<h2 class="tarjeta__titulo">${t('Mi cuenta y sincronización')}</h2>${htmlCuenta()}`;
       const campoEmail = tarjeta.querySelector('#cuenta-email');
       if (campoEmail && email) campoEmail.value = email;
       if (enfocar) tarjeta.querySelector(enfocar)?.focus();
@@ -176,7 +184,7 @@ export default {
         const accion = e.submitter?.value || 'entrar';
         const email = e.target.email.value.trim();
         const clave = e.target.clave.value;
-        if (!email) { errorCuenta = 'Escribe tu email.'; pintarCuenta('#cuenta-email'); return; }
+        if (!email) { errorCuenta = t('Escribe tu email.'); pintarCuenta('#cuenta-email'); return; }
 
         ocupada = true;
         errorCuenta = '';
@@ -188,10 +196,10 @@ export default {
         ocupada = false;
         errorCuenta = error || '';
         if (!error && accion === 'recordar') {
-          avisar('ok', `Te he enviado un email a ${email} para cambiar la contraseña. Mira también en spam.`);
+          avisar('ok', t('Te he enviado un email a {email} para cambiar la contraseña. Mira también en spam.', { email }));
           return;
         }
-        if (!error) aviso = { tipo: 'ok', texto: accion === 'crear' ? '¡Cuenta creada! Tus datos ya se sincronizan.' : '¡Hola de nuevo! Ya estás conectada.' };
+        if (!error) aviso = { tipo: 'ok', texto: t(accion === 'crear' ? '¡Cuenta creada! Tus datos ya se sincronizan.' : '¡Hola de nuevo! Ya estás conectada.') };
         if (lienzo.isConnected) pintar(error ? '#cuenta-clave' : null);
         return;
       }
@@ -200,10 +208,19 @@ export default {
       e.preventDefault();
       const nombre = e.target.nombre.value.trim();
       cambiar((d) => { d.perfil.nombre = nombre; });
-      avisar('ok', nombre ? `¡Hecho! Te llamaré ${nombre}.` : 'Nombre borrado.', '#ajuste-nombre');
+      avisar('ok', nombre ? t('¡Hecho! Te llamaré {nombre}.', { nombre }) : t('Nombre borrado.'), '#ajuste-nombre');
     });
 
     lienzo.addEventListener('click', async (e) => {
+      const botonIdioma = e.target.closest('[data-idioma]');
+      if (botonIdioma) {
+        const id = botonIdioma.dataset.idioma;
+        // Al cambiar, app.js vuelve a dibujar el menú y esta sección en el idioma nuevo.
+        aviso = null;
+        cambiar((d) => { d.perfil.idioma = id; });
+        pintar(`[data-idioma="${id}"]`);
+        return;
+      }
       const tema = e.target.closest('[data-elegir-tema]');
       if (tema) {
         elegirTema(tema.dataset.elegirTema);
@@ -212,20 +229,20 @@ export default {
         return;
       }
       if (e.target.closest('[data-salir]')) {
-        if (!confirm('¿Cerrar sesión? Tus datos se quedan en este dispositivo, pero dejarán de sincronizarse.')) return;
+        if (!confirm(t('¿Cerrar sesión? Tus datos se quedan en este dispositivo, pero dejarán de sincronizarse.'))) return;
         await salir();
-        avisar('ok', 'Sesión cerrada.');
+        avisar('ok', t('Sesión cerrada.'));
         return;
       }
       if (e.target.closest('[data-descargar]')) {
         descargarCopia();
-        avisar('ok', 'Copia descargada. Guárdala en un sitio seguro.', '[data-descargar]');
+        avisar('ok', t('Copia descargada. Guárdala en un sitio seguro.'), '[data-descargar]');
         return;
       }
       if (e.target.closest('[data-borrar-todo]')) {
-        if (!confirm('¿Seguro que quieres borrar TODOS tus datos de este navegador? No se puede deshacer.')) return;
+        if (!confirm(t('¿Seguro que quieres borrar TODOS tus datos de este navegador? No se puede deshacer.'))) return;
         reemplazar();
-        avisar('ok', 'Listo: empiezas de cero.');
+        avisar('ok', t('Listo: empiezas de cero.'));
       }
     });
 
@@ -235,15 +252,15 @@ export default {
       if (!archivo) return;
       const nuevos = leerCopia(await archivo.text());
       if (!nuevos) {
-        avisar('error', 'Ese archivo no es una copia de Año en curso.');
+        avisar('error', t('Ese archivo no es una copia de Año en curso.'));
         return;
       }
-      if (!confirm('Vas a sustituir tus datos actuales por los de la copia. ¿Seguimos?')) {
+      if (!confirm(t('Vas a sustituir tus datos actuales por los de la copia. ¿Seguimos?'))) {
         e.target.value = '';
         return;
       }
       reemplazar(nuevos);
-      avisar('ok', 'Copia recuperada. Ya tienes tus datos de vuelta.');
+      avisar('ok', t('Copia recuperada. Ya tienes tus datos de vuelta.'));
     });
 
     aviso = null;

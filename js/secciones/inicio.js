@@ -10,6 +10,7 @@ import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { area } from '../areas.js';
 import { icono } from '../iconos.js';
+import { t, tn } from '../i18n.js';
 
 // ---------- Piezas ----------
 
@@ -17,10 +18,10 @@ function cuentaAtras(hoy = new Date()) {
   const dia = diasEntre(new Date(2027, 0, 1), hoy) + 1;
   if (dia < 1) {
     const faltan = 1 - dia;
-    return { etiqueta: 'Para 2027', valor: `${faltan}<small> ${faltan === 1 ? 'día' : 'días'}</small>` };
+    return { etiqueta: t('Para 2027'), valor: `${faltan}<small> ${tn(faltan, 'día', 'días')}</small>` };
   }
-  if (dia <= 365) return { etiqueta: 'Día del año', valor: `${dia}<small>/365</small>` };
-  return { etiqueta: 'Tu 2027', valor: '¡Completado!' };
+  if (dia <= 365) return { etiqueta: t('Día del año'), valor: `${dia}<small>/365</small>` };
+  return { etiqueta: t('Tu 2027'), valor: t('¡Completado!') };
 }
 
 function cifra(color, etiqueta, valor) {
@@ -37,7 +38,7 @@ function habito(h, hecho) {
       <span class="punto" style="background: var(--${h.color}-fuerte)"></span>
       <span class="habito-hoy__nombre">${esc(h.nombre)}</span>
       <button class="cuadro ${hecho ? 'cuadro--hecho' : ''}" type="button" data-habito="${h.id}"
-        aria-pressed="${hecho}" aria-label="${esc(h.nombre)}: hecho hoy">${icono('check')}</button>
+        aria-pressed="${hecho}" aria-label="${t('{x}: hecho hoy', { x: esc(h.nombre) })}">${icono('check')}</button>
     </li>`;
 }
 
@@ -72,8 +73,10 @@ function avisoRevision(d) {
   if (d.revisiones?.[semanaARevisar()]) return '';
   return `
     <section class="tarjeta aviso-revision">
-      <p>${dia === 0 ? 'Es domingo' : 'Empieza la semana'}: ¿te tomas diez minutos para <em>cerrar la ${dia === 0 ? 'semana' : 'anterior'}</em>?</p>
-      <a class="boton boton--suave" href="#/revision">Revisión semanal ${icono('flecha')}</a>
+      <p>${t(dia === 0
+        ? 'Es domingo: ¿te tomas diez minutos para <em>cerrar la semana</em>?'
+        : 'Empieza la semana: ¿te tomas diez minutos para <em>cerrar la anterior</em>?')}</p>
+      <a class="boton boton--suave" href="#/revision">${t('Revisión semanal')} ${icono('flecha')}</a>
     </section>`;
 }
 
@@ -95,57 +98,58 @@ function html() {
   return `
     ${cabecera({
       etiqueta: fechaLarga(),
-      titulo: nombre ? `${saludo()}, *${esc(nombre)}*` : `${saludo()}, *qué bien verte*`,
+      titulo: nombre ? `${saludo()}, *${esc(nombre)}*` : `${saludo()}, *${t('qué bien verte')}*`,
+      traducir: false,
     })}
 
     ${nombre ? '' : `
       <form class="tarjeta aviso-nombre" data-accion="nombre">
-        <label for="campo-nombre">¿Cómo quieres que te llame?</label>
-        <input class="campo" id="campo-nombre" name="nombre" maxlength="40" autocomplete="given-name" placeholder="Tu nombre">
-        <button class="boton" type="submit">Guardar</button>
+        <label for="campo-nombre">${t('¿Cómo quieres que te llame?')}</label>
+        <input class="campo" id="campo-nombre" name="nombre" maxlength="40" autocomplete="given-name" placeholder="${t('Tu nombre')}">
+        <button class="boton" type="submit">${t('Guardar')}</button>
       </form>`}
 
     ${avisoRevision(d)}
 
-    <section class="cifras" aria-label="Resumen">
-      ${cifra('amarillo', 'Tareas de hoy', `${hechas}<small>/${tareas.length}</small>`)}
-      ${cifra('rosa', 'Hábitos de hoy', `${habitosHechos}<small>/${d.habitos.length}</small>`)}
-      ${cifra('azul', 'Avance de objetivos', `${media}<small>%</small>`)}
+    <section class="cifras" aria-label="${t('Resumen')}">
+      ${cifra('amarillo', t('Tareas de hoy'), `${hechas}<small>/${tareas.length}</small>`)}
+      ${cifra('rosa', t('Hábitos de hoy'), `${habitosHechos}<small>/${d.habitos.length}</small>`)}
+      ${cifra('azul', t('Avance de objetivos'), `${media}<small>%</small>`)}
       ${cifra('verde', cuenta.etiqueta, cuenta.valor)}
     </section>
 
     <div class="inicio-rejilla">
       <div class="columna">
         <section class="tarjeta">
-          ${cabeceraTarjeta('Tareas de hoy', 'planner', 'Ver planner')}
+          ${cabeceraTarjeta(t('Tareas de hoy'), 'planner', t('Ver planner'))}
           ${htmlTareas(tareas, {
-            vacio: 'Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?',
-            placeholder: 'Añade una tarea para hoy',
+            vacio: t('Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?'),
+            placeholder: t('Añade una tarea para hoy'),
           })}
         </section>
 
         <section class="tarjeta">
-          <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">Mi intención para hoy</h2></div>
+          <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${t('Mi intención para hoy')}</h2></div>
           <textarea class="campo campo--intencion" data-campo="intencion" maxlength="280"
-            aria-label="Mi intención para hoy" placeholder="Una frase que te acompañe durante el día…">${esc(d.intenciones[hoy] || '')}</textarea>
+            aria-label="${t('Mi intención para hoy')}" placeholder="${t('Una frase que te acompañe durante el día…')}">${esc(d.intenciones[hoy] || '')}</textarea>
         </section>
       </div>
 
       <div class="columna">
         <section class="tarjeta">
-          ${cabeceraTarjeta('Hábitos de hoy', 'habitos', 'Ver hábitos')}
+          ${cabeceraTarjeta(t('Hábitos de hoy'), 'habitos', t('Ver hábitos'))}
           ${d.habitos.length
             ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(h, !!d.registrosHabitos[h.id]?.[hoy])).join('')}</ul>`
-            : '<p class="vacio">Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.</p>'}
+            : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
         </section>
 
         <section class="tarjeta">
-          ${cabeceraTarjeta('Objetivos en marcha', 'objetivos', 'Ver objetivos')}
+          ${cabeceraTarjeta(t('Objetivos en marcha'), 'objetivos', t('Ver objetivos'))}
           ${enMarcha.length
             ? `<ul class="lista-objetivos">${enMarcha.slice(0, 3).map(objetivo).join('')}</ul>`
             : `<p class="vacio">${d.objetivos.length
-                ? '¡Has completado todos tus objetivos! 🎉'
-                : 'Todavía no hay objetivos. Los crearás en <a href="#/objetivos">Mis objetivos</a>.'}</p>`}
+                ? t('¡Has completado todos tus objetivos! 🎉')
+                : t('Todavía no hay objetivos. Los crearás en <a href="#/objetivos">Mis objetivos</a>.')}</p>`}
         </section>
       </div>
     </div>`;

@@ -14,6 +14,7 @@
 
 import { desdeISO } from './fechas.js';
 import { aMin, duracionDe } from './horario.js';
+import { tr } from './i18n.js';
 
 // Fecha y hora local → '20261214T081500Z' (en UTC)
 function utc(iso, min) {
@@ -56,7 +57,7 @@ export function archivoCalendario(tareas, avisoMin = 10) {
       `DTSTART:${utc(iso, inicio)}`,
       `DTEND:${utc(iso, inicio + duracionDe(t))}`,
       `SUMMARY:${textoICS(t.texto)}`,
-      'DESCRIPTION:Tarea de Año en curso',
+      `DESCRIPTION:${textoICS(tr('Tarea de Año en curso'))}`,
     ];
     if (avisoMin !== null) {
       lineas.push(
@@ -88,7 +89,7 @@ export function enlaceGoogle(t, iso) {
     action: 'TEMPLATE',
     text: t.texto,
     dates: `${utc(iso, inicio)}/${utc(iso, inicio + duracionDe(t))}`,
-    details: 'Tarea de Año en curso',
+    details: tr('Tarea de Año en curso'),
   });
   return `https://calendar.google.com/calendar/render?${p}`;
 }

@@ -2,15 +2,16 @@
 
 import { icono } from './iconos.js';
 import { numeroSemana, rangoSemana } from './fechas.js';
+import { t } from './i18n.js';
 
 // Los 6 pasteles, en orden, con su nombre para mostrar.
 export const TONOS = [
-  { id: 'amarillo', nombre: 'Amarillo' },
-  { id: 'rosa', nombre: 'Rosa' },
-  { id: 'azul', nombre: 'Azul' },
-  { id: 'verde', nombre: 'Verde' },
-  { id: 'lila', nombre: 'Lila' },
-  { id: 'melocoton', nombre: 'Melocotón' },
+  { id: 'amarillo', get nombre() { return t('Amarillo'); } },
+  { id: 'rosa', get nombre() { return t('Rosa'); } },
+  { id: 'azul', get nombre() { return t('Azul'); } },
+  { id: 'verde', get nombre() { return t('Verde'); } },
+  { id: 'lila', get nombre() { return t('Lila'); } },
+  { id: 'melocoton', get nombre() { return t('Melocotón'); } },
 ];
 
 // Barra ‹ SEMANA 51 · 14 dic – 20 dic 2026 › [Hoy]
@@ -18,13 +19,13 @@ export const TONOS = [
 export function barraSemana(lunes, { mostrarHoy }) {
   return `
     <div class="semana__barra">
-      <button class="boton-icono boton-icono--visible" type="button" data-semana="-1" aria-label="Semana anterior">${icono('izquierda')}</button>
+      <button class="boton-icono boton-icono--visible" type="button" data-semana="-1" aria-label="${t('Semana anterior')}">${icono('izquierda')}</button>
       <div class="semana__rango">
-        <p class="semana__numero">Semana ${numeroSemana(lunes)}</p>
+        <p class="semana__numero">${t('Semana {n}', { n: numeroSemana(lunes) })}</p>
         <p class="semana__fechas">${rangoSemana(lunes)}</p>
       </div>
-      ${mostrarHoy ? '<button class="boton boton--suave" type="button" data-ir-hoy>Hoy</button>' : ''}
-      <button class="boton-icono boton-icono--visible" type="button" data-semana="1" aria-label="Semana siguiente">${icono('derecha')}</button>
+      ${mostrarHoy ? `<button class="boton boton--suave" type="button" data-ir-hoy>${t('Hoy')}</button>` : ''}
+      <button class="boton-icono boton-icono--visible" type="button" data-semana="1" aria-label="${t('Semana siguiente')}">${icono('derecha')}</button>
     </div>`;
 }
 
@@ -41,7 +42,9 @@ function conCursiva(texto) {
 }
 
 // Cabecera de sección: etiqueta pequeña en mayúsculas + título serif.
-export function cabecera({ etiqueta, titulo }) {
+// Los textos fijos se traducen aquí; si llevan datos de ella (Inicio), traducir: false.
+export function cabecera({ etiqueta, titulo, traducir = true }) {
+  if (traducir) { etiqueta = t(etiqueta); titulo = t(titulo); }
   return `
     <header class="cabecera">
       <p class="cabecera__etiqueta">${etiqueta}</p>
@@ -57,7 +60,7 @@ export function proximamente(descripcion) {
       <div class="paleta" aria-hidden="true">
         ${tonos.map((t) => `<span style="background: var(--${t})"></span>`).join('')}
       </div>
-      <h2 class="proximamente__titulo">En <em>construcción</em></h2>
+      <h2 class="proximamente__titulo">${t('En *construcción*').replace(/\*(.+?)\*/g, '<em>$1</em>')}</h2>
       <p>${descripcion}</p>
     </section>`;
 }

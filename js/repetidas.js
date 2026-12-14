@@ -18,10 +18,10 @@
 
 import { datos, cambiar, nuevoId } from './store.js';
 import {
-  aISO, desdeISO, sumarDias, hoyISO, inicioSemana, diasEntre,
+  aISO, desdeISO, sumarDias, hoyISO, inicioSemana, diasEntre, nombreDiaSemana,
 } from './fechas.js';
+import { tr } from './i18n.js';
 
-const NOMBRES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const MAX_DIAS = 400; // no se crean tareas a más de un año vista
 
 const siguiente = (iso) => aISO(sumarDias(desdeISO(iso), 1));
@@ -40,16 +40,17 @@ export function tocaEl(r, iso) {
   return semanas % (r.cada || 1) === 0;
 }
 
-const unir = (partes) => (partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`);
+const unir = (partes) => (partes.length < 2 ? partes.join('')
+  : tr('{a} y {b}', { a: partes.slice(0, -1).join(', '), b: partes.at(-1) }));
 
 // 'cada día', 'cada lunes y jueves', 'cada 2 semanas: lunes', 'el día 1 de cada mes'
 export function describir(r) {
-  if (r.tipo === 'mensual') return `el día ${r.diaMes} de cada mes`;
+  if (r.tipo === 'mensual') return tr('el día {n} de cada mes', { n: r.diaMes });
   const dias = [...r.dias].sort((a, b) => a - b);
-  if (dias.length === 7 && (r.cada || 1) === 1) return 'cada día';
-  if (dias.join() === '0,1,2,3,4' && (r.cada || 1) === 1) return 'de lunes a viernes';
-  const nombres = unir(dias.map((i) => NOMBRES[i]));
-  return r.cada > 1 ? `cada ${r.cada} semanas: ${nombres}` : `cada ${nombres}`;
+  if (dias.length === 7 && (r.cada || 1) === 1) return tr('cada día');
+  if (dias.join() === '0,1,2,3,4' && (r.cada || 1) === 1) return tr('de lunes a viernes');
+  const nombres = unir(dias.map((i) => nombreDiaSemana(i)));
+  return r.cada > 1 ? tr('cada {n} semanas: {dias}', { n: r.cada, dias: nombres }) : tr('cada {dias}', { dias: nombres });
 }
 
 function nuevaTarea(r) {

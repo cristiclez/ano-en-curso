@@ -9,11 +9,14 @@
 import { esc } from './ui.js';
 import { icono } from './iconos.js';
 import { datos, cambiar, nuevoId } from './store.js';
-import { aISO, desdeISO, sumarDias, hoyISO } from './fechas.js';
+import {
+  aISO, desdeISO, sumarDias, hoyISO, DIAS_CORTOS, nombreDiaSemana, fechaCorta as fechaCortaDe,
+} from './fechas.js';
 import {
   DURACIONES, IMPORTANCIAS, duracionDe, importanciaDe, aMin, deMin, durTexto,
 } from './horario.js';
 import { reglaDe, describir, guardarRepeticion } from './repetidas.js';
+import { tr } from './i18n.js';
 
 let editando = null; // id de la tarea que se está editando
 
@@ -23,17 +26,15 @@ export function abrirEditor(id) {
 }
 
 const TAMANOS_PARTE = [30, 60, 90, 120];
-const DIAS_CHIP = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const NOMBRES_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
-const fechaCorta = (iso) => new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' }).format(desdeISO(iso));
+const fechaCorta = (iso) => fechaCortaDe(desdeISO(iso));
 
 function textoLimite(iso) {
   const hoy = hoyISO();
-  if (iso < hoy) return { texto: `venció ${fechaCorta(iso)}`, urgente: true };
-  if (iso === hoy) return { texto: 'vence hoy', urgente: true };
-  if (iso === aISO(sumarDias(new Date(), 1))) return { texto: 'vence mañana', urgente: true };
-  return { texto: `hasta ${fechaCorta(iso)}`, urgente: false };
+  if (iso < hoy) return { texto: tr('venció {fecha}', { fecha: fechaCorta(iso) }), urgente: true };
+  if (iso === hoy) return { texto: tr('vence hoy'), urgente: true };
+  if (iso === aISO(sumarDias(new Date(), 1))) return { texto: tr('vence mañana'), urgente: true };
+  return { texto: tr('hasta {fecha}', { fecha: fechaCorta(iso) }), urgente: false };
 }
 
 // Detalles bajo el texto: duración, importancia y fecha límite.
@@ -46,9 +47,9 @@ function chips(t) {
     const l = textoLimite(t.limite);
     partes.push(`<span class="chip ${l.urgente && !t.hecha ? 'chip--urgente' : ''}">⏰ ${l.texto}</span>`);
   }
-  if (t.fija && t.hora) partes.push('<span class="chip" title="Hora puesta a mano: el organizador no la mueve">📌 fija</span>');
+  if (t.fija && t.hora) partes.push(`<span class="chip" title="${tr('Hora puesta a mano: el organizador no la mueve')}">📌 ${tr('fija')}</span>`);
   const regla = reglaDe(t);
-  if (regla) partes.push(`<span class="chip chip--repite" title="Se repite">↻ ${describir(regla)}</span>`);
+  if (regla) partes.push(`<span class="chip chip--repite" title="${tr('Se repite')}">↻ ${describir(regla)}</span>`);
   return partes.length ? `<span class="tarea__chips">${partes.join('')}</span>` : '';
 }
 
@@ -62,29 +63,26 @@ function bloqueRepetir(t, dia) {
   const diaMes = r?.diaMes || desdeISO(dia).getDate();
   return `
     <fieldset class="repetir" data-modo="${modo}">
-      <legend>Repetir</legend>
-      <select class="campo" name="repetir" aria-label="Cómo se repite">
-        <option value="no" ${modo === 'no' ? 'selected' : ''}>No se repite</option>
-        <option value="dia" ${modo === 'dia' ? 'selected' : ''}>Cada día</option>
-        <option value="semana" ${modo === 'semana' ? 'selected' : ''}>Ciertos días de la semana</option>
-        <option value="mes" ${modo === 'mes' ? 'selected' : ''}>Una vez al mes</option>
+      <legend>${tr('Repetir')}</legend>
+      <select class="campo" name="repetir" aria-label="${tr('Cómo se repite')}">
+        <option value="no" ${modo === 'no' ? 'selected' : ''}>${tr('No se repite')}</option>
+        <option value="dia" ${modo === 'dia' ? 'selected' : ''}>${tr('Cada día')}</option>
+        <option value="semana" ${modo === 'semana' ? 'selected' : ''}>${tr('Ciertos días de la semana')}</option>
+        <option value="mes" ${modo === 'mes' ? 'selected' : ''}>${tr('Una vez al mes')}</option>
       </select>
       <div class="repetir__semana">
-        <div class="dias-chips" role="group" aria-label="Días">
-          ${DIAS_CHIP.map((n, i) => `
-            <label class="dia-chip" title="${NOMBRES_DIA[i]}">
+        <div class="dias-chips" role="group" aria-label="${tr('Días')}">
+          ${DIAS_CORTOS.map((n, i) => `
+            <label class="dia-chip" title="${nombreDiaSemana(i)}">
               <input type="checkbox" name="rdias" value="${i}" ${dias.includes(i) ? 'checked' : ''}><span>${n}</span>
             </label>`).join('')}
         </div>
-        <select class="campo campo--mini" name="rcada" aria-label="Cada cuántas semanas">
-          ${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === cada ? 'selected' : ''}>${n === 1 ? 'todas las semanas' : `cada ${n} semanas`}</option>`).join('')}
+        <select class="campo campo--mini" name="rcada" aria-label="${tr('Cada cuántas semanas')}">
+          ${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === cada ? 'selected' : ''}>${n === 1 ? tr('todas las semanas') : tr('cada {n} semanas', { n })}</option>`).join('')}
         </select>
       </div>
-      <label class="repetir__mes">El día
-        <input class="campo campo--mini" type="number" name="rdiames" min="1" max="31" value="${diaMes}">
-        de cada mes
-      </label>
-      <p class="nota-pie repetir__nota">Aparecerá sola en tu Planner, de este día en adelante. Si la cambias, cambian también las próximas.</p>
+      <label class="repetir__mes">${tr('El día {campo} de cada mes', { campo: `<input class="campo campo--mini" type="number" name="rdiames" min="1" max="31" value="${diaMes}">` })}</label>
+      <p class="nota-pie repetir__nota">${tr('Aparecerá sola en tu Planner, de este día en adelante. Si la cambias, cambian también las próximas.')}</p>
     </fieldset>`;
 }
 
@@ -95,11 +93,11 @@ function bloqueDividir(t) {
   if (dur < 60 || t.hecha) return '';
   return `
     <div class="dividir">
-      <label for="et-dividir">Dividir en partes de</label>
+      <label for="et-dividir">${tr('Dividir en partes de')}</label>
       <select class="campo campo--mini" id="et-dividir" name="tamano">
         ${tamanos.map((m) => `<option value="${m}" ${m === Math.min(120, tamanos.at(-1)) ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
       </select>
-      <button class="boton boton--suave" type="button" data-dividir="${t.id}">Dividir</button>
+      <button class="boton boton--suave" type="button" data-dividir="${t.id}">${tr('Dividir')}</button>
     </div>`;
 }
 
@@ -109,16 +107,16 @@ function editor(t, dia) {
   return `
     <li class="tarea-editor">
       <form data-accion="editar-tarea" data-id="${t.id}">
-        <label class="campo-etiqueta" for="et-texto">Tarea</label>
+        <label class="campo-etiqueta" for="et-texto">${tr('Tarea')}</label>
         <input class="campo" id="et-texto" name="texto" maxlength="140" value="${esc(t.texto)}" required>
         <div class="tarea-editor__fila">
-          <label>Duración
+          <label>${tr('Duración')}
             <select class="campo" name="duracion">
               ${durs.map((m) => `<option value="${m}" ${m === duracionDe(t) ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
             </select>
           </label>
           <fieldset class="importancia">
-            <legend>Importancia</legend>
+            <legend>${tr('Importancia')}</legend>
             ${Object.entries(IMPORTANCIAS).map(([id, i]) => `
               <label class="importancia__opcion importancia__opcion--${id}">
                 <input type="radio" name="importancia" value="${id}" ${id === imp ? 'checked' : ''}>
@@ -127,19 +125,19 @@ function editor(t, dia) {
           </fieldset>
         </div>
         <div class="tarea-editor__fila">
-          <label>Fecha límite <span class="opcional">(opcional)</span>
+          <label>${tr('Fecha límite')} <span class="opcional">${tr('(opcional)')}</span>
             <input class="campo" type="date" name="limite" value="${t.limite || ''}">
           </label>
-          <label>Hora fija <span class="opcional">(opcional)</span>
+          <label>${tr('Hora fija')} <span class="opcional">${tr('(opcional)')}</span>
             <input class="campo" type="time" name="hora" step="300" value="${t.fija ? (t.hora || '') : ''}">
           </label>
         </div>
-        <p class="nota-pie">Con hora fija, «Organizar mi semana» la deja donde está. Sin ella, la coloca en tu mejor hueco libre.</p>
+        <p class="nota-pie">${tr('Con hora fija, «Organizar mi semana» la deja donde está. Sin ella, la coloca en tu mejor hueco libre.')}</p>
         ${bloqueRepetir(t, dia)}
         ${bloqueDividir(t)}
         <div class="tarea-editor__botones">
-          <button class="boton" type="submit">Guardar</button>
-          <button class="boton boton--suave" type="button" data-cancelar-tarea>Cancelar</button>
+          <button class="boton" type="submit">${tr('Guardar')}</button>
+          <button class="boton boton--suave" type="button" data-cancelar-tarea>${tr('Cancelar')}</button>
         </div>
       </form>
     </li>`;
@@ -163,9 +161,9 @@ function item(t, { detalles, dia }) {
           ${objetivo ? `<span class="tarea__objetivo">${icono('diana')} ${esc(objetivo.titulo)}</span>` : ''}
         </span>
       </label>
-      ${detalles ? `<button class="boton-icono" type="button" data-editar-tarea="${t.id}" aria-label="Editar «${esc(t.texto)}»" title="Duración, importancia, fecha límite y hora">${icono('lapiz')}</button>` : ''}
-      ${t.hecha ? '' : `<button class="boton-icono" type="button" data-mover="${t.id}" aria-label="Pasar «${esc(t.texto)}» al día siguiente" title="Pasar al día siguiente">${icono('flecha')}</button>`}
-      <button class="boton-icono" type="button" data-borrar="${t.id}" aria-label="Borrar «${esc(t.texto)}»" title="Borrar">${icono('cerrar')}</button>
+      ${detalles ? `<button class="boton-icono" type="button" data-editar-tarea="${t.id}" aria-label="${tr('Editar «{x}»', { x: esc(t.texto) })}" title="${tr('Duración, importancia, fecha límite y hora')}">${icono('lapiz')}</button>` : ''}
+      ${t.hecha ? '' : `<button class="boton-icono" type="button" data-mover="${t.id}" aria-label="${tr('Pasar «{x}» al día siguiente', { x: esc(t.texto) })}" title="${tr('Pasar al día siguiente')}">${icono('flecha')}</button>`}
+      <button class="boton-icono" type="button" data-borrar="${t.id}" aria-label="${tr('Borrar «{x}»', { x: esc(t.texto) })}" title="${tr('Borrar')}">${icono('cerrar')}</button>
     </li>`;
 }
 
@@ -175,7 +173,7 @@ const filaOcupada = (o) => `
     <span class="ocupado__nombre">${esc(o.nombre)}</span>
   </li>`;
 
-export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', detalles = false, ocupados = [], dia = hoyISO() }) {
+export function htmlTareas(tareas, { vacio, placeholder = tr('Añade una tarea'), detalles = false, ocupados = [], dia = hoyISO() }) {
   // Agenda: lo que tiene hora (tareas y ocupaciones) por orden; luego lo que no tiene hora.
   const conHora = tareas.filter((t) => t.hora);
   const sinHora = tareas.filter((t) => !t.hora);
@@ -189,17 +187,17 @@ export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', de
     ? `<p class="vacio">${vacio}</p>`
     : `${hayAgenda ? `<ul class="lista-tareas agenda">${agenda.map((x) => x.html).join('')}</ul>` : ''}
        ${sinHora.length ? `
-         ${hayAgenda ? '<p class="lista-sub">Sin hora</p>' : ''}
+         ${hayAgenda ? `<p class="lista-sub">${tr('Sin hora')}</p>` : ''}
          <ul class="lista-tareas">${sinHora.map((t) => item(t, { detalles, dia })).join('')}</ul>` : ''}`;
 
   const extras = detalles ? `
-      <select class="campo campo--mini" name="duracion" aria-label="Duración">
+      <select class="campo campo--mini" name="duracion" aria-label="${tr('Duración')}">
         ${DURACIONES.map((m) => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${durTexto(m)}</option>`).join('')}
       </select>
-      <select class="campo campo--mini" name="importancia" aria-label="Importancia">
-        <option value="alta">Alta</option>
-        <option value="media" selected>Media</option>
-        <option value="baja">Baja</option>
+      <select class="campo campo--mini" name="importancia" aria-label="${tr('Importancia')}">
+        <option value="alta">${tr('Alta')}</option>
+        <option value="media" selected>${tr('Media')}</option>
+        <option value="baja">${tr('Baja')}</option>
       </select>` : '';
 
   return `
@@ -207,7 +205,7 @@ export function htmlTareas(tareas, { vacio, placeholder = 'Añade una tarea', de
     <form class="nueva-tarea ${detalles ? 'nueva-tarea--detalles' : ''}" data-accion="tarea">
       <input class="campo" name="texto" maxlength="140" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">
       ${extras}
-      <button class="boton-redondo" type="submit" aria-label="Añadir tarea">${icono('mas')}</button>
+      <button class="boton-redondo" type="submit" aria-label="${tr('Añadir tarea')}">${icono('mas')}</button>
     </form>`;
 }
 

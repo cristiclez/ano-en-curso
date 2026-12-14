@@ -6,6 +6,7 @@ import { icono } from './iconos.js';
 import { datos, alCambiar } from './store.js';
 import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
 import { aplicarTema } from './tema.js';
+import { t, idioma } from './i18n.js';
 
 aplicarTema(); // claro u oscuro; y sigue al dispositivo si está en Automático
 
@@ -24,7 +25,20 @@ document.querySelectorAll('[data-icono]').forEach((el) => {
 
 // ---------- Barra lateral ----------
 
+// Textos fijos de index.html, en el idioma elegido.
+function pintarTextosFijos() {
+  document.documentElement.lang = idioma();
+  document.querySelector('.marca__lema').textContent = t('mi 2027, a mi manera');
+  document.querySelector('.usuario__detalle').textContent = t('Edición 2027');
+  botonMenu.setAttribute('aria-label', t('Abrir menú'));
+  menu.setAttribute('aria-label', t('Secciones'));
+}
+
+let idiomaPintado = null;
+
 function pintarMenu() {
+  idiomaPintado = idioma();
+  pintarTextosFijos();
   menu.innerHTML = GRUPOS.map((grupo) => {
     const enlaces = SECCIONES.filter((s) => s.grupo === grupo)
       .map((s) => `
@@ -32,7 +46,7 @@ function pintarMenu() {
           ${icono(s.icono)}<span>${s.nombre}</span>
         </a>`)
       .join('');
-    return enlaces ? `<p class="menu__grupo">${grupo}</p>${enlaces}` : '';
+    return enlaces ? `<p class="menu__grupo">${t(grupo)}</p>${enlaces}` : '';
   }).join('');
 }
 
@@ -86,7 +100,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
     modulo.default.render(lienzo);
   } catch (error) {
     console.error(error);
-    contenido.innerHTML = '<p>No se ha podido cargar esta sección.</p>';
+    contenido.innerHTML = `<p>${t('No se ha podido cargar esta sección.')}</p>`;
   }
 
   if (mantenerScroll) return; // redibujo por datos nuevos: todo se queda donde estaba
@@ -104,10 +118,15 @@ let ultimoResultado = 'guardado';
 
 function pintarPie(resultado = ultimoResultado) {
   if (resultado !== 'remoto') ultimoResultado = resultado;
-  nombreUsuaria.textContent = datos().perfil.nombre?.trim() || 'Tu nombre';
+  // Si el idioma ha cambiado (en Ajustes o desde el otro dispositivo), el menú también.
+  if (idioma() !== idiomaPintado) {
+    pintarMenu();
+    mostrarSeccion({ mantenerScroll: true });
+  }
+  nombreUsuaria.textContent = datos().perfil.nombre?.trim() || t('Tu nombre');
   const ok = ultimoResultado !== 'error';
   const nube = estadoCuenta().fase === 'dentro' && !estadoCuenta().error;
-  const texto = !ok ? 'No se ha podido guardar' : nube ? 'Sincronizado' : 'Todo guardado';
+  const texto = t(!ok ? 'No se ha podido guardar' : nube ? 'Sincronizado' : 'Todo guardado');
   estadoGuardado.innerHTML = `${icono(ok ? 'check' : 'cerrar')} ${texto}`;
   estadoGuardado.classList.toggle('estado-guardado--error', !ok);
 }

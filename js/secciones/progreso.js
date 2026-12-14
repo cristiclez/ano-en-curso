@@ -5,22 +5,24 @@
 import { cabecera, esc } from '../ui.js';
 import { datos } from '../store.js';
 import { AREAS } from '../areas.js';
-import { aISO, hoyISO, sumarDias, diasEntre, fechaLarga } from '../fechas.js';
+import {
+  aISO, hoyISO, sumarDias, diasEntre, fechaLarga, nombreMes, DIAS_CORTOS,
+} from '../fechas.js';
 import { actividadPorDia, nivelActividad, rachaActiva, progresoObjetivo } from '../calculos.js';
+import { tr, tn } from '../i18n.js';
 
 const ANIO_PLAN = 2027;
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DOCE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const mesCorto = (i) => nombreMes(i, 'short').replace('.', '');
+const mesLargo = (i) => nombreMes(i, 'long');
 
 let anio = null; // año que se está viendo
 
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-
 function detalleDia(a) {
-  if (!a) return 'sin actividad';
+  if (!a) return tr('sin actividad');
   const partes = [];
-  if (a.tareas) partes.push(plural(a.tareas, 'tarea hecha', 'tareas hechas'));
-  if (a.habitos) partes.push(plural(a.habitos, 'hábito', 'hábitos'));
+  if (a.tareas) partes.push(tn(a.tareas, '{n} tarea hecha', '{n} tareas hechas'));
+  if (a.habitos) partes.push(tn(a.habitos, '{n} hábito', '{n} hábitos'));
   return partes.join(' · ');
 }
 
@@ -40,38 +42,38 @@ function mapa(actividad, hoy) {
     const col = Math.floor((n + desfase) / 7) + 2; // la columna 1 es la de L/X/V
     const fila = ((n + desfase) % 7) + 2;          // la fila 1 es la de los meses
     if (f.getDate() === 1) {
-      etiquetasMes.push(`<span class="mapa__mes" style="grid-column: ${col} / span 3; grid-row: 1">${MESES[f.getMonth()]}</span>`);
+      etiquetasMes.push(`<span class="mapa__mes" style="grid-column: ${col} / span 3; grid-row: 1">${mesCorto(f.getMonth())}</span>`);
     }
     const a = actividad[iso];
     const futuro = iso > hoy;
     const clases = ['mapa__dia', `mapa__dia--n${nivelActividad(a?.total)}`];
     if (futuro) clases.push('mapa__dia--futuro');
     if (iso === hoy) clases.push('mapa__dia--hoy');
-    const tip = `${fechaLarga(f)}: ${futuro ? 'aún no ha llegado' : detalleDia(a)}`;
+    const tip = `${fechaLarga(f)}: ${futuro ? tr('aún no ha llegado') : detalleDia(a)}`;
     celdas.push(`<span class="${clases.join(' ')}" style="grid-column: ${col}; grid-row: ${fila}" data-tip="${esc(tip)}"></span>`);
   }
 
-  const diasSemana = ['L', '', 'X', '', 'V', '', ''].map((d, i) =>
+  const diasSemana = [DIAS_CORTOS[0], '', DIAS_CORTOS[2], '', DIAS_CORTOS[4], '', ''].map((d, i) =>
     `<span class="mapa__semana" style="grid-column: 1; grid-row: ${i + 2}">${d}</span>`).join('');
 
   return `
-    <div class="mapa-scroll" tabindex="0" aria-label="Mapa de actividad de ${anio}; desliza para ver todo el año">
+    <div class="mapa-scroll" tabindex="0" aria-label="${tr('Mapa de actividad de {anio}; desliza para ver todo el año', { anio })}">
       <div class="mapa" style="--semanas: ${semanas}" role="img"
-        aria-label="Mapa de ${anio}: ${Object.keys(actividad).filter((k) => k.startsWith(`${anio}-`)).length} días con actividad">
+        aria-label="${tr('Mapa de {anio}: {n} días con actividad', { anio, n: Object.keys(actividad).filter((k) => k.startsWith(`${anio}-`)).length })}">
         ${etiquetasMes.join('')}${diasSemana}${celdas.join('')}
       </div>
     </div>
     <div class="mapa-leyenda" aria-hidden="true">
-      <span>Menos</span>
+      <span>${tr('Menos')}</span>
       ${[0, 1, 2, 3, 4].map((n) => `<span class="mapa__dia mapa__dia--n${n}"></span>`).join('')}
-      <span>Más</span>
+      <span>${tr('Más')}</span>
     </div>`;
 }
 
 // ---------- Actividad por mes ----------
 
 function porMes(actividad) {
-  const totales = MESES.map(() => 0);
+  const totales = DOCE.map(() => 0);
   Object.entries(actividad).forEach(([iso, a]) => {
     if (iso.startsWith(`${anio}-`)) totales[Number(iso.slice(5, 7)) - 1] += a.total;
   });
@@ -79,20 +81,20 @@ function porMes(actividad) {
   const mejor = maximo ? totales.indexOf(maximo) : -1;
 
   const barras = totales.map((t, i) => `
-    <div class="mes" data-tip="${MESES_LARGOS[i]}: ${plural(t, 'acción', 'acciones')}">
+    <div class="mes" data-tip="${mesLargo(i)}: ${tn(t, '{n} acción', '{n} acciones')}">
       <span class="mes__valor">${i === mejor ? t : ''}</span>
       <span class="mes__barra" style="height: ${maximo ? Math.max((t / maximo) * 100, t ? 4 : 0) : 0}%"></span>
-      <span class="mes__nombre" aria-hidden="true">${MESES[i][0].toUpperCase()}</span>
+      <span class="mes__nombre" aria-hidden="true">${mesCorto(i)[0].toUpperCase()}</span>
     </div>`).join('');
 
   return `
     <section class="tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">Mes a mes</h2>
-        <span class="contador">${mejor >= 0 ? `Mejor: ${MESES_LARGOS[mejor]}` : 'Aún sin datos'}</span>
+        <h2 class="tarjeta__titulo">${tr('Mes a mes')}</h2>
+        <span class="contador">${mejor >= 0 ? tr('Mejor: {mes}', { mes: mesLargo(mejor) }) : tr('Aún sin datos')}</span>
       </div>
-      <div class="meses" role="img" aria-label="Acciones por mes en ${anio}: ${totales.map((t, i) => `${MESES_LARGOS[i]} ${t}`).join(', ')}">${barras}</div>
-      <p class="nota-pie">Acciones = tareas hechas + hábitos marcados.</p>
+      <div class="meses" role="img" aria-label="${tr('Acciones por mes en {anio}:', { anio })} ${totales.map((t, i) => `${mesLargo(i)} ${t}`).join(', ')}">${barras}</div>
+      <p class="nota-pie">${tr('Acciones = tareas hechas + hábitos marcados.')}</p>
     </section>`;
 }
 
@@ -106,7 +108,7 @@ function habitos30(d) {
     const esperados = Math.max(1, Math.round(((h.metaSemanal || 7) / 7) * 30));
     const pct = Math.min(100, Math.round((hechos / esperados) * 100));
     return `
-      <li class="fila-barra" data-tip="${esc(h.nombre)}: ${hechos} de ${esperados} días previstos">
+      <li class="fila-barra" data-tip="${esc(h.nombre)}: ${tr('{x} de {y} días previstos', { x: hechos, y: esperados })}">
         <span class="fila-barra__nombre">${esc(h.nombre)}</span>
         <span class="barra"><span style="width: ${pct}%; background: var(--${h.color}-fuerte)"></span></span>
         <span class="fila-barra__valor">${pct}%</span>
@@ -116,12 +118,12 @@ function habitos30(d) {
   return `
     <section class="tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">Hábitos</h2>
-        <span class="contador">últimos 30 días</span>
+        <h2 class="tarjeta__titulo">${tr('Hábitos')}</h2>
+        <span class="contador">${tr('últimos 30 días')}</span>
       </div>
       ${d.habitos.length
-        ? `<ul class="filas-barra">${filas}</ul><p class="nota-pie">El % compara los días marcados con tu meta semanal.</p>`
-        : '<p class="vacio">Cuando tengas hábitos, aquí verás cómo los cumples.</p>'}
+        ? `<ul class="filas-barra">${filas}</ul><p class="nota-pie">${tr('El % compara los días marcados con tu meta semanal.')}</p>`
+        : `<p class="vacio">${tr('Cuando tengas hábitos, aquí verás cómo los cumples.')}</p>`}
     </section>`;
 }
 
@@ -132,7 +134,7 @@ function ruedaAreas(d) {
   const filas = AREAS.map((a) => {
     const nota = d.areas[a.id]?.puntuacion;
     return `
-      <li class="fila-barra" data-tip="${a.nombre}: ${nota ? `${nota} de 10` : 'sin nota'}">
+      <li class="fila-barra" data-tip="${a.nombre}: ${nota ? tr('{n} de 10', { n: nota }) : tr('sin nota')}">
         <span class="fila-barra__nombre">${a.nombre}</span>
         <span class="barra"><span style="width: ${(nota || 0) * 10}%; background: var(--${a.color}-fuerte)"></span></span>
         <span class="fila-barra__valor">${nota ? `${nota}/10` : '—'}</span>
@@ -142,12 +144,12 @@ function ruedaAreas(d) {
   return `
     <section class="tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">Cómo me siento</h2>
-        <a class="enlace-suave" href="#/areas">Poner notas</a>
+        <h2 class="tarjeta__titulo">${tr('Cómo me siento')}</h2>
+        <a class="enlace-suave" href="#/areas">${tr('Poner notas')}</a>
       </div>
       ${conNota.length
         ? `<ul class="filas-barra">${filas}</ul>`
-        : '<p class="vacio">Puntúa del 1 al 10 cada carpeta de <a href="#/areas">Áreas de vida</a> y aquí verás tu equilibrio.</p>'}
+        : `<p class="vacio">${tr('Puntúa del 1 al 10 cada carpeta de <a href="#/areas">Áreas de vida</a> y aquí verás tu equilibrio.')}</p>`}
     </section>`;
 }
 
@@ -182,24 +184,24 @@ function html() {
   return `
     ${cabecera({ etiqueta: 'Progreso', titulo: 'Cada día *cuenta*' })}
 
-    <section class="cifras" aria-label="Resumen del año">
-      ${cifra('amarillo', 'Avance general', `${media}<small>%</small>`)}
-      ${cifra('rosa', 'Objetivos conseguidos', `${conseguidos}<small>/${objs.length}</small>`)}
-      ${cifra('azul', `Días activos ${anio}`, `${diasActivos}`)}
-      ${cifra('verde', 'Racha activa', `${racha}<small> ${racha === 1 ? 'día' : 'días'}</small>`)}
+    <section class="cifras" aria-label="${tr('Resumen del año')}">
+      ${cifra('amarillo', tr('Avance general'), `${media}<small>%</small>`)}
+      ${cifra('rosa', tr('Objetivos conseguidos'), `${conseguidos}<small>/${objs.length}</small>`)}
+      ${cifra('azul', tr('Días activos {anio}', { anio }), `${diasActivos}`)}
+      ${cifra('verde', tr('Racha activa'), `${racha}<small> ${tn(racha, 'día', 'días')}</small>`)}
     </section>
 
     <section class="tarjeta mapa-tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">${anio === ANIO_PLAN ? `365 días de <em>${ANIO_PLAN}</em>` : `Tu <em>${anio}</em>`}</h2>
+        <h2 class="tarjeta__titulo">${anio === ANIO_PLAN ? tr('365 días de <em>{anio}</em>', { anio: ANIO_PLAN }) : tr('Tu <em>{anio}</em>', { anio })}</h2>
         ${anios.length > 1
-          ? `<div class="filtros" role="group" aria-label="Elegir año">${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anio}">${a}</button>`).join('')}</div>`
-          : '<span class="contador">un cuadrito por día</span>'}
+          ? `<div class="filtros" role="group" aria-label="${tr('Elegir año')}">${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anio}">${a}</button>`).join('')}</div>`
+          : `<span class="contador">${tr('un cuadrito por día')}</span>`}
       </div>
       ${mapa(actividad, hoy)}
       ${anio === ANIO_PLAN && hoy < `${ANIO_PLAN}-01-01`
-        ? `<p class="nota-pie">Tu mapa empieza a llenarse el 1 de enero. Cada tarea hecha y cada hábito marcado oscurecen su día.</p>`
-        : '<p class="nota-pie">Cada tarea hecha y cada hábito marcado oscurecen su día. Pasa el dedo o el ratón por un día para ver el detalle.</p>'}
+        ? `<p class="nota-pie">${tr('Tu mapa empieza a llenarse el 1 de enero. Cada tarea hecha y cada hábito marcado oscurecen su día.')}</p>`
+        : `<p class="nota-pie">${tr('Cada tarea hecha y cada hábito marcado oscurecen su día. Pasa el dedo o el ratón por un día para ver el detalle.')}</p>`}
     </section>
 
     <div class="progreso-rejilla">

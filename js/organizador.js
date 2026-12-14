@@ -21,6 +21,7 @@ import { aISO, desdeISO, sumarDias, hoyISO, diasEntre } from './fechas.js';
 import {
   huecosDelDia, duracionDe, importanciaDe, IMPORTANCIAS, aMin, minutosLibres,
 } from './horario.js';
+import { tr } from './i18n.js';
 
 function prisa(limite, hoy) {
   if (!limite) return 0;
@@ -106,12 +107,12 @@ export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasada
     if (sitio) {
       colocadas.push({ id: t.id, texto: t.texto, origen, ...sitio });
     } else {
-      let motivo = desde === hasta ? 'Hoy ya no queda hueco libre.' : 'No queda hueco libre esta semana.';
+      let motivo = tr(desde === hasta ? 'Hoy ya no queda hueco libre.' : 'No queda hueco libre esta semana.');
       const larga = dur > huecoMayor;
-      if (larga) motivo = 'Es más larga que cualquiera de tus huecos libres. Prueba a dividirla en partes.';
+      if (larga) motivo = tr('Es más larga que cualquiera de tus huecos libres. Prueba a dividirla en partes.');
       else if (t.limite && t.limite < hasta) motivo = t.limite < desde
-        ? 'Ya ha vencido y no queda hueco.'
-        : 'No cabe antes de su fecha límite.';
+        ? tr('Ya ha vencido y no queda hueco.')
+        : tr('No cabe antes de su fecha límite.');
       noCaben.push({ id: t.id, texto: t.texto, origen, motivo, larga });
     }
   });
