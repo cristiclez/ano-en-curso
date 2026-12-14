@@ -4,8 +4,9 @@
 //  Los retos se generan a partir de la fecha (con un azar «con semilla»),
 //  así que los dos jugáis exactamente al mismo reto ese día.
 //
-//  Qué toca cada día (0 = lunes): ROTACION. Mientras un juego no está
-//  hecho todavía, ese día toca «logica».
+//  Qué toca cada día (0 = lunes): ROTACION. Lunes y viernes lógica, martes
+//  y domingo acertijos, miércoles y sábado la respuesta menos común, jueves
+//  porcentajes. Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
 //
 //  Reto de lógica y números (100 puntos):
 //    · Secuencias: 3 series, de fácil a difícil. 10 puntos a la primera, 5 a la segunda.
@@ -14,12 +15,16 @@
 //
 //  Datos privados (sincronizados entre sus dispositivos):
 //    juegos: { monigote: { piel, color, pelo, colorPelo, cara, accesorio },
-//              partidas: { 'AAAA-MM-DD': { juego: 'logica',
-//                 secuencias: [ { intentos: [n…], puntos } × 3 ],
-//                 numero: { pasos: [ [a, op, b] … ], entregado, valor, puntos },
-//                 calculo: { inicio (ms), aciertos, terminado, puntos } } } }
+//              partidas: { 'AAAA-MM-DD': { juego, fecha, …lo del juego } } }
+//    logica: secuencias: [ { intentos: [n…], puntos } × 3 ],
+//            numero: { pasos: [ [a, op, b] … ], entregado, valor, puntos },
+//            calculo: { inicio (ms), aciertos, terminado, puntos }
+//    acertijos: acertijos: [ { intentos: [texto…], pistas: 0-2, acertado, rendido } × 3 ]
+//    rara: rara: [ { texto, nivel: 1|2|3|'fuera', propia?: 'rara'|'no' (sin pareja) } × 4 ]
+//    porcentajes: porcentajes: [ { valor } × 5 ]
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
-//    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado }
+//    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego, dudas?: { i: texto } }
+//    validaciones['uid_AAAA-MM-DD_i'] = 'rara' | 'comun' | 'no'  (lo que la pareja decide de mis dudas)
 //    monigotes[uid] = monigote
 // =========================================================
 
@@ -28,7 +33,12 @@ import { t } from './i18n.js';
 import { hoyISO, aISO, sumarDias, inicioSemana, desdeISO } from './fechas.js';
 import {
   hayNosotros, yoSoy, marcador, monigotes, guardarPuntos, guardarMonigoteCompartido,
+  validaciones, alCambiarNosotros,
 } from './nosotros.js';
+import {
+  retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
+  PREGUNTAS_RARA, PUNTOS_RARA, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
+} from './retos.js';
 
 // ---------- Azar con semilla ----------
 
@@ -68,16 +78,21 @@ export const JUEGOS = {
   logica: { emoji: '🧮', get nombre() { return t('Lógica y números'); } },
   acertijos: { emoji: '🗝️', get nombre() { return t('Acertijos'); } },
   rara: { emoji: '🪜', get nombre() { return t('La respuesta menos común'); } },
-  mezcla: { emoji: '🎲', get nombre() { return t('Mezcla'); } },
+  porcentajes: { emoji: '📊', get nombre() { return t('Adivina el porcentaje'); } },
 };
-const ROTACION = ['logica', 'acertijos', 'rara', 'logica', 'acertijos', 'rara', 'mezcla'];
-const HECHOS = new Set(['logica']); // los que ya existen
+export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'];
 
+// El juego de un día: el de la partida si ya se empezó (por si cambia la rotación), si no el que toca.
 export function juegoDelDia(iso) {
-  const dia = (desdeISO(iso).getDay() + 6) % 7;
-  const toca = ROTACION[dia];
-  return HECHOS.has(toca) ? toca : 'logica';
+  const ya = datos().juegos?.partidas?.[iso]?.juego;
+  if (ya && JUEGOS[ya]) return ya;
+  return ROTACION[(desdeISO(iso).getDay() + 6) % 7];
 }
+
+// Las preguntas de los juegos de palabras de un día (cada uno en su idioma).
+export const acertijosDe = (iso) => retoAcertijos(iso, ROTACION);
+export const raraDe = (iso) => retoRara(iso, ROTACION);
+export const porcentajesDe = (iso) => retoPorcentajes(iso, ROTACION);
 
 // ---------- Secuencias ----------
 
@@ -207,15 +222,24 @@ export function cambiarPartida(iso, fn) {
   cambiar((d) => {
     d.juegos ||= {};
     d.juegos.partidas ||= {};
-    const p = (d.juegos.partidas[iso] ||= {
-      juego: juegoDelDia(iso),
-      secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
-      numero: { pasos: [], entregado: false },
-      calculo: { inicio: 0, aciertos: 0, terminado: false },
-    });
+    const p = (d.juegos.partidas[iso] ||= partidaNueva(iso));
     fn(p);
   });
   publicarPuntos(iso);
+}
+
+function partidaNueva(iso) {
+  const juego = juegoDelDia(iso);
+  const base = { juego, fecha: iso };
+  if (juego === 'acertijos') return { ...base, acertijos: [0, 1, 2].map(() => ({ intentos: [], pistas: 0 })) };
+  if (juego === 'rara') return { ...base, rara: Array.from({ length: PREGUNTAS_RARA }, () => ({})) };
+  if (juego === 'porcentajes') return { ...base, porcentajes: Array.from({ length: PREGUNTAS_PORCENTAJE }, () => ({})) };
+  return {
+    ...base,
+    secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
+    numero: { pasos: [], entregado: false },
+    calculo: { inicio: 0, aciertos: 0, terminado: false },
+  };
 }
 
 // El cálculo rápido termina solo cuando pasa el minuto (aunque se cierre la app).
@@ -225,8 +249,39 @@ export function calculoTerminado(p) {
   return c.terminado || Date.now() - c.inicio >= SEGUNDOS_CALCULO * 1000;
 }
 
+// Acertijo: acertado, o fallado (sin intentos o rendido).
+export const acertijoAcabado = (a) => !!a && (a.acertado || a.rendido || (a.intentos || []).length >= INTENTOS_ACERTIJO);
+
+// Veredicto de una respuesta de «la menos común» que no estaba en la lista.
+export function veredictoRara(p, i) {
+  const r = p?.rara?.[i];
+  if (!r || r.nivel !== 'fuera') return null;
+  if (r.propia) return r.propia;
+  if (!hayNosotros()) return null;
+  return validaciones()[`${yoSoy()}_${p.fecha}_${i}`] || null;
+}
+export function puntosRara(p, i) {
+  const r = p?.rara?.[i];
+  if (!r?.nivel) return 0;
+  if (r.nivel === 'fuera') return PUNTOS_RARA[veredictoRara(p, i)] || 0;
+  return PUNTOS_RARA[r.nivel];
+}
+
 export function puntosDe(p) {
-  if (!p) return { total: 0, secuencias: 0, numero: 0, calculo: 0, terminado: false };
+  if (!p) return { total: 0, secuencias: 0, numero: 0, calculo: 0, terminado: false, partes: [] };
+  if (p.juego === 'acertijos') {
+    const partes = p.acertijos.map((a, i) => (a.acertado ? puntosAcertijo(i, a.pistas || 0) : 0));
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: p.acertijos.every(acertijoAcabado) };
+  }
+  if (p.juego === 'rara') {
+    const partes = p.rara.map((_, i) => puntosRara(p, i));
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: p.rara.every((r) => !!r.nivel) };
+  }
+  if (p.juego === 'porcentajes') {
+    const reto = porcentajesDe(p.fecha);
+    const partes = p.porcentajes.map((x, i) => (x.valor === undefined ? 0 : puntosPorcentaje(reto[i].valor, x.valor)));
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: p.porcentajes.every((x) => x.valor !== undefined) };
+  }
   const secuencias = (p.secuencias || []).reduce((s, x) => s + (x.puntos || 0), 0);
   const numero = p.numero?.entregado ? p.numero.puntos || 0 : 0;
   const calculo = Math.min(30, (p.calculo?.aciertos || 0) * 2);
@@ -240,11 +295,36 @@ export function puntosDe(p) {
 // Sube mis puntos de ese día al documento común (si estamos enlazados).
 function publicarPuntos(iso) {
   if (!hayNosotros()) return;
-  const { total, terminado } = puntosDe(partida(iso));
-  const clave = `${yoSoy()}_${iso}`;
-  const ya = marcador()[clave];
-  if (ya && ya.puntos === total && ya.terminado === terminado) return;
-  guardarPuntos(iso, { uid: yoSoy(), fecha: iso, puntos: total, terminado });
+  const p = partida(iso);
+  const { total, terminado } = puntosDe(p);
+  const valor = { uid: yoSoy(), fecha: iso, puntos: total, terminado, juego: p?.juego || 'logica' };
+  // Respuestas fuera de la lista que la pareja aún tiene que decidir.
+  const dudas = {};
+  (p?.rara || []).forEach((r, i) => { if (r.nivel === 'fuera' && !veredictoRara(p, i)) dudas[i] = r.texto; });
+  if (Object.keys(dudas).length) valor.dudas = dudas;
+  const ya = marcador()[`${yoSoy()}_${iso}`];
+  if (ya && ya.puntos === total && ya.terminado === terminado && JSON.stringify(ya.dudas || {}) === JSON.stringify(valor.dudas || {})) return;
+  guardarPuntos(iso, valor);
+}
+
+// Cuando la pareja decide sobre una respuesta mía, mis puntos de ese día cambian: se vuelven a subir.
+alCambiarNosotros(() => {
+  if (!hayNosotros()) return;
+  Object.entries(datos().juegos?.partidas || {})
+    .filter(([, p]) => p.juego === 'rara' && p.rara?.some((r) => r.nivel === 'fuera' && !r.propia))
+    .forEach(([iso]) => publicarPuntos(iso));
+});
+
+// Respuestas de la pareja que me toca validar: [{ clave, fecha, i, texto }]
+export function dudasDeMiPareja() {
+  if (!hayNosotros()) return [];
+  const otro = datos().pareja?.uid;
+  const hechas = validaciones();
+  return Object.values(marcador())
+    .filter((m) => m.uid === otro && m.dudas)
+    .flatMap((m) => Object.entries(m.dudas).map(([i, texto]) => ({ clave: `${otro}_${m.fecha}_${i}`, fecha: m.fecha, i: Number(i), texto })))
+    .filter((x) => !hechas[x.clave])
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.i - b.i);
 }
 
 // Al abrir Juegos: sube lo de los últimos 60 días que falte (por ejemplo, de antes de enlazarse).

@@ -10,7 +10,8 @@
 //      fechas: { id: { id, titulo, fecha: 'AAAA-MM-DD', tipo: 'cumple' | 'aniversario' | 'otra',
 //                      anual: true | false, creadoPor } },
 //      marcador: { 'uid_AAAA-MM-DD': { uid, fecha, puntos, terminado } },   (js/juegos.js)
-//      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } } }
+//      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } },
+//      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' } }   (lo decide la pareja)
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
 //
@@ -63,10 +64,11 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
+  cache.validaciones ||= {};
   return cache;
 }
 
@@ -151,6 +153,9 @@ export const marcador = () => actual().marcador;
 export const monigotes = () => actual().monigotes;
 export const guardarPuntos = (iso, valor) => escribir('marcador', `${yoSoy()}_${iso}`, valor);
 export const guardarMonigoteCompartido = (m) => escribir('monigotes', yoSoy(), m);
+// La respuesta menos común: lo que decide cada uno sobre las respuestas del otro que no están en la lista.
+export const validaciones = () => actual().validaciones;
+export const validar = (clave, veredicto) => escribir('validaciones', clave, veredicto);
 
 // ---------- Escuchar ----------
 
@@ -166,7 +171,7 @@ function vigilar() {
     if (par()?.id !== p.id) return;
     cache = {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
-      marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {},
+      marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
     };
     guardarCache();
     avisar();

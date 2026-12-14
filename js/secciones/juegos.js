@@ -1,6 +1,7 @@
 // Sección «Juegos»: arriba la escalera de hoy (los monigotes suben un escalón
 // cada 10 puntos), debajo la parte del reto que toca, y el marcador y el monigote.
-// La lógica (retos, puntos, monigotes) está en js/juegos.js.
+// Cada día toca un juego: lógica, acertijos, la respuesta menos común o porcentajes.
+// La lógica (retos, puntos, monigotes) está en js/juegos.js y js/retos.js.
 
 import { cabecera, esc } from '../ui.js';
 import { icono } from '../iconos.js';
@@ -14,7 +15,14 @@ import {
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
   miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, ponerAlDia,
   escaleraSVG, figurasSVG, escalonDe,
+  acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara, dudasDeMiPareja,
 } from '../juegos.js';
+import {
+  aciertaAcertijo, puntosAcertijo, PUNTOS_ACERTIJO, INTENTOS_ACERTIJO, nivelRara, PUNTOS_RARA, puntosPorcentaje,
+} from '../retos.js';
+import { validar } from '../nosotros.js';
+import { fechaCorta, desdeISO } from '../fechas.js';
+import { locale } from '../i18n.js';
 
 let seleccion = { a: null, op: null }; // número del día: ficha y operación elegidas
 let aviso = '';                          // mensaje corto del número del día
@@ -152,6 +160,183 @@ function htmlCalculo(iso, reto, p) {
     </section>`;
 }
 
+// ---------- Acertijos ----------
+
+const NIVELES = () => [t('Fácil'), t('Media'), t('Difícil')];
+
+function pistaLetras(respuesta) {
+  const letras = [...respuesta.replace(/\s/g, '')];
+  return t('Empieza por «{l}» y tiene {n} letras.', { l: letras[0].toLocaleUpperCase(locale()), n: letras.length });
+}
+
+function htmlAcertijo(iso, p) {
+  const reto = acertijosDe(iso);
+  const estados = p?.acertijos || [0, 1, 2].map(() => ({ intentos: [], pistas: 0 }));
+  const i = estados.findIndex((a) => !acertijoAcabado(a));
+  const a = reto[i];
+  const e = estados[i];
+  const pistas = e.pistas || 0;
+  const quedan = INTENTOS_ACERTIJO - e.intentos.length;
+  const hechos = reto.slice(0, i).map((x, k) => (estados[k].acertado
+    ? `<li class="reto__ok">✓ ${esc(x.respuesta)} · +${puntosAcertijo(k, estados[k].pistas || 0)}</li>`
+    : `<li class="reto__mal">${t('Era «{x}»', { x: esc(x.respuesta) })} · +0</li>`)).join('');
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-acertijo">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-acertijo">${t('Acertijos')}</h2>
+        <span class="reto__puntos">${puntosDe(p).total}/100</span>
+      </div>
+      <div class="serie">
+        <span class="serie__nivel">${t('Acertijo {n} de 3', { n: i + 1 })} · ${NIVELES()[i]} · ${t('hasta {x} puntos', { x: puntosAcertijo(i, pistas) })}</span>
+        <p class="acertijo__texto">${esc(a.texto)}</p>
+        ${pistas >= 1 ? `<p class="acertijo__pista">💡 ${esc(a.pista)}</p>` : ''}
+        ${pistas >= 2 ? `<p class="acertijo__pista">🔤 ${pistaLetras(a.respuesta)}</p>` : ''}
+        <form class="reto__form" data-accion="acertijo" data-i="${i}">
+          <input class="campo" name="valor" required autocomplete="off" autocapitalize="off" aria-label="${t('Tu respuesta')}" id="acertijo-${i}">
+          <button class="boton boton--mini" type="submit">${t('Comprobar')}</button>
+        </form>
+        ${e.intentos.length ? `<p class="reto__pista">${t('«{x}» no es.', { x: esc(e.intentos.at(-1)) })} ${tn(quedan, 'Te queda {n} intento.', 'Te quedan {n} intentos.')}</p>` : ''}
+        <div class="acertijo__ayudas">
+          ${pistas < 2 ? `<button class="boton-texto" type="button" data-pista>${t(pistas ? 'Otra pista (te deja en el 30 %)' : 'Pedir una pista (te deja en el 60 %)')}</button>` : ''}
+          <button class="boton-texto" type="button" data-rendirse>${t('Me rindo')}</button>
+        </div>
+      </div>
+      ${hechos ? `<ul class="series-hechas">${hechos}</ul>` : ''}
+    </section>`;
+}
+
+function htmlFinAcertijos(iso, p) {
+  const reto = acertijosDe(iso);
+  return `
+    <ul class="resumen-reto">${reto.map((x, k) => {
+      const e = p.acertijos[k];
+      return `<li>
+        <span class="resumen-reto__q">${esc(x.texto)}</span>
+        <span class="${e.acertado ? 'reto__ok' : 'reto__mal'}">${e.acertado ? '✓' : t('Era')} «${esc(x.respuesta)}» · +${e.acertado ? puntosAcertijo(k, e.pistas || 0) : 0}</span>
+      </li>`;
+    }).join('')}</ul>`;
+}
+
+// ---------- La respuesta menos común ----------
+
+const NOMBRE_NIVEL = () => ({ 1: t('de las más dichas'), 2: t('común'), 3: t('poco común'), rara: t('¡rara de verdad!'), comun: t('vale, pero común'), no: t('no vale') });
+
+function lineaRara(p, i, r) {
+  const e = p.rara[i];
+  const pts = puntosRara(p, i);
+  let estado;
+  if (e.nivel !== 'fuera') estado = `${NOMBRE_NIVEL()[e.nivel]} · +${pts}`;
+  else {
+    const v = veredictoRara(p, i);
+    if (v) estado = `${t('fuera de mi lista')} · ${NOMBRE_NIVEL()[v]} · +${pts}`;
+    else if (hayNosotros()) estado = t('fuera de mi lista: {a} decide si vale', { a: suNombre() });
+    else {
+      estado = `${t('fuera de mi lista. ¿Vale de verdad?')}
+        <span class="rara__propia">
+          <button class="boton boton--mini" type="button" data-propia="rara" data-i="${i}">${t('Sí, vale')}</button>
+          <button class="boton boton--mini boton--suave" type="button" data-propia="no" data-i="${i}">${t('No, me equivoqué')}</button>
+        </span>`;
+    }
+  }
+  return `
+    <li class="rara__hecha">
+      <span class="resumen-reto__q">${esc(r.pregunta)}: <strong>«${esc(e.texto)}»</strong></span>
+      <span class="${pts >= 20 ? 'reto__ok' : 'reto__mal'}">${estado}</span>
+      <span class="rara__comunes">${t('Lo más dicho')}: ${r.masDichas.map(esc).join(', ')}</span>
+    </li>`;
+}
+
+function htmlRara(iso, p) {
+  const reto = raraDe(iso);
+  const estados = p?.rara || reto.map(() => ({}));
+  const i = estados.findIndex((e) => !e.nivel);
+  const hechas = reto.map((r, k) => (estados[k].nivel ? lineaRara(p, k, r) : '')).join('');
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-rara">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-rara">${t('La respuesta menos común')}</h2>
+        <span class="reto__puntos">${puntosDe(p).total}/100</span>
+      </div>
+      ${i >= 0 ? `
+        <p class="texto-suave">${t('Di algo que poca gente diría, pero que valga. Cuanto menos común, más escalones: {a} de las más dichas, {b} común, {c} poco común y {d} si ni siquiera está en mi lista y {x} da su visto bueno.', { a: PUNTOS_RARA[1], b: PUNTOS_RARA[2], c: PUNTOS_RARA[3], d: PUNTOS_RARA.rara, x: hayNosotros() ? suNombre() : t('tú') })}</p>
+        <div class="serie">
+          <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: reto.length })}</span>
+          <p class="acertijo__texto">${esc(reto[i].pregunta)}</p>
+          <form class="reto__form" data-accion="rara" data-i="${i}">
+            <input class="campo" name="valor" required maxlength="40" autocomplete="off" autocapitalize="off" aria-label="${t('Tu respuesta')}" id="rara-${i}">
+            <button class="boton boton--mini" type="submit">${t('Responder')}</button>
+          </form>
+        </div>` : ''}
+      ${hechas ? `<ul class="resumen-reto">${hechas}</ul>` : ''}
+    </section>`;
+}
+
+// ---------- Adivina el porcentaje ----------
+
+const pct = (v, aprox) => `${aprox ? '≈' : ''}${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v)} %`;
+
+function resumenPorcentajes(iso, p) {
+  const reto = porcentajesDe(iso);
+  const estados = p?.porcentajes || reto.map(() => ({}));
+  const filas = reto.map((r, k) => (estados[k].valor === undefined ? '' : `
+    <li>
+      <span class="resumen-reto__q">${esc(r.pregunta)}</span>
+      <span class="${puntosPorcentaje(r.valor, estados[k].valor) >= 15 ? 'reto__ok' : 'reto__mal'}">${t('Era {x}; dijiste {y}', { x: pct(r.valor, r.aprox), y: pct(estados[k].valor) })} · +${puntosPorcentaje(r.valor, estados[k].valor)}</span>
+    </li>`)).join('');
+  return filas.trim() ? `<ul class="resumen-reto">${filas}</ul>` : '';
+}
+
+function htmlPorcentaje(iso, p) {
+  const reto = porcentajesDe(iso);
+  const estados = p?.porcentajes || reto.map(() => ({}));
+  const i = estados.findIndex((e) => e.valor === undefined);
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-porcentaje">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-porcentaje">${t('Adivina el porcentaje')}</h2>
+        <span class="reto__puntos">${puntosDe(p).total}/100</span>
+      </div>
+      ${i >= 0 ? `
+        <p class="texto-suave">${t('Mueve la barra hasta donde creas. 20 puntos si te quedas a 2 o menos, 15 a 5, 10 a 10 y 5 a 20.')}</p>
+        <div class="serie">
+          <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: reto.length })}</span>
+          <p class="acertijo__texto">${esc(reto[i].pregunta)}</p>
+          <form class="porcentaje" data-accion="porcentaje" data-i="${i}">
+            <output class="porcentaje__valor" data-valor-porcentaje>50 %</output>
+            <input class="porcentaje__barra" type="range" name="valor" min="0" max="100" step="1" value="50" aria-label="${t('Tu porcentaje')}" id="porcentaje-${i}">
+            <div class="porcentaje__ajuste">
+              <button class="ficha ficha--op" type="button" data-ajustar="-1" aria-label="${t('Uno menos')}">−</button>
+              <button class="boton" type="submit">${t('Responder')}</button>
+              <button class="ficha ficha--op" type="button" data-ajustar="1" aria-label="${t('Uno más')}">+</button>
+            </div>
+          </form>
+        </div>` : ''}
+      ${resumenPorcentajes(iso, p)}
+    </section>`;
+}
+
+// ---------- Validar las respuestas raras de la pareja ----------
+
+function htmlValidar() {
+  const dudas = dudasDeMiPareja();
+  if (!dudas.length) return '';
+  return `
+    <section class="tarjeta tarjeta--validar" aria-labelledby="titulo-validar">
+      <h2 class="tarjeta__titulo" id="titulo-validar">${t('Te toca decidir')}</h2>
+      <p class="texto-suave">${t('{a} ha dicho algo que no está en mi lista. ¿Vale?', { a: suNombre() })}</p>
+      <ul class="validar">${dudas.map((x) => `
+        <li>
+          <span class="resumen-reto__q">${x.fecha === hoyISO() ? t('Hoy') : esc(fechaCorta(desdeISO(x.fecha)))} · ${esc(raraDe(x.fecha)[x.i]?.pregunta || '')}</span>
+          <strong>«${esc(x.texto)}»</strong>
+          <span class="validar__botones">
+            <button class="boton boton--mini" type="button" data-validar="rara" data-clave="${esc(x.clave)}">${t('Rara, vale')}</button>
+            <button class="boton boton--mini boton--suave" type="button" data-validar="comun" data-clave="${esc(x.clave)}">${t('Vale, pero es común')}</button>
+            <button class="boton boton--mini boton--suave" type="button" data-validar="no" data-clave="${esc(x.clave)}">${t('No vale')}</button>
+          </span>
+        </li>`).join('')}</ul>
+    </section>`;
+}
+
 // ---------- La escalera de hoy ----------
 
 function figurasDeHoy(iso) {
@@ -211,8 +396,21 @@ function moverMonigotes(lienzo) {
   animacion = requestAnimationFrame(cuadro);
 }
 
-// Las tres partes del reto, en orden: se ve solo la que toca.
-function htmlFases(p) {
+// Las partes del reto, en orden: se ve solo la que toca.
+function htmlFases(p, juego) {
+  if (juego !== 'logica') {
+    let hechas; let maximos;
+    if (juego === 'acertijos') { hechas = (p?.acertijos || [{}, {}, {}]).map(acertijoAcabado); maximos = PUNTOS_ACERTIJO; }
+    if (juego === 'rara') { hechas = (p?.rara || [{}, {}, {}, {}]).map((r) => !!r.nivel); maximos = hechas.map(() => PUNTOS_RARA.rara); }
+    if (juego === 'porcentajes') { hechas = (p?.porcentajes || [{}, {}, {}, {}, {}]).map((r) => r.valor !== undefined); maximos = hechas.map(() => 20); }
+    const partes = puntosDe(p).partes || [];
+    const actual = hechas.indexOf(false);
+    const nombre = (i) => (juego === 'acertijos' ? NIVELES()[i] : String(i + 1));
+    return `<ol class="fases" style="--n: ${hechas.length}">${hechas.map((h, i) => `
+      <li class="fase ${h ? 'fase--hecha' : ''} ${i === actual ? 'fase--ahora' : ''}" ${i === actual ? 'aria-current="step"' : ''}>
+        <span class="fase__num">${h ? '✓' : i + 1}</span>${juego === 'acertijos' ? `<span>${nombre(i)}</span>` : ''}<span class="fase__pts">${partes[i] || 0}/${maximos[i]}</span>
+      </li>`).join('')}</ol>`;
+  }
   const pts = puntosDe(p);
   const estado = [
     (p?.secuencias || []).every((s) => s.puntos !== undefined) && !!p,
@@ -227,7 +425,26 @@ function htmlFases(p) {
     </li>`).join('')}</ol>`;
 }
 
-function htmlRetoActual(iso, reto, p) {
+function htmlRetoActual(iso, p, juego) {
+  if (juego !== 'logica') {
+    const pts = puntosDe(p);
+    if (!pts.terminado) {
+      if (juego === 'acertijos') return htmlAcertijo(iso, p);
+      if (juego === 'rara') return htmlRara(iso, p);
+      return htmlPorcentaje(iso, p);
+    }
+    let resumen = '';
+    if (juego === 'acertijos') resumen = htmlFinAcertijos(iso, p);
+    if (juego === 'rara') resumen = `<ul class="resumen-reto">${raraDe(iso).map((r, k) => lineaRara(p, k, r)).join('')}</ul>`;
+    if (juego === 'porcentajes') resumen = resumenPorcentajes(iso, p);
+    return `
+      <section class="tarjeta reto reto--fin" aria-labelledby="titulo-fin">
+        <h2 class="tarjeta__titulo" id="titulo-fin">${t('¡Reto de hoy terminado! Mañana, otro.')}</h2>
+        <p class="reto__total"><strong>${pts.total}</strong>/100</p>
+        ${resumen}
+      </section>`;
+  }
+  const reto = retoLogica(iso);
   const tieneSecuencias = !p || (p.secuencias || []).some((s) => s.puntos === undefined);
   if (tieneSecuencias) return htmlSecuencias(iso, reto, p);
   if (!p.numero?.entregado) return htmlNumero(iso, reto, p);
@@ -323,18 +540,19 @@ function htmlMonigote() {
 
 function html() {
   const iso = hoyISO();
-  const reto = retoLogica(iso);
   const p = partida(iso);
-  const info = JUEGOS[juegoDelDia(iso)];
+  const juego = juegoDelDia(iso);
+  const info = JUEGOS[juego];
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: 'Jugamos, *cada día*' })}
     <div class="juegos">
       ${htmlEscalera(iso, info)}
       <div class="juegos__reto">
-        ${htmlFases(p)}
-        ${htmlRetoActual(iso, reto, p)}
+        ${htmlFases(p, juego)}
+        ${htmlRetoActual(iso, p, juego)}
       </div>
       <div class="juegos__lado">
+        ${htmlValidar()}
         ${htmlMarcador(iso)}
         ${htmlMonigote()}
       </div>
@@ -382,10 +600,50 @@ export default {
       pintar();
     });
 
+    // El deslizador de porcentaje: se ve el número mientras se mueve.
+    lienzo.addEventListener('input', (e) => {
+      if (e.target.matches('.porcentaje__barra')) {
+        lienzo.querySelector('[data-valor-porcentaje]').textContent = `${e.target.value} %`;
+      }
+    });
+
     lienzo.addEventListener('submit', (e) => {
       const f = e.target;
       const iso = hoyISO();
       const reto = retoLogica(iso);
+      if (f.dataset.accion === 'acertijo') {
+        e.preventDefault();
+        const i = Number(f.dataset.i);
+        const texto = f.valor.value.trim();
+        if (!texto) return;
+        const a = acertijosDe(iso)[i];
+        cambiarPartida(iso, (p) => {
+          const x = p.acertijos[i];
+          if (acertijoAcabado(x)) return;
+          if (aciertaAcertijo(a, texto)) x.acertado = true; else x.intentos.push(texto);
+        });
+        const x = partida(iso).acertijos[i];
+        pintar(acertijoAcabado(x) ? (i < 2 ? `#acertijo-${i + 1}` : '#titulo-fin') : `#acertijo-${i}`);
+        return;
+      }
+      if (f.dataset.accion === 'rara') {
+        e.preventDefault();
+        const i = Number(f.dataset.i);
+        const texto = f.valor.value.trim();
+        if (!texto) return;
+        const nivel = nivelRara(raraDe(iso)[i], texto);
+        cambiarPartida(iso, (p) => { if (!p.rara[i].nivel) p.rara[i] = { texto, nivel }; });
+        pintar(`#rara-${i + 1}`);
+        return;
+      }
+      if (f.dataset.accion === 'porcentaje') {
+        e.preventDefault();
+        const i = Number(f.dataset.i);
+        const valor = Number(f.valor.value);
+        cambiarPartida(iso, (p) => { if (p.porcentajes[i].valor === undefined) p.porcentajes[i].valor = valor; });
+        pintar(`#porcentaje-${i + 1}`);
+        return;
+      }
       if (f.dataset.accion === 'secuencia') {
         e.preventDefault();
         const i = Number(f.dataset.i);
@@ -430,6 +688,35 @@ export default {
       const iso = hoyISO();
       const reto = retoLogica(iso);
 
+      if (b('[data-pista]') || b('[data-rendirse]')) {
+        const i = partida(iso)?.acertijos?.findIndex((a) => !acertijoAcabado(a)) ?? 0;
+        const rendirse = !!b('[data-rendirse]');
+        cambiarPartida(iso, (p) => {
+          const x = p.acertijos[Math.max(0, i)];
+          if (rendirse) x.rendido = true; else x.pistas = Math.min(2, (x.pistas || 0) + 1);
+        });
+        pintar(rendirse ? `#acertijo-${Math.max(0, i) + 1}` : `#acertijo-${Math.max(0, i)}`);
+        return;
+      }
+      if (b('[data-propia]')) {
+        const x = b('[data-propia]');
+        const i = Number(x.dataset.i);
+        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].propia = x.dataset.propia; });
+        pintar();
+        return;
+      }
+      if (b('[data-validar]')) {
+        const x = b('[data-validar]');
+        validar(x.dataset.clave, x.dataset.validar);
+        pintar();
+        return;
+      }
+      if (b('[data-ajustar]')) {
+        const barra = lienzo.querySelector('.porcentaje__barra');
+        barra.value = Math.max(0, Math.min(100, Number(barra.value) + Number(b('[data-ajustar]').dataset.ajustar)));
+        lienzo.querySelector('[data-valor-porcentaje]').textContent = `${barra.value} %`;
+        return;
+      }
       if (b('[data-ficha]')) {
         const id = b('[data-ficha]').dataset.ficha;
         aviso = '';
