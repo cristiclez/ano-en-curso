@@ -7,7 +7,16 @@
 //
 //  Forma de los datos:
 //    perfil:            { nombre }
-//    tareas:            { 'AAAA-MM-DD': [ { id, texto, hecha } ] }
+//    tareas:            { 'AAAA-MM-DD': [ { id, texto, hecha,
+//                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),
+//                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),
+//                         fija (true si ella puso la hora a mano: el organizador no la mueve),
+//                         objetivoId?, pasoId? } ] }
+//    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
+//                         bloques: [ { id, nombre, dias: [0-6], inicio, fin } ]   ocupaciones fijas,
+//                         puntuales: [ { id, nombre, fecha, inicio, fin } ]       citas sueltas,
+//                         excepciones: [ { id, nombre, desde, hasta, modo: 'nada'|'libre' } ],
+//                         descanso: minutos entre tareas }
 //    habitos:           [ { id, nombre, color, metaSemanal } ]
 //    registrosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }
 //    objetivos:         [ { id, titulo, area, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ]
@@ -34,6 +43,13 @@ const vacio = () => ({
   bingo: {
     centroLibre: true,
     casillas: Array.from({ length: 25 }, () => ({ texto: '', hecha: false })),
+  },
+  horario: {
+    jornadas: [0, 1, 2, 3, 4, 5, 6].map((i) => (i < 5 ? { inicio: '08:00', fin: '21:00' } : { inicio: '10:00', fin: '20:00' })),
+    bloques: [],
+    puntuales: [],
+    excepciones: [],
+    descanso: 10,
   },
 });
 

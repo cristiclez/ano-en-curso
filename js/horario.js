@@ -1,0 +1,86 @@
+// HORARIO · cálculos de tiempo: horas en minutos, qué está ocupado
+// cada día y qué huecos quedan libres para tareas.
+
+import { desdeISO } from './fechas.js';
+
+export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
+export const DURACION_POR_DEFECTO = 30;
+
+export const IMPORTANCIAS = {
+  alta: { nombre: 'Alta', peso: 3 },
+  media: { nombre: 'Media', peso: 2 },
+  baja: { nombre: 'Baja', peso: 1 },
+};
+
+export const duracionDe = (t) => t.duracion || DURACION_POR_DEFECTO;
+export const importanciaDe = (t) => (IMPORTANCIAS[t.importancia] ? t.importancia : 'media');
+
+// '09:30' → 570 y al revés
+export const aMin = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return h * 60 + (m || 0);
+};
+export const deMin = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+// 30 → «30 min», 90 → «1 h 30», 120 → «2 h»
+export function durTexto(min) {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m}` : `${h} h`;
+}
+
+// 0 = lunes … 6 = domingo
+export const diaSemana = (iso) => (desdeISO(iso).getDay() + 6) % 7;
+
+export function excepcionDe(horario, iso) {
+  return horario.excepciones.find((e) => e.desde <= iso && iso <= (e.hasta || e.desde));
+}
+
+// Cómo es un día: la franja en la que hago tareas y lo que está ocupado.
+// { jornada: { inicio, fin } | null, ocupados: [{ nombre, inicio, fin, tipo }], excepcion }
+export function planDelDia(d, iso) {
+  const h = d.horario;
+  const excepcion = excepcionDe(h, iso);
+  const j = h.jornadas[diaSemana(iso)];
+  if (excepcion?.modo === 'nada' || !j) return { jornada: null, ocupados: [], excepcion };
+
+  const fijos = excepcion?.modo === 'libre' ? [] : h.bloques
+    .filter((b) => b.dias.includes(diaSemana(iso)))
+    .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque' }));
+  const citas = h.puntuales
+    .filter((p) => p.fecha === iso)
+    .map((p) => ({ nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));
+
+  return {
+    jornada: { inicio: aMin(j.inicio), fin: aMin(j.fin) },
+    ocupados: [...fijos, ...citas].sort((a, b) => a.inicio - b.inicio),
+    excepcion,
+  };
+}
+
+// Quita de una lista de intervalos [{inicio, fin}] los trozos ocupados.
+export function restar(libres, ocupados) {
+  let resultado = libres.map((x) => ({ ...x }));
+  ocupados.forEach((o) => {
+    resultado = resultado.flatMap((l) => {
+      if (o.fin <= l.inicio || o.inicio >= l.fin) return [l];
+      const trozos = [];
+      if (o.inicio > l.inicio) trozos.push({ inicio: l.inicio, fin: o.inicio });
+      if (o.fin < l.fin) trozos.push({ inicio: o.fin, fin: l.fin });
+      return trozos;
+    });
+  });
+  return resultado.filter((x) => x.fin - x.inicio >= 15);
+}
+
+// Huecos libres de un día (minutos). desdeMin: para hoy, la hora actual.
+export function huecosDelDia(d, iso, { desdeMin = 0, ocupadosExtra = [] } = {}) {
+  const { jornada, ocupados } = planDelDia(d, iso);
+  if (!jornada) return [];
+  const inicio = Math.max(jornada.inicio, desdeMin);
+  if (inicio >= jornada.fin) return [];
+  return restar([{ inicio, fin: jornada.fin }], [...ocupados, ...ocupadosExtra]);
+}
+
+export const minutosLibres = (huecos) => huecos.reduce((s, h) => s + (h.fin - h.inicio), 0);

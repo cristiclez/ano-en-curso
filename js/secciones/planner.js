@@ -1,16 +1,85 @@
 // PLANNER DIARIO · selector de semana, tareas del día elegido
 // y resumen de la semana.
 
-import { cabecera, barraSemana } from '../ui.js';
-import { datos } from '../store.js';
+import { cabecera, barraSemana, esc } from '../ui.js';
+import { datos, cambiar } from '../store.js';
 import {
   aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS,
 } from '../fechas.js';
 import { htmlTareas, conectarTareas } from '../tareas.js';
 import { icono } from '../iconos.js';
+import {
+  planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin,
+} from '../horario.js';
+import { organizar, aplicarPropuesta } from '../organizador.js';
 
 // Día elegido. Se recuerda mientras la app siga abierta.
 let elegido = hoyISO();
+let propuesta = null; // resultado de «Organizar mi semana», a la espera de aceptarlo
+let mensaje = '';
+
+// Periodo que se organiza: la semana que se ve, desde hoy si es la actual.
+function periodo() {
+  const lunes = aISO(inicioSemana(desdeISO(elegido)));
+  const domingo = aISO(sumarDias(desdeISO(lunes), 6));
+  const hoy = hoyISO();
+  if (domingo < hoy) return null; // semana pasada
+  const desde = lunes > hoy ? lunes : hoy;
+  return { desde, hasta: domingo, incluirAtrasadas: desde === hoy };
+}
+
+const nombreDia = (iso) => {
+  const n = nombreRelativo(iso);
+  return `${n[0].toUpperCase()}${n.slice(1)} ${desdeISO(iso).getDate()}`;
+};
+const desdeTexto = (iso) => (iso === hoyISO() ? 'hoy' : nombreRelativo(iso).toLowerCase());
+
+function htmlPropuesta() {
+  if (!propuesta) return '';
+  const { colocadas, noCaben } = propuesta;
+  const h = datos().horario;
+  const sinHorario = !h.bloques.length && !h.puntuales.length && !h.excepciones.length;
+
+  const porDia = {};
+  colocadas.forEach((c) => (porDia[c.dia] ||= []).push(c));
+  const dias = Object.entries(porDia).map(([iso, cs]) => `
+    <div class="propuesta__dia">
+      <h3 class="propuesta__titulo-dia">${nombreDia(iso)}</h3>
+      <ul class="propuesta__lista">
+        ${cs.map((c) => `
+          <li>
+            <span class="propuesta__hora">${deMin(c.inicio)}–${deMin(c.fin)}</span>
+            <span class="propuesta__texto">${esc(c.texto)}${c.origen !== c.dia ? ` <small>(antes: ${desdeTexto(c.origen)})</small>` : ''}</span>
+          </li>`).join('')}
+      </ul>
+    </div>`).join('');
+
+  const fuera = noCaben.length ? `
+    <div class="propuesta__nocaben" role="note">
+      <h3 class="propuesta__titulo-dia">No caben (${noCaben.length})</h3>
+      <ul class="propuesta__lista">
+        ${noCaben.map((n) => `<li><span class="propuesta__texto"><strong>${esc(n.texto)}</strong> · ${n.motivo}</span></li>`).join('')}
+      </ul>
+      <p class="nota-pie">Se quedan en su día, sin hora. Puedes acortarlas, quitar algo o hacer hueco en <a href="#/horario">Mi horario</a>.</p>
+    </div>` : '';
+
+  const vacio = !colocadas.length && !noCaben.length;
+
+  return `
+    <section class="tarjeta propuesta" aria-labelledby="titulo-propuesta">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-propuesta">Propuesta para tu semana</h2>
+        <span class="contador">${colocadas.length} ${colocadas.length === 1 ? 'tarea colocada' : 'tareas colocadas'}</span>
+      </div>
+      ${sinHorario ? `<p class="aviso aviso--error">Aún no has rellenado <a href="#/horario">Mi horario</a>: he supuesto que puedes hacer tareas de 8:00 a 21:00 entre semana y de 10:00 a 20:00 el fin de semana.</p>` : ''}
+      ${vacio ? '<p class="vacio">No hay tareas pendientes que colocar en estos días.</p>' : `<div class="propuesta__dias">${dias}</div>${fuera}`}
+      <p class="nota-pie">Primero va lo que vence antes y lo más importante. Las tareas con hora fija (📌) no se mueven.</p>
+      <div class="ajuste-botones">
+        ${colocadas.length ? '<button class="boton" type="button" data-aplicar>Aplicar a mi semana</button>' : ''}
+        <button class="boton boton--suave" type="button" data-descartar>${colocadas.length ? 'Descartar' : 'Cerrar'}</button>
+      </div>
+    </section>`;
+}
 
 function tareasDe(iso) {
   return datos().tareas[iso] || [];
@@ -42,10 +111,19 @@ function selectorSemana(dias) {
       </button>`;
   }).join('');
 
+  const p = periodo();
   return `
     <section class="tarjeta semana" aria-label="Elegir semana y día">
       ${barraSemana(dias[0], { mostrarHoy: elegido !== hoy })}
       <div class="semana__dias">${botones}</div>
+      <div class="semana__organizar">
+        ${p
+          ? `<button class="boton" type="button" data-organizar>${icono('varita')} Organizar mi semana</button>
+             <span class="semana__organizar-texto">${p.desde === hoy ? 'De hoy al domingo' : 'Esta semana'}, según tu horario, la prisa y la importancia.
+               <a href="#/horario">Mi horario</a></span>`
+          : '<span class="semana__organizar-texto">Esta semana ya pasó.</span>'}
+      </div>
+      ${mensaje ? `<p class="aviso aviso--ok" role="status">${esc(mensaje)}</p>` : ''}
     </section>`;
 }
 
@@ -84,9 +162,24 @@ function html() {
   const hechas = ts.filter((t) => t.hecha).length;
   const relativo = nombreRelativo(elegido);
 
+  // Tiempo del día: libre según Mi horario frente a lo que suman las pendientes.
+  const d = datos();
+  const plan = planDelDia(d, elegido);
+  const libres = plan.jornada ? minutosLibres(huecosDelDia(d, elegido)) : 0;
+  const carga = ts.filter((t) => !t.hecha).reduce((s, t) => s + duracionDe(t), 0);
+  let tiempo;
+  if (plan.excepcion) {
+    tiempo = `<p class="dia-info">${plan.excepcion.modo === 'nada' ? '✈' : '☀'} <strong>${esc(plan.excepcion.nombre)}</strong>: ${plan.excepcion.modo === 'nada' ? 'sin tareas este día' : 'día libre'}${carga ? ` · tareas ${durTexto(carga)}` : ''}</p>`;
+  } else if (!plan.jornada) {
+    tiempo = '<p class="dia-info">Según Mi horario, este día no haces tareas.</p>';
+  } else {
+    tiempo = `<p class="dia-info ${carga > libres ? 'dia-info--sobrecarga' : ''}">Libre ${durTexto(libres)} · ${carga ? `tareas ${durTexto(carga)}` : 'sin tareas pendientes'}${carga > libres ? ' · <strong>hay más tareas que tiempo</strong>' : ''}</p>`;
+  }
+
   return `
     ${cabecera({ etiqueta: 'Planner diario', titulo: 'Lo de hoy, *paso a paso*' })}
     ${selectorSemana(dias)}
+    ${htmlPropuesta()}
     <div class="planner-rejilla">
       <section class="tarjeta">
         <div class="tarjeta__cabecera">
@@ -96,9 +189,12 @@ function html() {
           </div>
           <span class="contador">${ts.length - hechas} pendientes · ${hechas} hechas</span>
         </div>
+        ${tiempo}
         ${htmlTareas(ts, {
           vacio: relativo === 'Hoy' ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.',
           placeholder: 'Añade una tarea para este día',
+          detalles: true,
+          ocupados: plan.ocupados,
         })}
       </section>
       ${resumenSemana(dias)}
@@ -115,6 +211,31 @@ export default {
     conectarTareas(lienzo, () => elegido, pintar);
 
     lienzo.addEventListener('click', (e) => {
+      if (e.target.closest('[data-organizar]')) {
+        const p = periodo();
+        if (!p) return;
+        propuesta = organizar(datos(), p);
+        mensaje = '';
+        pintar('#titulo-propuesta');
+        lienzo.querySelector('.propuesta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (e.target.closest('[data-aplicar]')) {
+        const p = periodo();
+        // Se recalcula por si algo cambió desde que se vio la propuesta.
+        const final = p ? organizar(datos(), p) : propuesta;
+        cambiar((d) => aplicarPropuesta(d, final, deMin));
+        mensaje = `¡Listo! ${final.colocadas.length} ${final.colocadas.length === 1 ? 'tarea tiene' : 'tareas tienen'} ya su día y su hora.`;
+        propuesta = null;
+        pintar('[data-organizar]');
+        return;
+      }
+      if (e.target.closest('[data-descartar]')) {
+        propuesta = null;
+        pintar('[data-organizar]');
+        return;
+      }
+
       const dia = e.target.closest('[data-dia]');
       if (dia) {
         elegido = dia.dataset.dia;
@@ -125,15 +246,21 @@ export default {
       if (semana) {
         const paso = Number(semana.dataset.semana);
         elegido = aISO(sumarDias(desdeISO(elegido), 7 * paso));
+        propuesta = null;
+        mensaje = '';
         pintar(`[data-semana="${paso}"]`);
         return;
       }
       if (e.target.closest('[data-ir-hoy]')) {
         elegido = hoyISO();
+        propuesta = null;
+        mensaje = '';
         pintar(`[data-dia="${elegido}"]`);
       }
     });
 
+    propuesta = null;
+    mensaje = '';
     pintar();
   },
 };

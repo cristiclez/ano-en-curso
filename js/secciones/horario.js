@@ -1,0 +1,287 @@
+// MI HORARIO · la semana tipo (cuándo hago tareas y qué tengo fijo),
+// las citas sueltas y las excepciones (viajes, festivos). Lo usa
+// «Organizar mi semana» del Planner.
+
+import { cabecera, esc } from '../ui.js';
+import { datos, cambiar, nuevoId } from '../store.js';
+import { DIAS_CORTOS, hoyISO, desdeISO } from '../fechas.js';
+import { aMin, durTexto, restar, minutosLibres } from '../horario.js';
+import { icono } from '../iconos.js';
+
+const DIAS_LARGOS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const ESCALA = { inicio: 6 * 60, fin: 24 * 60 }; // la barra va de 6:00 a 24:00
+const SUGERENCIAS = ['Trabajo', 'Clases', 'Comer', 'Gimnasio', 'Trayecto'];
+
+let aviso = null;
+
+const fechaBonita = (iso) => new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).format(desdeISO(iso));
+const pct = (min) => ((Math.min(Math.max(min, ESCALA.inicio), ESCALA.fin) - ESCALA.inicio) / (ESCALA.fin - ESCALA.inicio)) * 100;
+
+// ---------- Vista de la semana tipo ----------
+
+function semanaTipo(h) {
+  const filas = DIAS_LARGOS.map((nombre, i) => {
+    const j = h.jornadas[i];
+    const bloques = h.bloques.filter((b) => b.dias.includes(i))
+      .map((b) => ({ ...b, ini: aMin(b.inicio), fi: aMin(b.fin) }));
+    const libres = j ? minutosLibres(restar([{ inicio: aMin(j.inicio), fin: aMin(j.fin) }], bloques.map((b) => ({ inicio: b.ini, fin: b.fi })))) : 0;
+    const segmentos = [
+      j ? `<span class="franja__jornada" style="left: ${pct(aMin(j.inicio))}%; width: ${pct(aMin(j.fin)) - pct(aMin(j.inicio))}%"></span>` : '',
+      ...bloques.map((b) => `<span class="franja__bloque" style="left: ${pct(b.ini)}%; width: ${pct(b.fi) - pct(b.ini)}%" title="${esc(b.nombre)} · ${b.inicio}–${b.fin}"></span>`),
+    ].join('');
+    const descripcion = j
+      ? `${nombre}: tareas de ${j.inicio} a ${j.fin}${bloques.length ? `; ocupada: ${bloques.map((b) => `${b.nombre} ${b.inicio}–${b.fin}`).join(', ')}` : ''}. Libre ${durTexto(libres)}.`
+      : `${nombre}: sin tareas.`;
+    return `
+      <li class="franja" aria-label="${esc(descripcion)}">
+        <span class="franja__dia" aria-hidden="true">${DIAS_CORTOS[i]}</span>
+        <span class="franja__barra" aria-hidden="true">${segmentos}</span>
+        <span class="franja__libre" aria-hidden="true">${j ? durTexto(libres) : '—'}</span>
+      </li>`;
+  }).join('');
+
+  const horas = [6, 9, 12, 15, 18, 21, 24].map((hh) => `<span style="left: ${pct(hh * 60)}%">${hh}</span>`).join('');
+
+  return `
+    <section class="tarjeta horario-semana">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo">Mi semana tipo</h2>
+        <span class="contador">libre para tareas</span>
+      </div>
+      <ul class="franjas">${filas}</ul>
+      <div class="franjas__horas" aria-hidden="true"><span></span><span class="franjas__escala">${horas}</span><span></span></div>
+      <div class="leyenda-horario" aria-hidden="true">
+        <span><i class="franja__jornada"></i> Hago tareas</span>
+        <span><i class="franja__bloque"></i> Ocupada</span>
+      </div>
+    </section>`;
+}
+
+// ---------- Cuándo hago tareas ----------
+
+function jornadas(h) {
+  const filas = DIAS_LARGOS.map((nombre, i) => {
+    const j = h.jornadas[i];
+    return `
+      <li class="jornada">
+        <label class="jornada__dia">
+          <input type="checkbox" data-jornada-activa="${i}" ${j ? 'checked' : ''}>
+          ${nombre}
+        </label>
+        ${j ? `
+          <input class="campo campo--hora" type="time" step="900" value="${j.inicio}" data-jornada="${i}" data-campo="inicio" aria-label="${nombre}: desde">
+          <span class="jornada__a">a</span>
+          <input class="campo campo--hora" type="time" step="900" value="${j.fin}" data-jornada="${i}" data-campo="fin" aria-label="${nombre}: hasta">`
+          : '<span class="jornada__nada">No hago tareas</span>'}
+      </li>`;
+  }).join('');
+
+  return `
+    <section class="tarjeta">
+      <h2 class="tarjeta__titulo">Cuándo hago tareas</h2>
+      <p class="texto-suave">La franja de cada día en la que te pueden caer tareas. Fuera de ella, nada.</p>
+      <ul class="jornadas">${filas}</ul>
+      <label class="campo-linea">Descanso entre tareas
+        <select class="campo campo--mini" data-descanso>
+          ${[0, 5, 10, 15, 30].map((m) => `<option value="${m}" ${m === (h.descanso ?? 10) ? 'selected' : ''}>${m ? `${m} min` : 'Sin descanso'}</option>`).join('')}
+        </select>
+      </label>
+    </section>`;
+}
+
+// ---------- Ocupaciones fijas ----------
+
+function bloques(h) {
+  const lista = [...h.bloques].sort((a, b) => a.inicio.localeCompare(b.inicio)).map((b) => `
+    <li class="elemento-horario">
+      <span class="elemento-horario__nombre">${esc(b.nombre)}</span>
+      <span class="elemento-horario__detalle">${b.dias.length === 7 ? 'Todos los días' : [...b.dias].sort((x, y) => x - y).map((i) => DIAS_CORTOS[i]).join(' ')} · ${b.inicio}–${b.fin}</span>
+      <button class="boton-icono" type="button" data-quitar="bloques" data-id="${b.id}" aria-label="Quitar «${esc(b.nombre)}»">${icono('cerrar')}</button>
+    </li>`).join('');
+
+  return `
+    <section class="tarjeta">
+      <h2 class="tarjeta__titulo">Ocupaciones fijas</h2>
+      <p class="texto-suave">Lo que se repite cada semana: trabajo, clases, comidas, gimnasio…</p>
+      ${lista ? `<ul class="elementos-horario">${lista}</ul>` : `
+        <p class="vacio">Aún no hay ninguna. Ideas:</p>
+        <div class="chips-sugerencia">${SUGERENCIAS.map((s) => `<button class="chip-sugerencia" type="button" data-sugerencia="${s}">${s}</button>`).join('')}</div>`}
+      <form class="form-horario" data-accion="bloque">
+        <input class="campo" name="nombre" maxlength="40" placeholder="Por ejemplo: Trabajo" aria-label="Nombre" required>
+        <fieldset class="dias-chips">
+          <legend class="sr-only">Días</legend>
+          ${DIAS_CORTOS.map((d, i) => `<label class="dia-chip"><input type="checkbox" name="dias" value="${i}" ${i < 5 ? 'checked' : ''}><span>${d}</span></label>`).join('')}
+        </fieldset>
+        <div class="form-horario__horas">
+          <input class="campo campo--hora" type="time" step="900" name="inicio" value="09:00" aria-label="Desde" required>
+          <span>a</span>
+          <input class="campo campo--hora" type="time" step="900" name="fin" value="14:00" aria-label="Hasta" required>
+          <button class="boton" type="submit">Añadir</button>
+        </div>
+      </form>
+    </section>`;
+}
+
+// ---------- Citas sueltas ----------
+
+function puntuales(h) {
+  const hoy = hoyISO();
+  const futuras = h.puntuales.filter((p) => p.fecha >= hoy)
+    .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio));
+  const lista = futuras.map((p) => `
+    <li class="elemento-horario">
+      <span class="elemento-horario__nombre">${esc(p.nombre)}</span>
+      <span class="elemento-horario__detalle">${fechaBonita(p.fecha)} · ${p.inicio}–${p.fin}</span>
+      <button class="boton-icono" type="button" data-quitar="puntuales" data-id="${p.id}" aria-label="Quitar «${esc(p.nombre)}»">${icono('cerrar')}</button>
+    </li>`).join('');
+
+  return `
+    <section class="tarjeta">
+      <h2 class="tarjeta__titulo">Citas sueltas</h2>
+      <p class="texto-suave">Algo puntual que te ocupa unas horas: médico, examen, una comida…</p>
+      ${lista ? `<ul class="elementos-horario">${lista}</ul>` : '<p class="vacio">No tienes citas próximas.</p>'}
+      <form class="form-horario" data-accion="puntual">
+        <input class="campo" name="nombre" maxlength="40" placeholder="Por ejemplo: Dentista" aria-label="Nombre" required>
+        <div class="form-horario__horas">
+          <input class="campo campo--fecha" type="date" name="fecha" value="${hoy}" min="${hoy}" aria-label="Día" required>
+          <input class="campo campo--hora" type="time" step="900" name="inicio" value="10:00" aria-label="Desde" required>
+          <span>a</span>
+          <input class="campo campo--hora" type="time" step="900" name="fin" value="11:00" aria-label="Hasta" required>
+          <button class="boton" type="submit">Añadir</button>
+        </div>
+      </form>
+    </section>`;
+}
+
+// ---------- Excepciones ----------
+
+function excepciones(h) {
+  const hoy = hoyISO();
+  const proximas = h.excepciones.filter((x) => (x.hasta || x.desde) >= hoy).sort((a, b) => a.desde.localeCompare(b.desde));
+  const lista = proximas.map((x) => `
+    <li class="elemento-horario">
+      <span class="elemento-horario__nombre">${esc(x.nombre)}</span>
+      <span class="elemento-horario__detalle">${fechaBonita(x.desde)}${x.hasta && x.hasta !== x.desde ? ` – ${fechaBonita(x.hasta)}` : ''} · ${x.modo === 'nada' ? 'sin tareas' : 'día libre'}</span>
+      <button class="boton-icono" type="button" data-quitar="excepciones" data-id="${x.id}" aria-label="Quitar «${esc(x.nombre)}»">${icono('cerrar')}</button>
+    </li>`).join('');
+
+  return `
+    <section class="tarjeta">
+      <h2 class="tarjeta__titulo">Viajes, festivos y excepciones</h2>
+      <p class="texto-suave"><strong>Sin tareas:</strong> esos días no se coloca nada (viajes, vacaciones).
+        <strong>Día libre:</strong> no cuentan tus ocupaciones fijas, pero sí puedes hacer tareas (festivos).</p>
+      ${lista ? `<ul class="elementos-horario">${lista}</ul>` : '<p class="vacio">No hay excepciones próximas.</p>'}
+      <form class="form-horario" data-accion="excepcion">
+        <input class="campo" name="nombre" maxlength="40" placeholder="Por ejemplo: Viaje a Lisboa" aria-label="Nombre" required>
+        <div class="form-horario__horas">
+          <label class="mini-etiqueta">Desde <input class="campo campo--fecha" type="date" name="desde" value="${hoy}" required></label>
+          <label class="mini-etiqueta">Hasta <input class="campo campo--fecha" type="date" name="hasta" value="${hoy}"></label>
+        </div>
+        <div class="form-horario__horas">
+          <select class="campo" name="modo" aria-label="Tipo">
+            <option value="nada">Sin tareas (viaje, vacaciones)</option>
+            <option value="libre">Día libre (festivo)</option>
+          </select>
+          <button class="boton" type="submit">Añadir</button>
+        </div>
+      </form>
+    </section>`;
+}
+
+function html() {
+  const h = datos().horario;
+  return `
+    ${cabecera({ etiqueta: 'Mi horario', titulo: 'Tu semana *tipo*' })}
+    <p class="intro-seccion">Con esto, «Organizar mi semana» del <a href="#/planner">Planner</a> sabe cuándo puedes hacer cada cosa.</p>
+    ${aviso ? `<p class="aviso aviso--${aviso.tipo}" role="status">${esc(aviso.texto)}</p>` : ''}
+    ${semanaTipo(h)}
+    <div class="horario-rejilla">
+      ${jornadas(h)}
+      ${bloques(h)}
+      ${puntuales(h)}
+      ${excepciones(h)}
+    </div>`;
+}
+
+export default {
+  render(lienzo) {
+    const pintar = (enfocar) => {
+      lienzo.innerHTML = html();
+      if (enfocar) lienzo.querySelector(enfocar)?.focus();
+    };
+    const avisar = (tipo, texto, enfocar) => { aviso = { tipo, texto }; pintar(enfocar); };
+    const horasValidas = (inicio, fin) => inicio && fin && aMin(fin) > aMin(inicio);
+
+    lienzo.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.jornadaActiva !== undefined) {
+        const i = Number(t.dataset.jornadaActiva);
+        cambiar((d) => { d.horario.jornadas[i] = t.checked ? { inicio: i < 5 ? '08:00' : '10:00', fin: i < 5 ? '21:00' : '20:00' } : null; });
+        aviso = null;
+        pintar(`[data-jornada-activa="${i}"]`);
+        return;
+      }
+      if (t.dataset.jornada !== undefined) {
+        const i = Number(t.dataset.jornada);
+        const j = { ...datos().horario.jornadas[i], [t.dataset.campo]: t.value };
+        if (!horasValidas(j.inicio, j.fin)) {
+          avisar('error', `${DIAS_LARGOS[i]}: la hora de fin tiene que ser después de la de inicio.`);
+          return;
+        }
+        cambiar((d) => { d.horario.jornadas[i] = j; });
+        aviso = null;
+        pintar();
+        return;
+      }
+      if (t.hasAttribute('data-descanso')) {
+        cambiar((d) => { d.horario.descanso = Number(t.value); });
+      }
+    });
+
+    lienzo.addEventListener('submit', (e) => {
+      const f = e.target;
+      const accion = f.dataset.accion;
+      if (!accion) return;
+      e.preventDefault();
+      const nombre = f.nombre.value.trim();
+      if (!nombre) return;
+
+      if (accion === 'bloque') {
+        const dias = [...f.querySelectorAll('[name="dias"]:checked')].map((x) => Number(x.value));
+        if (!dias.length) { avisar('error', 'Elige al menos un día.'); return; }
+        if (!horasValidas(f.inicio.value, f.fin.value)) { avisar('error', 'La hora de fin tiene que ser después de la de inicio.'); return; }
+        cambiar((d) => { d.horario.bloques.push({ id: nuevoId(), nombre, dias, inicio: f.inicio.value, fin: f.fin.value }); });
+        avisar('ok', `Añadido: ${nombre}.`, '[data-accion="bloque"] [name="nombre"]');
+      } else if (accion === 'puntual') {
+        if (!horasValidas(f.inicio.value, f.fin.value)) { avisar('error', 'La hora de fin tiene que ser después de la de inicio.'); return; }
+        cambiar((d) => { d.horario.puntuales.push({ id: nuevoId(), nombre, fecha: f.fecha.value, inicio: f.inicio.value, fin: f.fin.value }); });
+        avisar('ok', `Añadida la cita: ${nombre}.`, '[data-accion="puntual"] [name="nombre"]');
+      } else if (accion === 'excepcion') {
+        const desde = f.desde.value;
+        const hasta = f.hasta.value && f.hasta.value >= desde ? f.hasta.value : desde;
+        cambiar((d) => { d.horario.excepciones.push({ id: nuevoId(), nombre, desde, hasta, modo: f.modo.value }); });
+        avisar('ok', `Añadido: ${nombre}.`, '[data-accion="excepcion"] [name="nombre"]');
+      }
+    });
+
+    lienzo.addEventListener('click', (e) => {
+      const quitar = e.target.closest('[data-quitar]');
+      if (quitar) {
+        const { quitar: lista, id } = quitar.dataset;
+        cambiar((d) => { d.horario[lista] = d.horario[lista].filter((x) => x.id !== id); });
+        aviso = null;
+        pintar();
+        return;
+      }
+      const sugerencia = e.target.closest('[data-sugerencia]');
+      if (sugerencia) {
+        const campo = lienzo.querySelector('[data-accion="bloque"] [name="nombre"]');
+        campo.value = sugerencia.dataset.sugerencia;
+        campo.focus();
+      }
+    });
+
+    aviso = null;
+    pintar();
+  },
+};

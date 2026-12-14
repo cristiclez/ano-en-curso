@@ -14,6 +14,7 @@ export const GRUPOS = ['Cada día', 'Mi 2027', 'Mi avance', 'Cuenta'];
 export const SECCIONES = [
   { id: 'inicio',    nombre: 'Inicio',          icono: 'casa',       grupo: 'Cada día' },
   { id: 'planner',   nombre: 'Planner diario',  icono: 'calendario', grupo: 'Cada día' },
+  { id: 'horario',   nombre: 'Mi horario',      icono: 'reloj',      grupo: 'Cada día' },
   { id: 'habitos',   nombre: 'Hábitos',         icono: 'chispa',     grupo: 'Cada día' },
   { id: 'areas',     nombre: 'Áreas de vida',   icono: 'carpeta',    grupo: 'Mi 2027' },
   { id: 'objetivos', nombre: 'Mis objetivos',   icono: 'diana',      grupo: 'Mi 2027' },
