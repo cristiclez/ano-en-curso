@@ -193,6 +193,8 @@ function selectorSemana(dias) {
   }).join('');
 
   const p = periodo();
+  // La intención que escribió en la revisión de la semana anterior.
+  const intencion = datos().revisiones?.[aISO(sumarDias(dias[0], -7))]?.siguiente?.trim();
   return `
     <section class="tarjeta semana" aria-label="Elegir semana y día">
       ${barraSemana(dias[0], { mostrarHoy: elegido !== hoy })}
@@ -206,6 +208,7 @@ function selectorSemana(dias) {
           : '<span class="semana__organizar-texto">Esta semana ya pasó.</span>'}
       </div>
       ${mensaje && modo !== 'hoy' ? `<p class="aviso aviso--ok" role="status">${esc(mensaje)}</p>` : ''}
+      ${intencion ? `<p class="intencion-semana">Tu intención para esta semana: <em>«${esc(intencion)}»</em></p>` : ''}
     </section>`;
 }
 

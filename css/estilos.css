@@ -1316,6 +1316,42 @@ button.casilla-bingo:hover { border-color: var(--granate); }
 .boton--mini { flex: none; padding: 5px 12px; font-size: 13px; }
 .reorganizar { margin: -4px 0 12px; }
 
+/* ---------- Sección: Revisión semanal ---------- */
+.revision-pista { margin: 12px 0 0; text-align: center; }
+.animos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.animo {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  font: inherit;
+  color: var(--tinta-suave);
+  background: #fff;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-peque);
+  cursor: pointer;
+}
+.animo:hover { border-color: var(--granate); }
+.animo__cara { font-size: 26px; line-height: 1; filter: grayscale(0.6); }
+.animo__nombre { font-size: 12px; }
+.animo--elegido { color: var(--granate); background: var(--granate-suave); border-color: var(--granate); }
+.animo--elegido .animo__cara { filter: none; }
+.lista-revision { display: grid; gap: 2px; margin: 0 0 12px; padding: 0; list-style: none; }
+.lista-revision li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--linea); }
+.lista-revision li:last-child { border-bottom: 0; }
+.lista-revision__textos { display: grid; flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.lista-revision__textos small { font-size: 12px; color: var(--tinta-tenue); }
+.lista-revision__check { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: #fff; background: var(--granate); border-radius: 6px; }
+.lista-revision__check .icono { width: 13px; height: 13px; }
+.revision-meta { font-family: var(--serif); font-size: 15px; color: var(--tinta-suave); }
+.revision-meta--ok { color: var(--granate); }
+.frase-pie { margin: 24px 0 0; text-align: center; font-family: var(--serif); font-size: 15px; color: var(--tinta-suave); }
+.intencion-semana { margin: 12px 0 0; padding: 10px 14px; font-size: 14px; background: var(--granate-suave); border-radius: var(--radio-peque); }
+.intencion-semana em { font-family: var(--serif); color: var(--granate); }
+.aviso-revision { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 20px; }
+.aviso-revision p { margin: 0; }
+.aviso-revision .boton { text-decoration: none; }
+
 /* Panel «Pasar a Google Calendar» */
 .calendario-opcion { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--linea); }
 .calendario-opcion .propuesta__titulo-dia small { font-family: var(--sans, inherit); font-size: 12.5px; font-weight: 400; color: var(--tinta-tenue); }

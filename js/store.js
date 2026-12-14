@@ -12,6 +12,7 @@
 //                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),
 //                         fija (true si ella puso la hora a mano: el organizador no la mueve),
 //                         objetivoId?, pasoId?, repetidaId? (viene de una regla de repetidas) } ] }
+//    revisiones:        { 'AAAA-MM-DD' (lunes): { animo: 1-5, mejor, aprendi, siguiente } }
 //    repetidas:         [ reglas de las tareas que se repiten ] (forma en js/repetidas.js)
 //    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
 //                         bloques: [ { id, nombre, dias: [0-6], inicio, fin } ]   ocupaciones fijas,
@@ -37,6 +38,7 @@ const vacio = () => ({
   perfil: { nombre: '' },
   tareas: {},
   repetidas: [],
+  revisiones: {},
   habitos: [],
   registrosHabitos: {},
   objetivos: [],

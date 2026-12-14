@@ -20,5 +20,6 @@ export const SECCIONES = [
   { id: 'objetivos', nombre: 'Mis objetivos',   icono: 'diana',      grupo: 'Mi 2027' },
   { id: 'bingo',     nombre: 'Bingo de metas',  icono: 'cuadricula', grupo: 'Mi 2027' },
   { id: 'progreso',  nombre: 'Progreso',        icono: 'grafica',    grupo: 'Mi avance' },
+  { id: 'revision',  nombre: 'Revisión semanal', icono: 'cuaderno',  grupo: 'Mi avance' },
   { id: 'ajustes',   nombre: 'Ajustes',         icono: 'ajustes',    grupo: 'Cuenta' },
 ];

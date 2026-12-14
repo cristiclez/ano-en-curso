@@ -5,6 +5,7 @@ import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import { htmlTareas, conectarTareas } from '../tareas.js';
 import { asegurarRepetidas } from '../repetidas.js';
+import { semanaARevisar } from './revision.js';
 import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { area } from '../areas.js';
@@ -64,6 +65,18 @@ function cabeceraTarjeta(titulo, enlace, textoEnlace) {
     </div>`;
 }
 
+// Domingo y lunes, si la semana aún no está revisada, una invitación a hacerlo.
+function avisoRevision(d) {
+  const dia = new Date().getDay();
+  if (dia !== 0 && dia !== 1) return '';
+  if (d.revisiones?.[semanaARevisar()]) return '';
+  return `
+    <section class="tarjeta aviso-revision">
+      <p>${dia === 0 ? 'Es domingo' : 'Empieza la semana'}: ¿te tomas diez minutos para <em>cerrar la ${dia === 0 ? 'semana' : 'anterior'}</em>?</p>
+      <a class="boton boton--suave" href="#/revision">Revisión semanal ${icono('flecha')}</a>
+    </section>`;
+}
+
 // ---------- Página completa ----------
 
 function html() {
@@ -91,6 +104,8 @@ function html() {
         <input class="campo" id="campo-nombre" name="nombre" maxlength="40" autocomplete="given-name" placeholder="Tu nombre">
         <button class="boton" type="submit">Guardar</button>
       </form>`}
+
+    ${avisoRevision(d)}
 
     <section class="cifras" aria-label="Resumen">
       ${cifra('amarillo', 'Tareas de hoy', `${hechas}<small>/${tareas.length}</small>`)}
