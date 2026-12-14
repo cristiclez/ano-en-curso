@@ -27,6 +27,7 @@
 //    bingo:             { centroLibre: true, casillas: [ 25 × { texto, hecha } ] }
 //    pareja:            null | { codigo, creado } | { uid, nombre, visto? }  (ver js/pareja.js)
 //    juegos:            { monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
+//    dinero:            { gastos: [ {…} ], huchas: [ {…} ] }               (ver js/dinero.js)
 //    modificado:        marca de tiempo (ms) del último cambio; la usa
 //                       js/sync.js para saber qué copia es más nueva.
 //
@@ -48,6 +49,7 @@ const vacio = () => ({
   areas: {},
   pareja: null,
   juegos: { partidas: {} },
+  dinero: { gastos: [], huchas: [] },
   bingo: {
     centroLibre: true,
     casillas: Array.from({ length: 25 }, () => ({ texto: '', hecha: false })),

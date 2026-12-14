@@ -4,12 +4,12 @@
 
 import { cabecera, esc } from '../ui.js';
 import { datos } from '../store.js';
-import { AREAS } from '../areas.js';
 import {
   aISO, hoyISO, sumarDias, diasEntre, fechaLarga, nombreMes, DIAS_CORTOS,
 } from '../fechas.js';
 import { actividadPorDia, nivelActividad, rachaActiva, progresoObjetivo } from '../calculos.js';
 import { tr, tn } from '../i18n.js';
+import { gastosDelMes, mesDe, porCategoria, euros, suma, dineroDe, totalAhorrado } from '../dinero.js';
 
 const ANIO_PLAN = 2027;
 const DOCE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -127,29 +127,30 @@ function habitos30(d) {
     </section>`;
 }
 
-// ---------- Cómo me siento en cada área ----------
+// ---------- Tu dinero: gastado este mes y ahorrado en las huchas ----------
 
-function ruedaAreas(d) {
-  const conNota = AREAS.filter((a) => d.areas[a.id]?.puntuacion);
-  const filas = AREAS.map((a) => {
-    const nota = d.areas[a.id]?.puntuacion;
-    return `
-      <li class="fila-barra" data-tip="${a.nombre}: ${nota ? tr('{n} de 10', { n: nota }) : tr('sin nota')}">
-        <span class="fila-barra__nombre">${a.nombre}</span>
-        <span class="barra"><span style="width: ${(nota || 0) * 10}%; background: var(--${a.color}-fuerte)"></span></span>
-        <span class="fila-barra__valor">${nota ? `${nota}/10` : '—'}</span>
-      </li>`;
-  }).join('');
-
+function tarjetaDinero(d) {
+  const hoy = hoyISO();
+  const gastos = gastosDelMes(mesDe(hoy), d);
+  const categorias = porCategoria(gastos);
+  const mayor = categorias[0]?.total || 1;
+  const { huchas } = dineroDe(d);
+  const filas = categorias.slice(0, 5).map(({ categoria: c, total }) => `
+    <li class="fila-barra">
+      <span class="fila-barra__nombre">${c.emoji} ${c.nombre}</span>
+      <span class="barra"><span style="width: ${Math.max(3, (total / mayor) * 100)}%; background: var(--${c.color}-fuerte)"></span></span>
+      <span class="fila-barra__valor">${euros(total, { sinDecimales: true })}</span>
+    </li>`).join('');
   return `
     <section class="tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">${tr('Cómo me siento')}</h2>
-        <a class="enlace-suave" href="#/areas">${tr('Poner notas')}</a>
+        <h2 class="tarjeta__titulo">${tr('Tu dinero')}</h2>
+        <a class="enlace-suave" href="#/dinero">${tr('Ver dinero')}</a>
       </div>
-      ${conNota.length
-        ? `<ul class="filas-barra">${filas}</ul>`
-        : `<p class="vacio">${tr('Puntúa del 1 al 10 cada carpeta de <a href="#/areas">Áreas de vida</a> y aquí verás tu equilibrio.')}</p>`}
+      ${gastos.length || huchas.length ? `
+        <p class="dinero-resumen"><span>${tr('Gastado este mes')} <strong>${euros(suma(gastos))}</strong></span>${huchas.length ? `<span>${tr('Ahorrado')} <strong>${euros(totalAhorrado(d))}</strong></span>` : ''}</p>
+        ${filas ? `<ul class="filas-barra">${filas}</ul>` : ''}`
+        : `<p class="vacio">${tr('Apunta tus gastos y crea tus huchas en <a href="#/dinero">Dinero</a> y aquí verás el resumen.')}</p>`}
     </section>`;
 }
 
@@ -207,7 +208,7 @@ function html() {
     <div class="progreso-rejilla">
       ${porMes(actividad)}
       ${habitos30(d)}
-      ${ruedaAreas(d)}
+      ${tarjetaDinero(d)}
     </div>
 
     <div class="tooltip" role="tooltip" hidden></div>`;
