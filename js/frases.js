@@ -9,10 +9,12 @@
 // =========================================================
 
 import { FRASES, TEMAS_FRASES } from './frases-datos.js';
+import { NOTAS } from './frases-notas.js';
+import { fichaPropia } from './perfil.js';
 import { idioma } from './i18n.js';
 import { hoyISO, desdeISO, sumarDias, aISO, inicioSemana } from './fechas.js';
 import {
-  hayNosotros, yoSoy, otroEs, frasesGuardadas, idiomasQueAprenden, guardarFrase, guardarIdiomaQueAprendo,
+  hayNosotros, yoSoy, otroEs, frasesGuardadas, idiomasQueAprenden, guardarFrase, guardarIdiomaQueAprendo, fichaPareja,
 } from './nosotros.js';
 
 export const LENGUAS = ['el', 'es'];
@@ -50,13 +52,30 @@ export function significadoDe(f, lengua) {
   return yo === 'en' ? f.en : f.el;                        // aprende español: sentido en griego (o inglés)
 }
 
+// La nota «por qué se dice así», en el idioma de quien la lee (si no la hay, en otro).
+export function notaDe(f, lengua) {
+  const notas = NOTAS[lengua] || {};
+  for (const l of [idioma(), 'en', 'es', 'el']) if (notas[l]?.[f.id]) return notas[l][f.id];
+  return '';
+}
+
 // ---------- Quién aprende qué ----------
 
-// Por defecto: si la app está en español, aprendo griego; si no, español.
+// Con las lenguas maternas de las dos fichas (Ajustes → Sobre ti), cada uno aprende
+// la del otro, si es español o griego y no es la misma que la suya.
+function porLenguaMaterna() {
+  const mia = fichaPropia().lengua;
+  const suya = fichaPareja()?.lengua || '';
+  if (!mia || !suya || mia === suya) return null;
+  return { yo: LENGUAS.includes(suya) ? suya : null, otro: LENGUAS.includes(mia) ? mia : null };
+}
+export const aprendoPorLenguaMaterna = () => !!porLenguaMaterna()?.yo;
+
+// Si no: lo que haya elegido; y si nada, si la app está en español, griego; si no, español.
 const porDefecto = () => (idioma() === 'es' ? 'el' : 'es');
-export const loQueAprendo = () => idiomasQueAprenden()[yoSoy()] || porDefecto();
-// La pareja: lo que haya elegido; si aún no, el idioma en que uso yo la app (el mío).
-export const loQueAprendeElOtro = () => idiomasQueAprenden()[otroEs()] || (loQueAprendo() === 'el' ? 'es' : 'el');
+export const loQueAprendo = () => porLenguaMaterna()?.yo || idiomasQueAprenden()[yoSoy()] || porDefecto();
+// La pareja: igual, desde su lado; si aún no se sabe, lo contrario de lo mío.
+export const loQueAprendeElOtro = () => porLenguaMaterna()?.otro || idiomasQueAprenden()[otroEs()] || (loQueAprendo() === 'el' ? 'es' : 'el');
 export const cambiarLoQueAprendo = (lengua) => (LENGUAS.includes(lengua) ? guardarIdiomaQueAprendo(lengua) : Promise.resolve('error'));
 
 // ---------- La frase de cada día ----------
@@ -110,7 +129,7 @@ export async function fijarFrasesDeHoy() {
 }
 async function fijar() {
   // La primera vez se guarda qué aprendo, para que no cambie si cambio el idioma de la app.
-  if (!idiomasQueAprenden()[yoSoy()]) await guardarUnaVez('idioma', () => guardarIdiomaQueAprendo(porDefecto()));
+  if (!idiomasQueAprenden()[yoSoy()]) await guardarUnaVez('idioma', () => guardarIdiomaQueAprendo(loQueAprendo()));
   const iso = hoyISO();
   for (const [uid, lengua] of [[yoSoy(), loQueAprendo()], [otroEs(), loQueAprendeElOtro()]]) {
     const d = fraseDelDia(uid, iso, lengua);

@@ -16,6 +16,13 @@ const diasLargos = () => [0, 1, 2, 3, 4, 5, 6].map((i) => {
 });
 const ESCALA = { inicio: 6 * 60, fin: 24 * 60 }; // la barra va de 6:00 a 24:00
 const SUGERENCIAS = ['Trabajo', 'Clases', 'Comer', 'Gimnasio', 'Trayecto']; // se traducen al mostrarlas
+// Qué es cada ocupación fija: así los festivos saben qué quitar.
+const TIPOS_BLOQUE = [
+  { id: 'trabajo', emoji: '💼', nombre: 'Trabajo' },
+  { id: 'estudio', emoji: '🎓', nombre: 'Estudios' },
+  { id: '', emoji: '', nombre: 'Otra cosa' },
+];
+const TIPO_SUGERENCIA = { Trabajo: 'trabajo', Clases: 'estudio' };
 
 let aviso = null;
 
@@ -99,20 +106,36 @@ function jornadas(h) {
 function bloques(h) {
   const lista = [...h.bloques].sort((a, b) => a.inicio.localeCompare(b.inicio)).map((b) => `
     <li class="elemento-horario">
-      <span class="elemento-horario__nombre">${esc(b.nombre)}</span>
+      <span class="elemento-horario__nombre">${TIPOS_BLOQUE.find((x) => x.id === (b.tipo || ''))?.emoji || ''} ${esc(b.nombre)}</span>
       <span class="elemento-horario__detalle">${b.dias.length === 7 ? tr('Todos los días') : [...b.dias].sort((x, y) => x - y).map((i) => DIAS_CORTOS[i]).join(' ')} · ${b.inicio}–${b.fin}</span>
       <button class="boton-icono" type="button" data-quitar="bloques" data-id="${b.id}" aria-label="${tr('Quitar «{x}»', { x: esc(b.nombre) })}">${icono('cerrar')}</button>
     </li>`).join('');
+
+  // Si en «Sobre ti» dice que trabaja o estudia y aún no hay ninguna de ese tipo, se lo recuerda.
+  const p = datos().perfil || {};
+  const faltan = [
+    p.trabaja && !h.bloques.some((b) => b.tipo === 'trabajo') ? { tipo: 'trabajo', texto: tr('Dices que trabajas: ¿cuándo?'), nombre: tr('Trabajo') } : null,
+    p.estudia && !h.bloques.some((b) => b.tipo === 'estudio') ? { tipo: 'estudio', texto: tr('Dices que estudias: ¿cuándo tienes clase?'), nombre: tr('Clases') } : null,
+  ].filter(Boolean);
+  const recordatorio = faltan.map((x) => `
+    <p class="aviso aviso--ok aviso-horario">${x.texto}
+      <button class="boton boton--mini" type="button" data-sugerencia="${esc(x.nombre)}" data-tipo="${x.tipo}">${tr('Añadir {x}', { x: x.nombre.toLowerCase() })}</button></p>`).join('');
 
   return `
     <section class="tarjeta">
       <h2 class="tarjeta__titulo">${tr('Ocupaciones fijas')}</h2>
       <p class="texto-suave">${tr('Lo que se repite cada semana: trabajo, clases, comidas, gimnasio…')}</p>
+      ${recordatorio}
       ${lista ? `<ul class="elementos-horario">${lista}</ul>` : `
         <p class="vacio">${tr('Aún no hay ninguna. Ideas:')}</p>
-        <div class="chips-sugerencia">${SUGERENCIAS.map((s) => tr(s)).map((s) => `<button class="chip-sugerencia" type="button" data-sugerencia="${s}">${s}</button>`).join('')}</div>`}
+        <div class="chips-sugerencia">${SUGERENCIAS.map((s) => `<button class="chip-sugerencia" type="button" data-sugerencia="${tr(s)}" data-tipo="${TIPO_SUGERENCIA[s] || ''}">${tr(s)}</button>`).join('')}</div>`}
       <form class="form-horario" data-accion="bloque">
         <input class="campo" name="nombre" maxlength="40" placeholder="${tr('Por ejemplo: Trabajo')}" aria-label="${tr('Nombre')}" required>
+        <label class="campo-linea">${tr('Es…')}
+          <select class="campo campo--mini" name="tipo">
+            ${TIPOS_BLOQUE.map((x) => `<option value="${x.id}">${x.emoji} ${tr(x.nombre)}</option>`).join('')}
+          </select>
+        </label>
         <fieldset class="dias-chips">
           <legend class="sr-only">${tr('Días')}</legend>
           ${DIAS_CORTOS.map((d, i) => `<label class="dia-chip"><input type="checkbox" name="dias" value="${i}" ${i < 5 ? 'checked' : ''}><span>${d}</span></label>`).join('')}
@@ -254,7 +277,7 @@ export default {
         const dias = [...f.querySelectorAll('[name="dias"]:checked')].map((x) => Number(x.value));
         if (!dias.length) { avisar('error', tr('Elige al menos un día.')); return; }
         if (!horasValidas(f.inicio.value, f.fin.value)) { avisar('error', tr('La hora de fin tiene que ser después de la de inicio.')); return; }
-        cambiar((d) => { d.horario.bloques.push({ id: nuevoId(), nombre, dias, inicio: f.inicio.value, fin: f.fin.value }); });
+        cambiar((d) => { d.horario.bloques.push({ id: nuevoId(), nombre, tipo: f.tipo.value, dias, inicio: f.inicio.value, fin: f.fin.value }); });
         avisar('ok', tr('Añadido: {x}.', { x: nombre }), '[data-accion="bloque"] [name="nombre"]');
       } else if (accion === 'puntual') {
         if (!horasValidas(f.inicio.value, f.fin.value)) { avisar('error', tr('La hora de fin tiene que ser después de la de inicio.')); return; }
@@ -279,9 +302,11 @@ export default {
       }
       const sugerencia = e.target.closest('[data-sugerencia]');
       if (sugerencia) {
-        const campo = lienzo.querySelector('[data-accion="bloque"] [name="nombre"]');
-        campo.value = sugerencia.dataset.sugerencia;
-        campo.focus();
+        const form = lienzo.querySelector('[data-accion="bloque"]');
+        form.nombre.value = sugerencia.dataset.sugerencia;
+        form.tipo.value = sugerencia.dataset.tipo || '';
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form.nombre.focus({ preventScroll: true });
       }
     });
 

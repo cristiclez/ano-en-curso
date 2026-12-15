@@ -2174,6 +2174,24 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .palabra { padding: 7px 12px; border: 1px solid var(--linea-fuerte); border-radius: 99px; background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
 .palabra:hover { border-color: var(--granate); }
 .palabra--puesta { background: var(--granate-suave); border-color: transparent; color: var(--granate-oscuro); }
+/* Ficha «Sobre ti» y «Sobre nosotros» */
+.ficha-form { display: grid; gap: 6px; justify-items: start; }
+.ficha-form .campo:not(.campo--fecha):not(.campo--corto) { width: 100%; max-width: 360px; }
+.ficha-form .campo-etiqueta { margin-top: 8px; }
+.ficha-form > .boton { margin-top: 12px; }
+.ficha-form__grupo { border: 0; margin: 0; padding: 0; display: flex; gap: 6px 18px; flex-wrap: wrap; align-items: center; }
+.ficha-form__grupo legend { padding: 0; margin-bottom: 4px; }
+.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.ficha { border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; background: var(--campo); }
+.ficha__nombre { font-family: var(--serif); font-size: 20px; color: var(--granate); margin: 0; }
+.ficha p { margin: 0; }
+.ficha small { color: var(--tinta-suave); }
+.frase-hoy__nota { font-size: 14px; line-height: 1.5; color: var(--tinta-suave); background: var(--amarillo); background: color-mix(in srgb, var(--amarillo) 45%, transparent); border-radius: 10px; padding: 8px 12px; margin: 6px 0 0; }
+.frase-fila__nota { margin-top: 4px; font-size: 13px; color: var(--tinta-suave); }
+.frase-fila__nota summary { cursor: pointer; }
+.frase-fila__nota p { margin: 4px 0 0; line-height: 1.45; }
+.fecha-esp__auto { color: var(--tinta-suave); font-size: 12px; white-space: nowrap; }
+.aviso-horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 /* Año del plan */
 .empezar-anio { margin-bottom: 20px; border-top: 3px solid var(--granate); display: grid; gap: 8px; }
 .empezar-anio p { margin: 0; }

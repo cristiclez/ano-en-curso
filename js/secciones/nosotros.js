@@ -20,11 +20,16 @@ import {
 import {
   hayNosotros, yoSoy, todosLosPlanes, planesDelDia, fechasDelDia, todasLasFechas, tocaFecha, aniosDe,
   proponerPlan, aceptarPlan, rechazarPlan, borrarPlan, anadirFecha, borrarFecha, alCambiarNosotros,
+  fichaPareja, idiomaComun, guardarIdiomaComun,
 } from '../nosotros.js';
+import {
+  fichaPropia, textoOcupacion, nombreLenguaMaterna, edad,
+} from '../perfil.js';
+import { IDIOMAS_COMUNES, nombreIdiomaComun } from '../tarjeta-pareja.js';
 import {
   miFraseDeHoy, suFraseDeHoy, fijarFrasesDeHoy, recomendar, marcarSabida, misFrases, frasesDeLaSemana, lunesDeHoy,
   paraRecomendar, loQueAprendo, loQueAprendeElOtro, cambiarLoQueAprendo, textoDe, significadoDe, frase,
-  hayFraseEl, puedeHablar, hablar, alLlegarVoces, LENGUAS,
+  hayFraseEl, puedeHablar, hablar, alLlegarVoces, LENGUAS, notaDe, aprendoPorLenguaMaterna,
 } from '../frases.js';
 import { TEMAS_FRASES } from '../frases-datos.js';
 
@@ -299,7 +304,9 @@ function htmlFechas() {
       <li class="fecha-esp">
         <span class="fecha-esp__emoji" aria-hidden="true">${tipo.emoji}</span>
         <span class="fecha-esp__texto"><strong>${esc(f.titulo)}</strong><small>${tipo.nombre} · ${texto}</small></span>
-        <button class="boton-icono" type="button" data-borrar-fecha="${f.id}" aria-label="${t('Borrar «{x}»', { x: esc(f.titulo) })}">${icono('cerrar')}</button>
+        ${f.auto
+          ? `<small class="fecha-esp__auto">${t('de vuestras fichas')}</small>`
+          : `<button class="boton-icono" type="button" data-borrar-fecha="${f.id}" aria-label="${t('Borrar «{x}»', { x: esc(f.titulo) })}">${icono('cerrar')}</button>`}
       </li>`;
   }).join('');
   return `
@@ -317,6 +324,44 @@ function htmlFechas() {
         <label class="campo-linea"><input type="checkbox" name="anual" checked> ${t('Se repite cada año')}</label>
         <button class="boton boton--suave" type="submit">${icono('mas')} ${t('Añadir fecha')}</button>
       </form>
+    </section>`;
+}
+
+// ---------- Sobre nosotros: las dos fichas y el idioma en que habláis ----------
+
+function htmlFicha(f, nombre, esMia) {
+  if (!f) {
+    return `<div class="ficha"><p class="ficha__nombre">${nombre}</p><small>${t('Aún no ha rellenado su ficha.')}</small></div>`;
+  }
+  const n = edad(f.cumple);
+  const cumple = f.cumple
+    ? `🎂 ${new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(desdeISO(f.cumple))}${n !== null ? ` · ${tn(n, '{n} año', '{n} años')}` : ''}` : '';
+  const lineas = [
+    cumple,
+    textoOcupacion(f) ? `💼 ${textoOcupacion(f)}` : '',
+    f.lengua ? `🗣 ${t('Lengua materna: {x}', { x: nombreLenguaMaterna(f.lengua) })}` : '',
+  ].filter(Boolean);
+  return `
+    <div class="ficha">
+      <p class="ficha__nombre">${esc(f.nombre || nombre)}</p>
+      ${lineas.length ? lineas.map((l) => `<p>${l}</p>`).join('') : `<small>${t('Sin datos todavía.')}</small>`}
+      ${esMia ? `<small><a href="#/ajustes">${t('Cambiar mi ficha')}</a></small>` : ''}
+    </div>`;
+}
+
+function htmlSobreNosotros() {
+  const comun = idiomaComun();
+  return `
+    <section class="tarjeta" aria-labelledby="titulo-sobre">
+      <h2 class="tarjeta__titulo" id="titulo-sobre">${t('Sobre nosotros')}</h2>
+      <div class="fichas">
+        ${htmlFicha(fichaPropia(), t('Yo'), true)}
+        ${htmlFicha(fichaPareja(), otro(), false)}
+      </div>
+      <p class="campo-etiqueta">${t('Entre nosotros hablamos en…')}</p>
+      <div class="filtros" role="group" aria-label="${t('Entre nosotros hablamos en…')}">
+        ${IDIOMAS_COMUNES.map((x) => `<button class="filtro" type="button" data-idioma-comun="${x.id}" aria-pressed="${x.id === comun}">${nombreIdiomaComun(x.id)}</button>`).join('')}
+      </div>
     </section>`;
 }
 
@@ -357,6 +402,7 @@ function htmlMiFrase() {
       <p class="frase-hoy__texto" lang="${LANG[lengua]}">${esc(textoDe(d.f, lengua))}</p>
       ${lengua === 'el' ? `<p class="frase-hoy__pron">${esc(d.f.pron)}</p>` : ''}
       <p class="frase-hoy__sentido">${esc(significadoDe(d.f, lengua))}</p>
+      ${notaDe(d.f, lengua) ? `<p class="frase-hoy__nota">💡 ${esc(notaDe(d.f, lengua))}</p>` : ''}
       <div class="frase-hoy__botones">
         ${botonEscuchar(d.f, lengua)}
         <button class="boton ${d.sabida ? '' : 'boton--suave'} boton--mini" type="button" data-sabida="${hoyISO()}" aria-pressed="${!!d.sabida}">${d.sabida ? `✓ ${t('Ya me la sé')}` : t('Ya me la sé')}</button>
@@ -409,10 +455,12 @@ function htmlElegirFrase() {
 }
 
 function filaFrase(x, lengua) {
+  const nota = notaDe(x.f, lengua);
   return `
     <li class="frase-fila">
       <span class="frase-fila__texto"><strong lang="${LANG[lengua]}">${esc(textoDe(x.f, lengua))}</strong>
-        <small>${lengua === 'el' ? `${esc(x.f.pron)} · ` : ''}${esc(significadoDe(x.f, lengua))}</small></span>
+        <small>${lengua === 'el' ? `${esc(x.f.pron)} · ` : ''}${esc(significadoDe(x.f, lengua))}</small>
+        ${nota ? `<details class="frase-fila__nota"><summary>💡 ${t('Por qué se dice así')}</summary><p>${esc(nota)}</p></details>` : ''}</span>
       ${x.sabida ? `<span class="frase-fila__ok" title="${t('Ya me la sé')}">✓</span>` : ''}
       ${botonEscuchar(x.f, lengua, true)}
     </li>`;
@@ -436,8 +484,11 @@ function htmlFrases() {
           <ul class="frases-lista">${mias.map((x) => filaFrase(x, lengua)).join('')}</ul>
         </details>` : ''}
       <div class="frases-ajuste">
-        <span>${t('Estoy aprendiendo:')}</span>
+        ${aprendoPorLenguaMaterna()
+          ? `<span>${t('Aprendes {lengua}, la lengua materna de {nombre}.', { lengua: t(NOMBRE_LENGUA[lengua]), nombre: otro() })}</span>`
+          : `<span>${t('Estoy aprendiendo:')}</span>
         ${LENGUAS.map((l) => `<button class="filtro" type="button" data-aprendo="${l}" aria-pressed="${l === lengua}">${t(NOMBRE_LENGUA[l])}</button>`).join('')}
+        <small>${t('Si los dos ponéis vuestra lengua materna en Ajustes → Sobre ti, se elige sola.')}</small>`}
         ${lengua === 'el' ? `<small>${t('Cómo leer la pronunciación: th suena como la z de «zapato», d como la d suave de «cada», j como una j suave, z como una s zumbona y la tilde marca el acento.')}</small>` : ''}
       </div>
     </section>`;
@@ -460,7 +511,8 @@ function html() {
       <div class="nosotros__calendario">${htmlMes()}</div>
       <div class="nosotros__dia">${htmlDia()}</div>
       <div class="nosotros__fechas">${htmlFechas()}</div>
-    </div>`;
+    </div>
+    ${htmlSobreNosotros()}`;
 }
 
 // ---------- Eventos ----------
@@ -547,6 +599,9 @@ export default {
         const error = await recomendar(b('[data-recomendar]').dataset.recomendar);
         if (!error) eligiendoFrase = false;
         resultado(error, t('¡Hecho! {nombre} verá tu frase en su app.', { nombre: nombrePareja() || t('tu pareja') }), '[data-elegir-frase]');
+      } else if (b('[data-idioma-comun]')) {
+        const x = b('[data-idioma-comun]').dataset.idiomaComun;
+        resultado(await guardarIdiomaComun(x), null, `[data-idioma-comun="${x}"]`);
       } else if (b('[data-aprendo]')) {
         const error = await cambiarLoQueAprendo(b('[data-aprendo]').dataset.aprendo);
         if (!error) await fijarFrasesDeHoy();

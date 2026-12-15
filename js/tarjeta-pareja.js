@@ -8,6 +8,20 @@ import { estadoCuenta, alCambiarCuenta } from './sync.js';
 import {
   estadoPareja, alCambiarPareja, generarCodigo, usarCodigo, cancelarCodigo, desenlazar, codigoBonito,
 } from './pareja.js';
+import { idiomaComun, guardarIdiomaComun, alCambiarNosotros } from './nosotros.js';
+
+// En qué idioma habláis entre vosotros (lo guardan los dos en el documento común).
+export const IDIOMAS_COMUNES = [{ id: 'es' }, { id: 'el' }, { id: 'en' }, { id: 'otro' }];
+export const nombreIdiomaComun = (id) => ({ es: 'Español', el: 'Ελληνικά', en: 'English' }[id] || t('Otro'));
+
+function elegirIdiomaComun() {
+  const comun = idiomaComun();
+  return `
+    <p class="campo-etiqueta">${t('Entre nosotros hablamos en…')}</p>
+    <div class="filtros" role="group" aria-label="${t('Entre nosotros hablamos en…')}">
+      ${IDIOMAS_COMUNES.map((x) => `<button class="filtro" type="button" data-idioma-comun="${x.id}" aria-pressed="${x.id === comun}">${nombreIdiomaComun(x.id)}</button>`).join('')}
+    </div>`;
+}
 
 let mensaje = null; // { tipo: 'ok' | 'error', texto }
 let ocupada = false;
@@ -85,6 +99,7 @@ function cuerpo() {
     ${estadoLinea('ok', t('Enlazada con {nombre}', { nombre: `<strong>${nombre}</strong>` }))}
     <p class="texto-suave">${t('En tu Planner verás cuándo está ocupado {nombre}, y {nombre} verá cuándo lo estás tú, durante las próximas seis semanas.', { nombre })}</p>
     ${queSeComparte()}
+    ${elegirIdiomaComun()}
     ${aviso}
     <div class="ajuste-botones">${quitar}</div>`;
 }
@@ -117,6 +132,7 @@ export function conectarTarjetaPareja(lienzo) {
 
   const dejar1 = alCambiarPareja(() => { if (!lienzo.isConnected) { dejar1(); return; } pintar(); });
   const dejar2 = alCambiarCuenta(() => { if (!lienzo.isConnected) { dejar2(); return; } pintar(); });
+  const dejar3 = alCambiarNosotros(() => { if (!lienzo.isConnected) { dejar3(); return; } pintar(); });
 
   lienzo.addEventListener('submit', async (e) => {
     if (e.target.dataset.accion !== 'usar-codigo') return;
@@ -130,6 +146,13 @@ export function conectarTarjetaPareja(lienzo) {
   });
 
   lienzo.addEventListener('click', async (e) => {
+    const comun = e.target.closest('#tarjeta-pareja [data-idioma-comun]');
+    if (comun) {
+      const error = await guardarIdiomaComun(comun.dataset.idiomaComun);
+      if (error) avisar('error', t(ERRORES[error] || ERRORES.error));
+      else { mensaje = null; pintar(`[data-idioma-comun="${comun.dataset.idiomaComun}"]`); }
+      return;
+    }
     if (e.target.closest('[data-generar-codigo]')) {
       ocupada = true;
       pintar();

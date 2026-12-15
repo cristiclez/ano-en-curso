@@ -5,6 +5,7 @@ import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
 import { anioPlan } from '../anio.js';
+import { LENGUAS_MATERNAS } from '../perfil.js';
 import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
@@ -81,14 +82,26 @@ function html() {
     <div class="ajustes">
       <section class="tarjeta">
         <h2 class="tarjeta__titulo">${t('Sobre ti')}</h2>
-        <form class="ajuste-fila" data-accion="nombre">
+        <form class="ficha-form" data-accion="nombre">
           <label class="campo-etiqueta" for="ajuste-nombre">${t('¿Cómo quieres que te llame?')}</label>
-          <div class="ajuste-fila__control">
-            <input class="campo" id="ajuste-nombre" name="nombre" maxlength="40" autocomplete="given-name"
-              value="${esc(d.perfil.nombre)}" placeholder="${t('Tu nombre')}">
-            <button class="boton" type="submit">${t('Guardar')}</button>
-          </div>
-          <p class="nota-pie">${t('Sale en el saludo de Inicio y abajo en el menú.')}</p>
+          <input class="campo" id="ajuste-nombre" name="nombre" maxlength="40" autocomplete="given-name"
+            value="${esc(d.perfil.nombre)}" placeholder="${t('Tu nombre')}">
+          <label class="campo-etiqueta" for="ajuste-cumple">${t('Tu cumpleaños')}</label>
+          <input class="campo campo--fecha" id="ajuste-cumple" name="cumple" type="date" value="${esc(d.perfil.cumple || '')}" autocomplete="bday">
+          <fieldset class="ficha-form__grupo">
+            <legend class="campo-etiqueta">${t('Ahora mismo…')}</legend>
+            <label class="campo-linea"><input type="checkbox" name="trabaja" ${d.perfil.trabaja ? 'checked' : ''}> ${t('Trabajo')}</label>
+            <label class="campo-linea"><input type="checkbox" name="estudia" ${d.perfil.estudia ? 'checked' : ''}> ${t('Estudio')}</label>
+          </fieldset>
+          <label class="campo-etiqueta" for="ajuste-lengua">${t('Tu lengua materna')}</label>
+          <select class="campo campo--corto" id="ajuste-lengua" name="lengua">
+            <option value="">—</option>
+            ${LENGUAS_MATERNAS.map((l) => `<option value="${l.id}" ${l.id === d.perfil.lengua ? 'selected' : ''}>${l.nombre}</option>`).join('')}
+          </select>
+          <button class="boton" type="submit">${t('Guardar')}</button>
+          <p class="nota-pie">${t('Tu nombre sale en el saludo de Inicio. Si tienes pareja enlazada, verá esta ficha en Nosotros, vuestros cumpleaños saldrán como fechas especiales y cada uno aprenderá la lengua materna del otro.')}</p>
+          ${(d.perfil.trabaja || d.perfil.estudia) && !(d.horario?.bloques || []).length
+            ? `<p class="aviso aviso--ok">${t('¿Añades tus horas de trabajo o clases en <a href="#/horario">Mi horario</a>? Así el organizador no te pondrá tareas encima.')}</p>` : ''}
         </form>
       </section>
 
@@ -212,9 +225,16 @@ export default {
 
       if (e.target.dataset.accion !== 'nombre') return;
       e.preventDefault();
-      const nombre = e.target.nombre.value.trim();
-      cambiar((d) => { d.perfil.nombre = nombre; });
-      avisar('ok', nombre ? t('¡Hecho! Te llamaré {nombre}.', { nombre }) : t('Nombre borrado.'), '#ajuste-nombre');
+      const f = e.target;
+      const nombre = f.nombre.value.trim();
+      cambiar((d) => {
+        d.perfil.nombre = nombre;
+        d.perfil.cumple = f.cumple.value || '';
+        d.perfil.trabaja = f.trabaja.checked;
+        d.perfil.estudia = f.estudia.checked;
+        d.perfil.lengua = f.lengua.value;
+      });
+      avisar('ok', nombre ? t('¡Guardado, {nombre}!', { nombre }) : t('Guardado.'), '#ajuste-nombre');
     });
 
     lienzo.addEventListener('click', async (e) => {

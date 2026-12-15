@@ -6,7 +6,8 @@
 //  sincronizar el portátil y el móvil, sin tocar las secciones.
 //
 //  Forma de los datos:
-//    perfil:            { nombre, idioma? }   idioma: 'es' | 'en' | 'el' (si falta, el del dispositivo)
+//    perfil:            { nombre, idioma?, cumple?, trabaja?, estudia?, lengua? }   idioma: 'es' | 'en' | 'el' (si falta, el del dispositivo);
+//                       el resto es la ficha «Sobre ti» (ver js/perfil.js)
 //    tareas:            { 'AAAA-MM-DD': [ { id, texto, hecha,
 //                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),
 //                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),
@@ -15,7 +16,7 @@
 //    revisiones:        { 'AAAA-MM-DD' (lunes): { animo: 1-5, mejor, aprendi, siguiente } }
 //    repetidas:         [ reglas de las tareas que se repiten ] (forma en js/repetidas.js)
 //    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
-//                         bloques: [ { id, nombre, dias: [0-6], inicio, fin } ]   ocupaciones fijas,
+//                         bloques: [ { id, nombre, tipo?: 'trabajo'|'estudio'|'', dias: [0-6], inicio, fin } ]   ocupaciones fijas,
 //                         puntuales: [ { id, nombre, fecha, inicio, fin } ]       citas sueltas,
 //                         excepciones: [ { id, nombre, desde, hasta, modo: 'nada'|'libre' } ],
 //                         descanso: minutos entre tareas }

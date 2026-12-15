@@ -13,7 +13,10 @@
 //      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } },
 //      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' },   (lo decide la pareja)
 //      frases: { 'uidAprendiz_AAAA-MM-DD': { frase: 'dia-3', fecha, por: uid | 'app', sabida } },   (js/frases.js)
-//      idiomas: { uid: 'el' | 'es' } }   (el idioma que aprende cada uno)
+//      idiomas: { uid: 'el' | 'es' },   (el idioma que aprende cada uno, si lo eligió a mano)
+//      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua } },   (js/perfil.js; cada uno sube la suya)
+//      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' } }   (en qué idioma habláis entre vosotros)
+//  Los cumpleaños de las fichas salen solos como fechas especiales (no se guardan en `fechas`).
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
 //
@@ -26,6 +29,8 @@
 // =========================================================
 
 import { datos, alCambiar, nuevoId } from './store.js';
+import { t } from './i18n.js';
+import { fichaPropia } from './perfil.js';
 
 const CLAVE_CACHE = 'ano-en-curso:nosotros';
 
@@ -66,13 +71,15 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
   cache.validaciones ||= {};
   cache.frases ||= {};
   cache.idiomas ||= {};
+  cache.fichas ||= {};
+  cache.acuerdos ||= {};
   return cache;
 }
 
@@ -89,7 +96,22 @@ export const planesDelDia = (iso, { soloAceptados = false } = {}) => todosLosPla
 export const planesOcupados = (iso) => planesDelDia(iso, { soloAceptados: true })
   .map((p) => ({ nombre: `♥ ${p.titulo}`, inicio: p.inicio, fin: p.fin, tipo: 'plan' }));
 
-export const todasLasFechas = () => Object.values(actual().fechas);
+// Las fechas guardadas y los cumpleaños de las fichas (el mío, aunque no haya pareja).
+function cumpleanos() {
+  const p = par();
+  const lista = [];
+  const mio = fichaPropia();
+  if (mio.cumple) lista.push({ id: 'cumple-yo', titulo: t('Tu cumpleaños'), fecha: mio.cumple, tipo: 'cumple', anual: true, auto: true });
+  const suya = p ? actual().fichas[p.otro] : null;
+  if (suya?.cumple) {
+    lista.push({
+      id: 'cumple-pareja', titulo: t('Cumpleaños de {nombre}', { nombre: suya.nombre || datos().pareja?.nombre || '' }),
+      fecha: suya.cumple, tipo: 'cumple', anual: true, auto: true,
+    });
+  }
+  return lista;
+}
+export const todasLasFechas = () => [...cumpleanos(), ...Object.values(actual().fechas)];
 
 // ¿Cae esta fecha especial en el día iso? (las anuales, cada año desde la primera)
 export function tocaFecha(f, iso) {
@@ -166,6 +188,24 @@ export const idiomasQueAprenden = () => actual().idiomas;
 export const otroEs = () => par()?.otro || '';
 export const guardarFrase = (clave, valor) => escribir('frases', clave, valor);
 export const guardarIdiomaQueAprendo = (lengua) => escribir('idiomas', yoSoy(), lengua);
+// Las fichas «Sobre ti» de los dos y el idioma en que habláis.
+export const fichaDe = (uid) => actual().fichas[uid] || null;
+export const fichaPareja = () => (par() ? fichaDe(par().otro) : null);
+export const idiomaComun = () => actual().acuerdos.idioma || '';
+export const guardarIdiomaComun = (lengua) => escribir('acuerdos', 'idioma', lengua);
+
+// Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
+let subiendo = null;
+function subirFicha() {
+  clearTimeout(subiendo);
+  subiendo = setTimeout(() => {
+    const p = par();
+    if (!p || !nube || escuchando !== p.id) return;
+    const mia = fichaPropia();
+    if (JSON.stringify(actual().fichas[p.yo] || null) === JSON.stringify(mia)) return;
+    escribir('fichas', p.yo, mia);
+  }, 1500);
+}
 
 // ---------- Escuchar ----------
 
@@ -182,8 +222,9 @@ function vigilar() {
     cache = {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
-      frases: doc?.frases || {}, idiomas: doc?.idiomas || {},
+      frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
     };
+    subirFicha();
     guardarCache();
     avisar();
   }, (error) => console.warn('No se han podido leer los planes juntos', error));
@@ -202,4 +243,4 @@ export function usarNubeNosotros(nueva) {
 }
 
 // Si se enlaza o se deshace el enlace, se escucha lo que toque.
-alCambiar(() => vigilar());
+alCambiar(() => { vigilar(); subirFicha(); });
