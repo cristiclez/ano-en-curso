@@ -2126,6 +2126,7 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .color-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--granate); }
 .color-muestra:focus-visible { outline: 2px solid var(--granate); outline-offset: 3px; }
 .tarjeta--monigote .boton--suave { justify-self: start; }
+.monigote-grupos { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
 
 .cal__iconos { display: inline-flex; align-items: center; gap: 1px; }
 .cal__iconos .monigote { margin-top: -3px; }

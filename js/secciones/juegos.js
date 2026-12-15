@@ -13,7 +13,7 @@ import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import {
   JUEGOS, juegoDelDia, retoLogica, partida, cambiarPartida, puntosDe, calculoTerminado, SEGUNDOS_CALCULO,
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
-  miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, ponerAlDia,
+  miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, MONIGOTE_POR_DEFECTO, ponerAlDia,
   escaleraSVG, figurasSVG, escalonDe,
   acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara, dudasDeMiPareja,
 } from '../juegos.js';
@@ -28,6 +28,7 @@ let seleccion = { a: null, op: null }; // número del día: ficha y operación e
 let aviso = '';                          // mensaje corto del número del día
 let editandoMonigote = false;
 let borradorMonigote = null;
+let grupoMonigote = 'pelo';               // pestaña abierta del editor del monigote
 let vistos = {};                         // escalón que se ve de cada monigote (para animar la subida)
 let animacion = 0;
 
@@ -497,11 +498,38 @@ function htmlMarcador(iso) {
 
 // ---------- Monigote ----------
 
-const ETIQUETAS_OPCION = { piel: 'Piel', color: 'Ropa', pelo: 'Pelo', colorPelo: 'Color de pelo', cara: 'Cara', accesorio: 'Accesorio' };
+const ETIQUETAS_OPCION = {
+  piel: 'Piel', color: 'Color de la ropa', pelo: 'Peinado', colorPelo: 'Color de pelo', cara: 'Expresión', ojos: 'Ojos',
+  cejas: 'Cejas', mejillas: 'Mejillas', barba: 'Bigote o barba', prenda: 'Prenda', estampado: 'Estampado',
+  abajo: 'Pantalón o falda', zapatos: 'Zapatos', accesorio: 'Accesorio', mascota: 'Mascota',
+};
 const NOMBRES_OPCION = {
-  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', ninguno: 'Sin pelo' },
+  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', ninguno: 'Sin pelo' },
   cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila' },
-  accesorio: { nada: 'Nada', gafas: 'Gafas', gorro: 'Gorro', pajarita: 'Pajarita', flor: 'Flor' },
+  ojos: { redondos: 'Redondos', grandes: 'Grandes', puntitos: 'Puntitos', pestanas: 'Con pestañas' },
+  cejas: { nada: 'Sin cejas', finas: 'Finas', gruesas: 'Gruesas' },
+  mejillas: { nada: 'Nada', coloretes: 'Coloretes', pecas: 'Pecas', 'las-dos': 'Coloretes y pecas' },
+  barba: { nada: 'Nada', bigote: 'Bigote', perilla: 'Perilla', barba: 'Barba' },
+  prenda: { camiseta: 'Camiseta', jersey: 'Jersey', vestido: 'Vestido' },
+  estampado: { liso: 'Liso', rayas: 'Rayas', lunares: 'Lunares' },
+  abajo: { pantalon: 'Pantalón', corto: 'Pantalón corto', falda: 'Falda' },
+  zapatos: { ninguno: 'Sin zapatos' },
+  accesorio: { nada: 'Nada', gafas: 'Gafas', gorro: 'Gorro', pajarita: 'Pajarita', flor: 'Flor', pendientes: 'Pendientes de oro', bufanda: 'Bufanda', 'corona-flores': 'Corona de flores', auriculares: 'Auriculares' },
+  mascota: { nada: 'Ninguna', gato: 'Gato', perro: 'Perro', pollito: 'Pollito', conejo: 'Conejo' },
+};
+// Las opciones van en pestañas, para que el editor no sea eterno en el móvil.
+const GRUPOS_MONIGOTE = [
+  { id: 'pelo', nombre: 'Pelo', claves: ['pelo', 'colorPelo'] },
+  { id: 'cara', nombre: 'Cara', claves: ['piel', 'cara', 'ojos', 'cejas', 'mejillas', 'barba'] },
+  { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'abajo', 'zapatos'] },
+  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'mascota'] },
+];
+// Las opciones de color se pintan como círculos.
+const COLOR_OPCION = {
+  piel: (v) => v,
+  color: (v) => `var(--${v}-fuerte)`,
+  colorPelo: (v) => v,
+  zapatos: (v) => (v === 'ninguno' ? null : v),
 };
 
 function htmlMonigote() {
@@ -514,21 +542,27 @@ function htmlMonigote() {
         <button class="boton boton--suave" type="button" data-editar-monigote>${icono('lapiz')} ${t('Diseñar mi monigote')}</button>
       </section>`;
   }
-  const muestras = (clave, valores, pintarValor) => `
+  const valorActual = (clave) => m[clave] ?? MONIGOTE_POR_DEFECTO[clave];
+  const muestras = (clave) => `
     <div class="monigote-opcion" role="group" aria-label="${t(ETIQUETAS_OPCION[clave])}">
       <span class="monigote-opcion__nombre">${t(ETIQUETAS_OPCION[clave])}</span>
-      <div class="monigote-opcion__valores">${valores.map((v) => `<button type="button" class="${pintarValor ? 'color-muestra' : 'filtro'}" data-monigote="${clave}" data-valor="${v}" aria-pressed="${m[clave] === v}" ${pintarValor ? `style="background:${pintarValor(v)}" aria-label="${v}"` : ''}>${pintarValor ? '' : t(NOMBRES_OPCION[clave][v])}</button>`).join('')}</div>
+      <div class="monigote-opcion__valores">${OPCIONES_MONIGOTE[clave].map((v) => {
+        const fondo = COLOR_OPCION[clave]?.(v);
+        const pulsado = `aria-pressed="${valorActual(clave) === v}"`;
+        return fondo
+          ? `<button type="button" class="color-muestra" data-monigote="${clave}" data-valor="${v}" ${pulsado} style="background:${fondo}" aria-label="${t(ETIQUETAS_OPCION[clave])} ${OPCIONES_MONIGOTE[clave].indexOf(v) + 1}"></button>`
+          : `<button type="button" class="filtro" data-monigote="${clave}" data-valor="${v}" ${pulsado}>${t(NOMBRES_OPCION[clave][v])}</button>`;
+      }).join('')}</div>
     </div>`;
+  const grupo = GRUPOS_MONIGOTE.find((g) => g.id === grupoMonigote) || GRUPOS_MONIGOTE[0];
   return `
     <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
       <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
       <div class="monigote-vista">${monigoteSVG(m, { tam: 130, titulo: t('Mi monigote') })}</div>
-      ${muestras('piel', OPCIONES_MONIGOTE.piel, (v) => v)}
-      ${muestras('color', OPCIONES_MONIGOTE.color, (v) => `var(--${v}-fuerte)`)}
-      ${muestras('pelo', OPCIONES_MONIGOTE.pelo)}
-      ${muestras('colorPelo', OPCIONES_MONIGOTE.colorPelo, (v) => v)}
-      ${muestras('cara', OPCIONES_MONIGOTE.cara)}
-      ${muestras('accesorio', OPCIONES_MONIGOTE.accesorio)}
+      <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres cambiar')}">
+        ${GRUPOS_MONIGOTE.map((g) => `<button type="button" class="filtro" data-grupo-monigote="${g.id}" aria-pressed="${g.id === grupo.id}">${t(g.nombre)}</button>`).join('')}
+      </div>
+      ${grupo.claves.map(muestras).join('')}
       <div class="ajuste-botones">
         <button class="boton" type="button" data-guardar-monigote>${t('Guardar')}</button>
         <button class="boton boton--suave" type="button" data-cancelar-monigote>${t('Cancelar')}</button>
@@ -763,6 +797,9 @@ export default {
         editandoMonigote = true;
         borradorMonigote = miMonigote();
         pintar('[data-monigote]');
+      } else if (b('[data-grupo-monigote]')) {
+        grupoMonigote = b('[data-grupo-monigote]').dataset.grupoMonigote;
+        pintar(`[data-grupo-monigote="${grupoMonigote}"]`);
       } else if (b('[data-monigote]')) {
         const x = b('[data-monigote]');
         borradorMonigote = { ...borradorMonigote, [x.dataset.monigote]: x.dataset.valor };

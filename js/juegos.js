@@ -391,12 +391,32 @@ export const lunesDe = (iso) => aISO(inicioSemana(desdeISO(iso)));
 export const OPCIONES_MONIGOTE = {
   piel: ['#F6DCC5', '#E8B993', '#C68B62', '#8D5A3B'],
   color: ['rosa', 'azul', 'verde', 'amarillo', 'lila', 'melocoton'],
-  pelo: ['corto', 'largo', 'mono', 'rizos', 'ninguno'],
-  colorPelo: ['#5A3B2B', '#2A2124', '#D9B45A', '#B5562F', '#9C9C9C'],
+  pelo: ['corto', 'largo', 'mono', 'rizos', 'coleta', 'flequillo', 'trenzas', 'cresta', 'ninguno'],
+  colorPelo: ['#5A3B2B', '#2A2124', '#D9B45A', '#B5562F', '#9C9C9C', '#EDE8E0', '#E58FB0', '#6FA0D8', '#9B7FCB'],
   cara: ['sonrisa', 'guino', 'sorpresa', 'tranquila'],
-  accesorio: ['nada', 'gafas', 'gorro', 'pajarita', 'flor'],
+  ojos: ['redondos', 'grandes', 'puntitos', 'pestanas'],
+  cejas: ['nada', 'finas', 'gruesas'],
+  mejillas: ['nada', 'coloretes', 'pecas', 'las-dos'],
+  barba: ['nada', 'bigote', 'perilla', 'barba'],
+  prenda: ['camiseta', 'jersey', 'vestido'],
+  estampado: ['liso', 'rayas', 'lunares'],
+  abajo: ['pantalon', 'corto', 'falda'],
+  zapatos: ['ninguno', '#2A2124', '#F4F0EA', '#7A2638', '#6FA9C6', '#E9C46A'],
+  accesorio: ['nada', 'gafas', 'gorro', 'pajarita', 'flor', 'pendientes', 'bufanda', 'corona-flores', 'auriculares'],
+  mascota: ['nada', 'gato', 'perro', 'pollito', 'conejo'],
 };
-export const MONIGOTE_POR_DEFECTO = { piel: '#F6DCC5', color: 'rosa', pelo: 'largo', colorPelo: '#5A3B2B', cara: 'sonrisa', accesorio: 'nada' };
+// Lo nuevo tiene valores por defecto que dejan igual los monigotes ya guardados.
+export const MONIGOTE_POR_DEFECTO = {
+  piel: '#F6DCC5', color: 'rosa', pelo: 'largo', colorPelo: '#5A3B2B', cara: 'sonrisa', accesorio: 'nada',
+  ojos: 'redondos', cejas: 'nada', mejillas: 'nada', barba: 'nada', prenda: 'camiseta', estampado: 'liso',
+  abajo: 'pantalon', zapatos: 'ninguno', mascota: 'nada',
+};
+// Solo valores de las listas cerradas; lo demás, por defecto.
+export function monigoteValido(m) {
+  const x = {};
+  for (const [k, lista] of Object.entries(OPCIONES_MONIGOTE)) x[k] = lista.includes(m?.[k]) ? m[k] : MONIGOTE_POR_DEFECTO[k];
+  return x;
+}
 
 export const miMonigote = () => ({ ...MONIGOTE_POR_DEFECTO, ...(datos().juegos?.monigote || {}) });
 export const suMonigote = () => {
@@ -448,53 +468,113 @@ function lienzoIso(A) {
 }
 
 // Los cubitos del monigote, en unidades de cubito. Solo valores de listas cerradas.
-function cubitosMonigote(m, { corona = false, soloCabeza = false } = {}) {
-  const x = { ...MONIGOTE_POR_DEFECTO, ...m };
-  const piel = OPCIONES_MONIGOTE.piel.includes(x.piel) ? x.piel : MONIGOTE_POR_DEFECTO.piel;
-  const pelo = OPCIONES_MONIGOTE.colorPelo.includes(x.colorPelo) ? x.colorPelo : MONIGOTE_POR_DEFECTO.colorPelo;
+// Cuerpo: x de 0 a 2, y de 0 (atrás) a 1 (frente); piernas z 0-1, tronco 2-3, cabeza 4-5, pelo 6.
+function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true } = {}) {
+  const x = monigoteValido(m);
+  const piel = x.piel; const pelo = x.colorPelo;
   const ropa = ROPA[x.color] || ROPA.rosa;
-  const tipoPelo = OPCIONES_MONIGOTE.pelo.includes(x.pelo) ? x.pelo : 'corto';
+  const tipoPelo = x.pelo;
   const L = [];
-  const V = (dx, dy, dz, c, extra = {}) => L.push({ dx, dy, dz, s: 1, c, ...extra });
+  const V = (dx, dy, dz, c, extra = {}) => { const v = { dx, dy, dz, s: 1, c, marcas: [], ...extra }; L.push(v); return v; };
+  const C = (dx, dy, dz, s, c) => L.push({ dx, dy, dz, s, c, marcas: [] }); // cubito de otro tamaño
+  const en = (dx, dy, dz) => L.find((c) => c.dx === dx && c.dy === dy && c.dz === dz && c.s === 1);
+  const marcar = (dx, dy, dz, ...ms) => { const c = en(dx, dy, dz); if (c) c.marcas.push(...ms); };
 
   if (!soloCabeza) {
+    const pierna = sombra(ropa, 0.72);
+    const vestido = x.prenda === 'vestido';
+    const falda = vestido || x.abajo === 'falda';
+    const corto = !vestido && x.abajo === 'corto';
     for (const dy of [0, 1]) {
-      for (const dx of [0, 2]) for (const dz of [0, 1]) V(dx, dy, dz, sombra(ropa, 0.72));
+      // Piernas (z 0) y caderas (z 1). Con falda o vestido, la fila z 1 va entera.
+      for (const dx of [0, 2]) V(dx, dy, 0, x.zapatos !== 'ninguno' ? x.zapatos : (falda || corto ? piel : pierna));
+      if (falda) for (let dx = 0; dx < 3; dx += 1) V(dx, dy, 1, vestido ? ropa : pierna);
+      else for (const dx of [0, 2]) V(dx, dy, 1, pierna);
       for (let dx = 0; dx < 3; dx += 1) for (const dz of [2, 3]) V(dx, dy, dz, ropa);
     }
-    for (const dx of [-1, 3]) { V(dx, 1, 3, ropa); V(dx, 1, 2, piel); }
-    if (x.accesorio === 'pajarita') {
-      L.find((c) => c.dx === 1 && c.dy === 1 && c.dz === 3).marcas = [{ u0: 0.05, u1: 0.95, v0: 0.55, v1: 0.95, fill: '#7A2638' }];
+    // Brazos: camiseta y vestido con manga corta; jersey con manga larga y la mano pequeña debajo.
+    for (const dx of [-1, 3]) {
+      V(dx, 1, 3, ropa);
+      if (x.prenda === 'jersey') { V(dx, 1, 2, ropa); C(dx + 0.2, 1.2, 1.4, 0.6, piel); } else V(dx, 1, 2, piel);
+    }
+    // Estampado en la parte de delante del tronco (y del vestido)
+    const claro = 'rgba(255,255,255,.55)';
+    const filas = x.prenda === 'vestido' ? [1, 2, 3] : [2, 3];
+    for (let dx = 0; dx < 3; dx += 1) {
+      for (const dz of filas) {
+        if (x.estampado === 'rayas') marcar(dx, 1, dz, { u0: 0, u1: 1, v0: 0.3, v1: 0.55, fill: claro });
+        if (x.estampado === 'lunares') marcar(dx, 1, dz, { u0: (dx + dz) % 2 ? 0.15 : 0.55, u1: (dx + dz) % 2 ? 0.4 : 0.8, v0: 0.3, v1: 0.6, fill: claro });
+      }
+    }
+    if (x.prenda === 'jersey') for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.82, v1: 1, fill: sombra(ropa, 0.8) });
+    if (x.accesorio === 'pajarita') marcar(1, 1, 3, { u0: 0.05, u1: 0.95, v0: 0.55, v1: 0.95, fill: '#7A2638' });
+    if (x.accesorio === 'bufanda') {
+      for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: '#B5404F' });
+      for (const dx of [-1, 3]) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: '#B5404F' });
+      C(0.15, 1.05, 2.1, 0.45, '#B5404F'); C(0.15, 1.05, 2.55, 0.45, '#B5404F');
     }
   }
 
   // Cara (en la cara de frente de los cubitos de la cabeza)
-  const ojo = { u0: 0.32, u1: 0.68, v0: 0.25, v1: 0.75 };
+  const formaOjo = {
+    redondos: { u0: 0.32, u1: 0.68, v0: 0.25, v1: 0.75 },
+    grandes: { u0: 0.22, u1: 0.78, v0: 0.18, v1: 0.82 },
+    puntitos: { u0: 0.4, u1: 0.6, v0: 0.38, v1: 0.6 },
+    pestanas: { u0: 0.32, u1: 0.68, v0: 0.25, v1: 0.7 },
+  }[x.ojos];
   const cerrado = { u0: 0.2, u1: 0.8, v0: 0.42, v1: 0.56 };
-  const cara = OPCIONES_MONIGOTE.cara.includes(x.cara) ? x.cara : 'sonrisa';
-  let ojoIzq = cara === 'guino' || cara === 'tranquila' ? cerrado : ojo;
-  let ojoDer = cara === 'tranquila' ? cerrado : ojo;
+  const cara = x.cara;
+  const ojoIzq = cara === 'guino' || cara === 'tranquila' ? cerrado : formaOjo;
+  const ojoDer = cara === 'tranquila' ? cerrado : formaOjo;
   const boca = { sonrisa: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 }, guino: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 },
     sorpresa: { u0: 0.3, u1: 0.7, v0: 0.3, v1: 0.8 }, tranquila: { u0: 0.3, u1: 0.7, v0: 0.58, v1: 0.7 } }[cara];
   const gafas = x.accesorio === 'gafas';
-  const marcasOjo = (o) => (gafas
-    ? [{ u0: 0.08, u1: 0.92, v0: 0.15, v1: 0.85, fill: 'rgba(255,255,255,.45)', borde: TINTA }, { ...o, u0: 0.38, u1: 0.62 }]
-    : [o]);
+  const marcasOjo = (o, lado) => {
+    const ms = [];
+    if (gafas) ms.push({ u0: 0.08, u1: 0.92, v0: 0.12, v1: 0.85, fill: 'rgba(255,255,255,.45)', borde: TINTA });
+    ms.push(gafas ? { ...o, u0: Math.max(o.u0, 0.36), u1: Math.min(o.u1, 0.64) } : o);
+    if (x.ojos === 'pestanas' && o !== cerrado) ms.push(lado === 'izq' ? { u0: 0.12, u1: 0.32, v0: 0.62, v1: 0.74 } : { u0: 0.68, u1: 0.88, v0: 0.62, v1: 0.74 });
+    if (x.ojos === 'grandes' && o !== cerrado) ms.push({ u0: 0.5, u1: 0.66, v0: 0.55, v1: 0.72, fill: '#FFFFFF' });
+    if (x.cejas !== 'nada') ms.push({ u0: 0.22, u1: 0.78, v0: 0.86, v1: x.cejas === 'gruesas' ? 1 : 0.94, fill: x.cejas === 'gruesas' ? pelo : TINTA });
+    return ms;
+  };
+  const rosado = 'rgba(229,120,140,.55)';
+  const marcasMejilla = () => {
+    const ms = [];
+    if (x.mejillas === 'coloretes' || x.mejillas === 'las-dos') ms.push({ u0: 0.25, u1: 0.8, v0: 0.6, v1: 0.85, fill: rosado });
+    if (x.mejillas === 'pecas' || x.mejillas === 'las-dos') {
+      ms.push({ u0: 0.3, u1: 0.4, v0: 0.72, v1: 0.8, fill: '#9A5A3C' }, { u0: 0.5, u1: 0.6, v0: 0.78, v1: 0.86, fill: '#9A5A3C' }, { u0: 0.62, u1: 0.72, v0: 0.66, v1: 0.74, fill: '#9A5A3C' });
+    }
+    return ms;
+  };
 
-  const conPeloAtras = tipoPelo !== 'ninguno';
+  const conPeloAtras = !['ninguno', 'cresta'].includes(tipoPelo);
+  const peloLargoAtras = ['largo', 'trenzas'].includes(tipoPelo);
   for (const dy of [0, 1]) {
     for (let dx = 0; dx < 3; dx += 1) {
       for (const dz of [4, 5]) {
-        const atras = dy === 0 && conPeloAtras && (dz === 5 || tipoPelo === 'largo');
+        const atras = dy === 0 && conPeloAtras && (dz === 5 || peloLargoAtras);
         let marcas = [];
-        if (dy === 1 && dz === 5 && dx === 0) marcas = marcasOjo(ojoIzq);
-        if (dy === 1 && dz === 5 && dx === 2) marcas = marcasOjo(ojoDer);
+        if (dy === 1 && dz === 5 && dx === 0) marcas = marcasOjo(ojoIzq, 'izq');
+        if (dy === 1 && dz === 5 && dx === 2) marcas = marcasOjo(ojoDer, 'der');
         if (dy === 1 && dz === 5 && dx === 1 && gafas) marcas = [{ u0: 0, u1: 1, v0: 0.48, v1: 0.58 }];
-        if (dy === 1 && dz === 4 && dx === 1) marcas = [boca];
+        if (dy === 1 && dz === 5 && tipoPelo === 'flequillo') marcas = [{ u0: 0, u1: 1, v0: dx === 1 ? 0.7 : 0.84, v1: 1, fill: pelo }, ...marcas];
+        if (dy === 1 && dz === 4 && dx !== 1) {
+          marcas = marcasMejilla();
+          if (x.barba === 'barba') marcas.unshift({ u0: dx === 0 ? 0 : 0.35, u1: dx === 0 ? 0.65 : 1, v0: 0, v1: 0.55, fill: pelo });
+        }
+        if (dy === 1 && dz === 4 && dx === 1) {
+          marcas = [];
+          if (x.barba === 'barba') marcas.push({ u0: 0, u1: 1, v0: 0, v1: 0.5, fill: pelo });
+          if (x.barba === 'perilla') marcas.push({ u0: 0.32, u1: 0.68, v0: 0.05, v1: 0.42, fill: pelo });
+          marcas.push(boca);
+          if (x.barba === 'bigote') marcas.push({ u0: 0.12, u1: 0.88, v0: 0.76, v1: 0.92, fill: pelo });
+        }
         V(dx, dy, dz, atras ? pelo : piel, { marcas });
       }
       // Lo de arriba de la cabeza: gorro, pelo o la propia cabeza
       if (x.accesorio === 'gorro') V(dx, dy, 6, '#7A2638');
+      else if (tipoPelo === 'cresta') { if (dx === 1) V(dx, dy, 6, pelo); }
       else if (tipoPelo !== 'ninguno') V(dx, dy, 6, pelo);
     }
   }
@@ -502,11 +582,53 @@ function cubitosMonigote(m, { corona = false, soloCabeza = false } = {}) {
   if (tipoPelo === 'rizos' && x.accesorio !== 'gorro') for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]]) V(dx, dy, 7, pelo);
   if (tipoPelo === 'rizos') for (const dx of [-1, 3]) V(dx, 0, 5, pelo);
   if (tipoPelo === 'mono') V(1, 0, 7, pelo);
-  if (x.accesorio === 'gorro') { for (let dx = 0; dx < 3; dx += 1) V(dx, 2, 6, '#5E1B2A'); L.push({ dx: 1.2, dy: 0.5, dz: 7, s: 0.6, c: '#5E1B2A' }); }
-  if (x.accesorio === 'flor') { L.push({ dx: 2.4, dy: 1.2, dz: 6.1, s: 0.7, c: '#E59AAE' }); L.push({ dx: 2.55, dy: 1.35, dz: 6.75, s: 0.4, c: ORO }); }
-  if (corona) for (const [dx, dy] of [[0, 0], [2, 0], [0, 1], [2, 1]]) V(dx, dy, 7 + (tipoPelo === 'rizos' || tipoPelo === 'mono' ? 1 : 0), ORO);
+  if (tipoPelo === 'coleta') { V(3, 0, 5, pelo); C(3.15, 0.15, 4.25, 0.7, pelo); C(3.25, 0.25, 3.7, 0.5, pelo); C(3.3, 0.3, 3.25, 0.4, pelo); }
+  if (tipoPelo === 'trenzas') for (const bx of [-0.55, 3.05]) for (const bz of [3.9, 3.4, 2.9]) C(bx, 0.85, bz, 0.5, pelo);
+  if (tipoPelo === 'cresta' && x.accesorio !== 'gorro') { V(1, 0, 7, pelo); V(1, 1, 7, pelo); }
+  if (x.accesorio === 'gorro') { for (let dx = 0; dx < 3; dx += 1) V(dx, 2, 6, '#5E1B2A'); L.push({ dx: 1.2, dy: 0.5, dz: 7, s: 0.6, c: '#5E1B2A', marcas: [] }); }
+  if (x.accesorio === 'flor') { C(2.4, 1.2, 6.1, 0.7, '#E59AAE'); C(2.55, 1.35, 6.75, 0.4, ORO); }
+
+  // Altura de lo de arriba de la cabeza, para coronas y auriculares
+  const tope = 7 + (['rizos', 'mono', 'cresta'].includes(tipoPelo) ? 1 : 0);
+  if (x.accesorio === 'pendientes') { C(3.02, 1.15, 3.95, 0.3, ORO); C(-0.32, 1.15, 3.95, 0.3, ORO); }
+  if (x.accesorio === 'corona-flores') {
+    const flores = ['#E59AAE', ORO, '#B88FC4', '#E59AAE', ORO];
+    const z = tipoPelo === 'ninguno' ? 6 : 7;
+    flores.forEach((c, i) => C(-0.1 + i * 0.66, 1.45, z - 0.15, 0.5, c));
+  }
+  if (x.accesorio === 'auriculares') {
+    // La diadema va pegada a la cabeza (con cresta, por los lados de la cresta)
+    const z = ['ninguno', 'cresta'].includes(tipoPelo) || x.accesorio === 'gorro' ? 6 : 7;
+    const negro = '#3A3236';
+    for (let i = 0; i < 6; i += 1) if (tipoPelo !== 'cresta' || i < 2 || i > 3) C(i * 0.5, 0.75, z, 0.5, negro);
+    for (let bz = 5.2; bz < z + 0.4; bz += 0.5) { C(-0.5, 0.75, bz, 0.5, negro); C(3, 0.75, bz, 0.5, negro); }
+    C(-0.7, 0.6, 4.4, 0.8, negro); C(2.9, 0.6, 4.4, 0.8, negro);
+  }
+  if (corona) for (const [dx, dy] of [[0, 0], [2, 0], [0, 1], [2, 1]]) V(dx, dy, tope, ORO);
+
+  if (mascota && !soloCabeza && x.mascota !== 'nada') mascotaCubitos(x.mascota, C, L);
 
   return L.sort((a, b) => (a.dx + a.dy) - (b.dx + b.dy) || a.dz - b.dz);
+}
+
+// La mascota se sienta a la derecha del monigote, mirando al frente.
+function mascotaCubitos(tipo, C, L) {
+  const color = { gato: '#E8A15C', perro: '#A9774F', pollito: '#F2D55C', conejo: '#EFEAE2' }[tipo];
+  const ox = 4.4; const oy = 0.9; const u = 0.8;
+  const ojos = [{ u0: 0.18, u1: 0.36, v0: 0.45, v1: 0.68, fill: TINTA }, { u0: 0.64, u1: 0.82, v0: 0.45, v1: 0.68, fill: TINTA }];
+  const cubito = (dx, dy, dz, s, c, marcas = []) => L.push({ dx, dy, dz, s, c, marcas });
+  if (tipo === 'pollito') {
+    cubito(ox, oy, 0, u, color);
+    cubito(ox + 0.1, oy + 0.1, u, 0.6, color, [...ojos, { u0: 0.38, u1: 0.62, v0: 0.18, v1: 0.38, fill: '#E58A3A' }]);
+    return;
+  }
+  cubito(ox, oy - u, 0, u, color);                       // cuerpo, detrás
+  cubito(ox, oy, 0, u, color);                           // pecho
+  const nariz = tipo === 'perro' ? { u0: 0.4, u1: 0.6, v0: 0.18, v1: 0.36, fill: TINTA } : { u0: 0.42, u1: 0.58, v0: 0.22, v1: 0.34, fill: '#E59AAE' };
+  cubito(ox, oy, u, u, color, [...ojos, nariz]);         // cabeza
+  if (tipo === 'gato') { C(ox, oy + 0.4, 2 * u, 0.25, color); C(ox + u - 0.25, oy + 0.4, 2 * u, 0.25, color); C(ox + 0.3, oy - u - 0.3, 0.2, 0.3, color); C(ox + 0.3, oy - u - 0.3, 0.5, 0.3, color); }
+  if (tipo === 'perro') { C(ox - 0.18, oy + 0.3, u + 0.25, 0.3, sombra(color, 0.7)); C(ox + u - 0.12, oy + 0.3, u + 0.25, 0.3, sombra(color, 0.7)); C(ox + 0.3, oy - u - 0.25, 0.45, 0.25, color); }
+  if (tipo === 'conejo') { for (const ex of [0.1, u - 0.32]) { C(ox + ex, oy + 0.35, 2 * u, 0.22, color); C(ox + ex, oy + 0.35, 2 * u + 0.22, 0.22, color); C(ox + ex, oy + 0.35, 2 * u + 0.44, 0.22, color); } C(ox + 0.25, oy - u - 0.25, 0.15, 0.3, '#FFFFFF'); }
 }
 
 // SVG del monigote suelto. tam = alto en px.
@@ -532,7 +654,7 @@ export function figurasSVG(figuras) {
     const k = Math.floor(f.escalon); const t = f.escalon - k;
     const salto = t > 0 ? Math.sin(Math.PI * t) * 0.7 : 0;
     const by = -2 * f.escalon - 1.2; const bz = k + 1 + t + salto;
-    return cubitosMonigote(f.m, { corona: f.corona })
+    return cubitosMonigote(f.m, { corona: f.corona, mascota: false })
       .map((c) => cubo(f.bx + c.dx * TAM_CUBITO, by + c.dy * TAM_CUBITO, bz + c.dz * TAM_CUBITO, c.s * TAM_CUBITO, c.c, { marcas: c.marcas }))
       .join('');
   }).join('');
