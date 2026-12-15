@@ -14,5 +14,14 @@
     { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tareas de hoy",
+      "short_name": "Tareas de hoy",
+      "description": "Abre el Planner en el día de hoy",
+      "url": "./?atajo=hoy#/planner",
+      "icons": [{ "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }
