@@ -412,7 +412,7 @@ export const OPCIONES_MONIGOTE = {
   color: ['rosa', 'azul', 'verde', 'amarillo', 'lila', 'melocoton'],
   pelo: ['corto', 'largo', 'mono', 'rizos', 'coleta', 'flequillo', 'trenzas', 'cresta', 'ninguno'],
   colorPelo: ['#5A3B2B', '#2A2124', '#D9B45A', '#B5562F', '#9C9C9C', '#EDE8E0', '#E58FB0', '#6FA0D8', '#9B7FCB'],
-  cara: ['sonrisa', 'guino', 'sorpresa', 'tranquila'],
+  cara: ['sonrisa', 'guino', 'sorpresa', 'tranquila', 'risa', 'enamorada', 'pensando'],
   ojos: ['redondos', 'grandes', 'puntitos', 'pestanas'],
   cejas: ['nada', 'finas', 'gruesas'],
   mejillas: ['nada', 'coloretes', 'pecas', 'las-dos'],
@@ -423,12 +423,13 @@ export const OPCIONES_MONIGOTE = {
   zapatos: ['ninguno', '#2A2124', '#F4F0EA', '#7A2638', '#6FA9C6', '#E9C46A'],
   accesorio: ['nada', 'gafas', 'gorro', 'pajarita', 'flor', 'pendientes', 'bufanda', 'corona-flores', 'auriculares'],
   mascota: ['nada', 'gato', 'perro', 'pollito', 'conejo'],
+  temporada: ['si', 'no'],
 };
 // Lo nuevo tiene valores por defecto que dejan igual los monigotes ya guardados.
 export const MONIGOTE_POR_DEFECTO = {
   piel: '#F6DCC5', color: 'rosa', pelo: 'largo', colorPelo: '#5A3B2B', cara: 'sonrisa', accesorio: 'nada',
   ojos: 'redondos', cejas: 'nada', mejillas: 'nada', barba: 'nada', prenda: 'camiseta', estampado: 'liso',
-  abajo: 'pantalon', zapatos: 'ninguno', mascota: 'nada',
+  abajo: 'pantalon', zapatos: 'ninguno', mascota: 'nada', temporada: 'si',
 };
 // Solo valores de las listas cerradas; lo demás, por defecto.
 export function monigoteValido(m) {
@@ -477,19 +478,39 @@ function lienzoIso(A) {
     if (arriba) o += pol([P(x, y, z + s), P(x + s, y, z + s), P(x + s, y + s, z + s), P(x, y + s, z + s)], c);
     if (derecha) o += pol([P(x + s, y, z), P(x + s, y + s, z), P(x + s, y + s, z + s), P(x + s, y, z + s)], sombra(c, 0.78));
     if (frente) o += pol([P(x, y + s, z), P(x + s, y + s, z), P(x + s, y + s, z + s), P(x, y + s, z + s)], sombra(c, 0.9));
-    marcas.forEach(({ u0, u1, v0, v1, fill = TINTA, borde }) => {
-      o += pol([P(x + u0 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v1 * s), P(x + u0 * s, y + s, z + v1 * s)],
-        fill, borde ? ` stroke="${borde}" stroke-width="${(A * s * 0.08).toFixed(2)}"` : '');
+    marcas.forEach(({ u0, u1, v0, v1, fill = TINTA, borde, parpado }) => {
+      const puntos = [P(x + u0 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v0 * s), P(x + u1 * s, y + s, z + v1 * s), P(x + u0 * s, y + s, z + v1 * s)];
+      if (parpado) {
+        // Un párpado del color de la piel que tapa el ojo un momento cada pocos segundos.
+        o += pol(puntos, fill, ` opacity="0"`).replace('/>', `><animate attributeName="opacity" values="0;0;1;0" keyTimes="0;0.93;0.965;1" dur="${parpado}s" repeatCount="indefinite"/></polygon>`);
+        return;
+      }
+      o += pol(puntos, fill, borde ? ` stroke="${borde}" stroke-width="${(A * s * 0.08).toFixed(2)}"` : '');
     });
     return o;
   }
-  return { cubo, caja };
+  return { cubo, caja, P };
 }
 
 // Los cubitos del monigote, en unidades de cubito. Solo valores de listas cerradas.
 // Cuerpo: x de 0 a 2, y de 0 (atrás) a 1 (frente); piernas z 0-1, tronco 2-3, cabeza 4-5, pelo 6.
-function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true } = {}) {
+function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true, expresion = '', parpadea = false, fecha = hoyISO() } = {}) {
   const x = monigoteValido(m);
+  if (expresion) x.cara = expresion;
+  // Ropa de temporada: se pone sola si no lleva ya algo en ese sitio.
+  let acc = x.accesorio;
+  let colorBufanda = acc === 'bufanda' ? '#B5404F' : null;
+  let colorGorro = '#7A2638';
+  let pompon = false;
+  let gafasSol = false;
+  const temporada = x.temporada === 'si' ? temporadaDe(fecha) : '';
+  if (temporada === 'invierno') {
+    if (acc === 'nada') { acc = 'gorro'; colorGorro = sombra(ROPA[x.color] || ROPA.rosa, 0.85); pompon = true; }
+    colorBufanda ||= '#C2414F';
+  }
+  if (temporada === 'primavera' && acc === 'nada') acc = 'flor';
+  if (temporada === 'verano' && acc === 'nada') { acc = 'gafas'; gafasSol = true; }
+  if (temporada === 'otono') colorBufanda ||= '#C9822B';
   const piel = x.piel; const pelo = x.colorPelo;
   const ropa = ROPA[x.color] || ROPA.rosa;
   const tipoPelo = x.pelo;
@@ -513,8 +534,9 @@ function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true
     }
     // Brazos: camiseta y vestido con manga corta; jersey con manga larga y la mano pequeña debajo.
     for (const dx of [-1, 3]) {
-      V(dx, 1, 3, ropa);
-      if (x.prenda === 'jersey') { V(dx, 1, 2, ropa); C(dx + 0.2, 1.2, 1.4, 0.6, piel); } else V(dx, 1, 2, piel);
+      const parte = dx < 0 ? 'brazo-i' : 'brazo-d';
+      V(dx, 1, 3, ropa, { parte });
+      if (x.prenda === 'jersey') { V(dx, 1, 2, ropa, { parte }); L.push({ dx: dx + 0.2, dy: 1.2, dz: 1.4, s: 0.6, c: piel, marcas: [], parte }); } else V(dx, 1, 2, piel, { parte });
     }
     // Estampado en la parte de delante del tronco (y del vestido)
     const claro = 'rgba(255,255,255,.55)';
@@ -526,11 +548,11 @@ function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true
       }
     }
     if (x.prenda === 'jersey') for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.82, v1: 1, fill: sombra(ropa, 0.8) });
-    if (x.accesorio === 'pajarita') marcar(1, 1, 3, { u0: 0.05, u1: 0.95, v0: 0.55, v1: 0.95, fill: '#7A2638' });
-    if (x.accesorio === 'bufanda') {
-      for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: '#B5404F' });
-      for (const dx of [-1, 3]) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: '#B5404F' });
-      C(0.15, 1.05, 2.1, 0.45, '#B5404F'); C(0.15, 1.05, 2.55, 0.45, '#B5404F');
+    if (acc === 'pajarita') marcar(1, 1, 3, { u0: 0.05, u1: 0.95, v0: 0.55, v1: 0.95, fill: '#7A2638' });
+    if (colorBufanda) {
+      for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: colorBufanda });
+      for (const dx of [-1, 3]) marcar(dx, 1, 3, { u0: 0, u1: 1, v0: 0.62, v1: 1, fill: colorBufanda });
+      C(0.15, 1.05, 2.1, 0.45, colorBufanda); C(0.15, 1.05, 2.55, 0.45, colorBufanda);
     }
   }
 
@@ -543,15 +565,27 @@ function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true
   }[x.ojos];
   const cerrado = { u0: 0.2, u1: 0.8, v0: 0.42, v1: 0.56 };
   const cara = x.cara;
-  const ojoIzq = cara === 'guino' || cara === 'tranquila' ? cerrado : formaOjo;
-  const ojoDer = cara === 'tranquila' ? cerrado : formaOjo;
+  const feliz = { u0: 0.2, u1: 0.8, v0: 0.5, v1: 0.62 }; // ojo cerrado de risa, un poco más alto
+  const arriba = { u0: 0.4, u1: 0.68, v0: 0.55, v1: 0.85 }; // mirando hacia arriba (pensando)
+  const ojoIzq = { guino: cerrado, tranquila: cerrado, risa: feliz, pensando: arriba }[cara] || formaOjo;
+  const ojoDer = { tranquila: cerrado, risa: feliz, pensando: arriba }[cara] || formaOjo;
+  const enamorada = cara === 'enamorada';
   const boca = { sonrisa: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 }, guino: { u0: 0.1, u1: 0.9, v0: 0.5, v1: 0.72 },
-    sorpresa: { u0: 0.3, u1: 0.7, v0: 0.3, v1: 0.8 }, tranquila: { u0: 0.3, u1: 0.7, v0: 0.58, v1: 0.7 } }[cara];
-  const gafas = x.accesorio === 'gafas';
+    sorpresa: { u0: 0.3, u1: 0.7, v0: 0.3, v1: 0.8 }, tranquila: { u0: 0.3, u1: 0.7, v0: 0.58, v1: 0.7 },
+    risa: { u0: 0.12, u1: 0.88, v0: 0.22, v1: 0.74 }, enamorada: { u0: 0.15, u1: 0.85, v0: 0.5, v1: 0.72 },
+    pensando: { u0: 0.45, u1: 0.85, v0: 0.5, v1: 0.6 } }[cara];
+  const gafas = acc === 'gafas';
   const marcasOjo = (o, lado) => {
     const ms = [];
-    if (gafas) ms.push({ u0: 0.08, u1: 0.92, v0: 0.12, v1: 0.85, fill: 'rgba(255,255,255,.45)', borde: TINTA });
-    ms.push(gafas ? { ...o, u0: Math.max(o.u0, 0.36), u1: Math.min(o.u1, 0.64) } : o);
+    if (gafas) ms.push({ u0: 0.08, u1: 0.92, v0: 0.12, v1: 0.85, fill: gafasSol ? 'rgba(30,24,28,.88)' : 'rgba(255,255,255,.45)', borde: TINTA });
+    if (gafasSol) return ms;
+    if (enamorada) {
+      // Corazones de cubitos en lugar de ojos.
+      const rojo = '#D9466A';
+      ms.push({ u0: 0.14, u1: 0.5, v0: 0.48, v1: 0.82, fill: rojo }, { u0: 0.5, u1: 0.86, v0: 0.48, v1: 0.82, fill: rojo }, { u0: 0.28, u1: 0.72, v0: 0.2, v1: 0.55, fill: rojo });
+    } else ms.push(gafas ? { ...o, u0: Math.max(o.u0, 0.36), u1: Math.min(o.u1, 0.64) } : o);
+    // Parpadeo: los ojos abiertos se tapan un instante con la piel.
+    if (parpadea && !enamorada && o !== cerrado && o !== feliz) ms.push({ u0: 0.1, u1: 0.9, v0: 0.12, v1: 0.88, fill: piel, parpado: lado === 'izq' ? 4.2 : 4.2 });
     if (x.ojos === 'pestanas' && o !== cerrado) ms.push(lado === 'izq' ? { u0: 0.12, u1: 0.32, v0: 0.62, v1: 0.74 } : { u0: 0.68, u1: 0.88, v0: 0.62, v1: 0.74 });
     if (x.ojos === 'grandes' && o !== cerrado) ms.push({ u0: 0.5, u1: 0.66, v0: 0.55, v1: 0.72, fill: '#FFFFFF' });
     if (x.cejas !== 'nada') ms.push({ u0: 0.22, u1: 0.78, v0: 0.86, v1: x.cejas === 'gruesas' ? 1 : 0.94, fill: x.cejas === 'gruesas' ? pelo : TINTA });
@@ -587,37 +621,42 @@ function cubitosMonigote(m, { corona = false, soloCabeza = false, mascota = true
           if (x.barba === 'barba') marcas.push({ u0: 0, u1: 1, v0: 0, v1: 0.5, fill: pelo });
           if (x.barba === 'perilla') marcas.push({ u0: 0.32, u1: 0.68, v0: 0.05, v1: 0.42, fill: pelo });
           marcas.push(boca);
+          if (cara === 'risa') marcas.push({ u0: 0.3, u1: 0.7, v0: 0.22, v1: 0.4, fill: '#E06F86' });
           if (x.barba === 'bigote') marcas.push({ u0: 0.12, u1: 0.88, v0: 0.76, v1: 0.92, fill: pelo });
         }
         V(dx, dy, dz, atras ? pelo : piel, { marcas });
       }
       // Lo de arriba de la cabeza: gorro, pelo o la propia cabeza
-      if (x.accesorio === 'gorro') V(dx, dy, 6, '#7A2638');
+      if (acc === 'gorro') V(dx, dy, 6, colorGorro);
       else if (tipoPelo === 'cresta') { if (dx === 1) V(dx, dy, 6, pelo); }
       else if (tipoPelo !== 'ninguno') V(dx, dy, 6, pelo);
     }
   }
   if (tipoPelo === 'largo') for (const dx of [-1, 3]) for (const dz of [3, 4, 5]) V(dx, 0, dz, pelo);
-  if (tipoPelo === 'rizos' && x.accesorio !== 'gorro') for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]]) V(dx, dy, 7, pelo);
+  if (tipoPelo === 'rizos' && acc !== 'gorro') for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]]) V(dx, dy, 7, pelo);
   if (tipoPelo === 'rizos') for (const dx of [-1, 3]) V(dx, 0, 5, pelo);
   if (tipoPelo === 'mono') V(1, 0, 7, pelo);
   if (tipoPelo === 'coleta') { V(3, 0, 5, pelo); C(3.15, 0.15, 4.25, 0.7, pelo); C(3.25, 0.25, 3.7, 0.5, pelo); C(3.3, 0.3, 3.25, 0.4, pelo); }
   if (tipoPelo === 'trenzas') for (const bx of [-0.55, 3.05]) for (const bz of [3.9, 3.4, 2.9]) C(bx, 0.85, bz, 0.5, pelo);
-  if (tipoPelo === 'cresta' && x.accesorio !== 'gorro') { V(1, 0, 7, pelo); V(1, 1, 7, pelo); }
-  if (x.accesorio === 'gorro') { for (let dx = 0; dx < 3; dx += 1) V(dx, 2, 6, '#5E1B2A'); L.push({ dx: 1.2, dy: 0.5, dz: 7, s: 0.6, c: '#5E1B2A', marcas: [] }); }
-  if (x.accesorio === 'flor') { C(2.4, 1.2, 6.1, 0.7, '#E59AAE'); C(2.55, 1.35, 6.75, 0.4, ORO); }
+  if (tipoPelo === 'cresta' && acc !== 'gorro') { V(1, 0, 7, pelo); V(1, 1, 7, pelo); }
+  if (acc === 'gorro' && pompon) {
+    // Gorro de lana: vuelta más clara y pompón blanco.
+    for (let dx = 0; dx < 3; dx += 1) marcar(dx, 1, 6, { u0: 0, u1: 1, v0: 0, v1: 0.35, fill: 'rgba(255,255,255,.55)' });
+    L.push({ dx: 1.1, dy: 0.4, dz: 7, s: 0.8, c: '#F7F3EE', marcas: [] });
+  } else if (acc === 'gorro') { for (let dx = 0; dx < 3; dx += 1) V(dx, 2, 6, '#5E1B2A'); L.push({ dx: 1.2, dy: 0.5, dz: 7, s: 0.6, c: '#5E1B2A', marcas: [] }); }
+  if (acc === 'flor') { C(2.4, 1.2, 6.1, 0.7, '#E59AAE'); C(2.55, 1.35, 6.75, 0.4, ORO); }
 
   // Altura de lo de arriba de la cabeza, para coronas y auriculares
   const tope = 7 + (['rizos', 'mono', 'cresta'].includes(tipoPelo) ? 1 : 0);
-  if (x.accesorio === 'pendientes') { C(3.02, 1.15, 3.95, 0.3, ORO); C(-0.32, 1.15, 3.95, 0.3, ORO); }
-  if (x.accesorio === 'corona-flores') {
+  if (acc === 'pendientes') { C(3.02, 1.15, 3.95, 0.3, ORO); C(-0.32, 1.15, 3.95, 0.3, ORO); }
+  if (acc === 'corona-flores') {
     const flores = ['#E59AAE', ORO, '#B88FC4', '#E59AAE', ORO];
     const z = tipoPelo === 'ninguno' ? 6 : 7;
     flores.forEach((c, i) => C(-0.1 + i * 0.66, 1.45, z - 0.15, 0.5, c));
   }
-  if (x.accesorio === 'auriculares') {
+  if (acc === 'auriculares') {
     // La diadema va pegada a la cabeza (con cresta, por los lados de la cresta)
-    const z = ['ninguno', 'cresta'].includes(tipoPelo) || x.accesorio === 'gorro' ? 6 : 7;
+    const z = ['ninguno', 'cresta'].includes(tipoPelo) || acc === 'gorro' ? 6 : 7;
     const negro = '#3A3236';
     for (let i = 0; i < 6; i += 1) if (tipoPelo !== 'cresta' || i < 2 || i > 3) C(i * 0.5, 0.75, z, 0.5, negro);
     for (let bz = 5.2; bz < z + 0.4; bz += 0.5) { C(-0.5, 0.75, bz, 0.5, negro); C(3, 0.75, bz, 0.5, negro); }
@@ -650,58 +689,205 @@ function mascotaCubitos(tipo, C, L) {
   if (tipo === 'conejo') { for (const ex of [0.1, u - 0.32]) { C(ox + ex, oy + 0.35, 2 * u, 0.22, color); C(ox + ex, oy + 0.35, 2 * u + 0.22, 0.22, color); C(ox + ex, oy + 0.35, 2 * u + 0.44, 0.22, color); } C(ox + 0.25, oy - u - 0.25, 0.15, 0.3, '#FFFFFF'); }
 }
 
-// SVG del monigote suelto. tam = alto en px.
-export function monigoteSVG(m, { tam = 60, corona = false, soloCabeza = false, titulo = '' } = {}) {
-  const { cubo, caja } = lienzoIso(10);
-  const cubitos = cubitosMonigote(m, { corona, soloCabeza });
-  const dentro = cubitos.map((c) => cubo(c.dx, c.dy, soloCabeza ? c.dz - 4 : c.dz, c.s, c.c, { marcas: c.marcas })).join('');
-  const w = caja.x1 - caja.x0 + 2; const h = caja.y1 - caja.y0 + 2;
-  const etiqueta = titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"';
-  return `<svg class="monigote" viewBox="${(caja.x0 - 1).toFixed(1)} ${(caja.y0 - 1).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" width="${Math.round((tam * w) / h)}" height="${tam}" ${etiqueta}><g stroke="rgba(40,20,25,.18)" stroke-width=".4" stroke-linejoin="round">${dentro}</g></svg>`;
+// La estación del año (hemisferio norte) de un día 'AAAA-MM-DD'.
+export function temporadaDe(iso = hoyISO()) {
+  const mes = Number(iso.slice(5, 7));
+  if (mes === 12 || mes <= 2) return 'invierno';
+  if (mes <= 5) return 'primavera';
+  if (mes <= 8) return 'verano';
+  return 'otono';
 }
 
-// ---------- La escalera de hoy ----------
-export const ESCALONES = 10;           // uno cada 10 puntos; arriba del todo, 100
-export const escalonDe = (puntos) => Math.max(0, Math.min(ESCALONES, Math.floor((puntos || 0) / 10)));
-const A_ESCALERA = 22;
-const TAM_CUBITO = 0.2;                // un cubito del monigote, en bloques de la escalera
+const sinMovimiento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Figuras sobre la escalera: [{ m, escalon (puede tener decimales mientras salta), bx, corona }]
+// SVG del monigote suelto. tam = alto en px.
+// anim: 'nada' | 'parpadea' | 'saluda' (y parpadea) | 'salta' | 'celebra' (salta con los brazos arriba y se ríe).
+// expresion: cambia la cara solo esta vez ('risa', 'sorpresa'…).
+export function monigoteSVG(m, {
+  tam = 60, corona = false, soloCabeza = false, titulo = '', anim = 'nada', expresion = '', mascota = true,
+} = {}) {
+  const quieto = sinMovimiento();
+  const movimiento = quieto ? 'nada' : anim;
+  const { cubo, caja, P } = lienzoIso(10);
+  const cubitos = cubitosMonigote(m, {
+    corona, soloCabeza, mascota, expresion: expresion || (anim === 'celebra' ? 'risa' : ''), parpadea: movimiento !== 'nada',
+  });
+  // Brazos: giran desde el hombro.
+  const giro = (parte) => {
+    if (soloCabeza) return '';
+    const hombro = P(parte === 'brazo-d' ? 3.5 : -0.5, 1.5, 4);
+    const c = `${hombro[0].toFixed(1)} ${hombro[1].toFixed(1)}`;
+    const s = parte === 'brazo-d' ? -1 : 1;
+    if (movimiento === 'saluda' && parte === 'brazo-d') {
+      return `<animateTransform attributeName="transform" type="rotate" values="0 ${c};-150 ${c};-120 ${c};-150 ${c};-120 ${c};0 ${c};0 ${c}" keyTimes="0;.1;.18;.26;.34;.45;1" dur="5s" begin=".3s" repeatCount="indefinite"/>`;
+    }
+    if (movimiento === 'celebra') {
+      return `<animateTransform attributeName="transform" type="rotate" values="0 ${c};${s * 160} ${c};${s * 140} ${c};${s * 160} ${c}" keyTimes="0;.25;.6;1" dur=".6s" fill="freeze" repeatCount="5"/>`;
+    }
+    return '';
+  };
+  const dentro = cubitos.map((c) => {
+    const cara = cubo(c.dx, c.dy, soloCabeza ? c.dz - 4 : c.dz, c.s, c.c, { marcas: c.marcas });
+    const anima = c.parte ? giro(c.parte) : '';
+    return anima ? `<g>${cara}${anima}</g>` : cara;
+  }).join('');
+  // Sombra en el suelo, para que no flote.
+  let suelo = '';
+  if (!soloCabeza) {
+    const [cx, cy] = P(1.5, 0.5, 0);
+    suelo = `<ellipse cx="${cx.toFixed(1)}" cy="${(cy + 4).toFixed(1)}" rx="22" ry="7" fill="rgba(40,20,25,.13)"/>`;
+    P(1.5 - 2.2, 0.5 + 2.2, 0); P(1.5 + 2.2, 0.5 - 2.2, 0);
+  }
+  const salto = movimiento === 'salta' || movimiento === 'celebra'
+    ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -14;0 0" keyTimes="0;.45;1" dur=".6s" repeatCount="${movimiento === 'salta' ? 3 : 5}"/>` : '';
+  const w = caja.x1 - caja.x0 + 2; const h = caja.y1 - caja.y0 + 2 + (salto ? 14 : 0);
+  const y0 = caja.y0 - 1 - (salto ? 14 : 0);
+  const etiqueta = titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"';
+  return `<svg class="monigote" viewBox="${(caja.x0 - 1).toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${(h + 4).toFixed(1)}" width="${Math.round((tam * w) / (h + 4))}" height="${tam}" ${etiqueta}>${suelo}<g stroke="rgba(40,20,25,.18)" stroke-width=".4" stroke-linejoin="round">${dentro}${salto}</g></svg>`;
+}
+
+// ---------- El río de hoy: piedras para cruzarlo ----------
+// Once piedras (0 = la orilla de este lado; 10 = la otra orilla, con la bandera), una cada 10 puntos.
+// El paisaje cambia con la estación: nieve y pinos, flores, sol y brillos en el agua, hojas que caen.
+export const ESCALONES = 10;           // una piedra cada 10 puntos; al otro lado, 100
+export const escalonDe = (puntos) => Math.max(0, Math.min(ESCALONES, Math.floor((puntos || 0) / 10)));
+const A_RIO = 20;
+const TAM_CUBITO = 0.25;               // un cubito del monigote, en unidades del río
+const FONDO_PIEDRA = 1.75;             // distancia entre piedras
+const ALTO_PIEDRA = 0.5;
+
+// Centro de cada piedra: el camino hace eses.
+const piedraX = (k) => (k === 0 || k === ESCALONES ? 0.4 : 0.4 + Math.sin(k * 1.25) * 0.9);
+const piedraY = (k) => -FONDO_PIEDRA * k;
+
+const PAISAJES = {
+  invierno: { orilla: '#F4F6F8', tierra: '#C9CED6', agua: '#9CC3D9', aguaOscura: '#7FAAC4', piedra: '#BFC3C9', arbol: '#4F7A5A', copa: '#FFFFFF' },
+  primavera: { orilla: '#A9CF7A', tierra: '#8A6B4F', agua: '#8CC8DE', aguaOscura: '#6FB0CB', piedra: '#B8B2A8', arbol: '#7A5B42', copa: '#F3C6D1' },
+  verano: { orilla: '#8FC25F', tierra: '#8A6B4F', agua: '#6FC1DC', aguaOscura: '#4FA8C8', piedra: '#C2B9AA', arbol: '#7A5B42', copa: '#5E9E45' },
+  otono: { orilla: '#C9A25A', tierra: '#8A6B4F', agua: '#86B5C7', aguaOscura: '#6A9CB0', piedra: '#B5ADA2', arbol: '#7A5B42', copa: '#D9733A' },
+};
+const PAISAJES_OSCUROS = {
+  invierno: { orilla: '#9AA2AC', tierra: '#5B616A', agua: '#38566A', aguaOscura: '#2D4757', piedra: '#6E7178', arbol: '#355443', copa: '#C9D0D8' },
+  primavera: { orilla: '#5E7D45', tierra: '#4E3D2F', agua: '#335A6A', aguaOscura: '#294A58', piedra: '#6B665F', arbol: '#4E3D2F', copa: '#B07F8C' },
+  verano: { orilla: '#4F7536', tierra: '#4E3D2F', agua: '#2E5C6E', aguaOscura: '#244B5B', piedra: '#6E685F', arbol: '#4E3D2F', copa: '#3E6B2E' },
+  otono: { orilla: '#7D6538', tierra: '#4E3D2F', agua: '#34505C', aguaOscura: '#2A424D', piedra: '#68625B', arbol: '#4E3D2F', copa: '#9A4F28' },
+};
+
+// Figuras sobre las piedras: [{ m, escalon (con decimales mientras salta), bx (−0.5 a 0.5 dentro de la piedra), corona }]
 export function figurasSVG(figuras) {
-  const { cubo } = lienzoIso(A_ESCALERA);
-  return [...figuras].sort((a, b) => b.escalon - a.escalon).map((f) => {
-    const k = Math.floor(f.escalon); const t = f.escalon - k;
-    const salto = t > 0 ? Math.sin(Math.PI * t) * 0.7 : 0;
-    const by = -2 * f.escalon - 1.2; const bz = k + 1 + t + salto;
-    return cubitosMonigote(f.m, { corona: f.corona, mascota: false })
-      .map((c) => cubo(f.bx + c.dx * TAM_CUBITO, by + c.dy * TAM_CUBITO, bz + c.dz * TAM_CUBITO, c.s * TAM_CUBITO, c.c, { marcas: c.marcas }))
+  const { cubo } = lienzoIso(A_RIO);
+  return [...figuras].sort((a, b) => b.escalon - a.escalon || a.bx - b.bx).map((f) => {
+    const k = Math.min(ESCALONES, Math.floor(f.escalon)); const t = f.escalon - k;
+    const k2 = Math.min(ESCALONES, k + 1);
+    const cx = piedraX(k) + (piedraX(k2) - piedraX(k)) * t;
+    const cy = piedraY(k) + (piedraY(k2) - piedraY(k)) * t;
+    const salto = t > 0 ? Math.sin(Math.PI * t) * 1.1 : 0;
+    // El monigote mide 3 cubitos de ancho y 2 de fondo: se centra en su sitio de la piedra.
+    const bx = cx + f.bx - 1.5 * TAM_CUBITO; const by = cy - TAM_CUBITO; const bz = ALTO_PIEDRA + salto;
+    return cubitosMonigote(f.m, { corona: f.corona, mascota: false, expresion: f.escalon >= ESCALONES ? 'risa' : '' })
+      .map((c) => cubo(bx + c.dx * TAM_CUBITO, by + c.dy * TAM_CUBITO, bz + c.dz * TAM_CUBITO, c.s * TAM_CUBITO, c.c, { marcas: c.marcas }))
       .join('');
   }).join('');
 }
 
-export function escaleraSVG(figuras, { etiqueta = '' } = {}) {
+// Una piedra redondeada hecha de baldosas de 0,5 (sin las esquinas).
+function piedra(cubo, k, color) {
+  const ancho = k === 0 || k === ESCALONES ? 6 : 4; const fondo = k === 0 || k === ESCALONES ? 4 : 3;
+  const x0 = piedraX(k) - (ancho * 0.5) / 2; const y0 = piedraY(k) - (fondo * 0.5) / 2;
+  let o = '';
+  for (let j = 0; j < fondo; j += 1) {
+    for (let i = 0; i < ancho; i += 1) {
+      const esquina = (i === 0 || i === ancho - 1) && (j === 0 || j === fondo - 1);
+      if (esquina && ancho < 6) continue;
+      const tono = (i + j + k) % 3 === 0 ? sombra(color, 0.94) : color;
+      o += cubo(x0 + i * 0.5, y0 + j * 0.5, 0, 0.5, tono, { derecha: i === ancho - 1 || ((j === 0 || j === fondo - 1) && i === ancho - 2), frente: j === fondo - 1 || ((i === 0 || i === ancho - 1) && j === fondo - 2) });
+    }
+  }
+  return o;
+}
+
+// Un árbol de cubitos: tronco y copa (pino nevado en invierno).
+function arbol(cubo, x, y, p, estacion) {
+  let o = '';
+  for (let z = 0; z < 3; z += 1) o += cubo(x + 0.15, y + 0.15, 1 + z * 0.3, 0.3, p.arbol);
+  if (estacion === 'invierno') {
+    [[0, 1.9, 1.2], [0.2, 3.1, 0.8], [0.35, 3.9, 0.5]].forEach(([d, z, s]) => {
+      o += cubo(x - 0.3 + d, y - 0.3 + d, z - 0.3, s, '#3F6B4C');
+      o += cubo(x - 0.3 + d + s * 0.1, y - 0.3 + d + s * 0.1, z - 0.3 + s, s * 0.8, p.copa, { derecha: false, frente: false });
+    });
+  } else {
+    o += cubo(x - 0.35, y - 0.35, 1.9, 1, p.copa);
+    o += cubo(x - 0.15, y - 0.15, 2.9, 0.6, sombra(p.copa, 1.06));
+  }
+  return o;
+}
+
+export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO() } = {}) {
   const oscuro = document.documentElement.dataset.tema === 'oscuro';
-  const tonos = oscuro ? ['#3E3437', '#362D30', '#8C7A45'] : ['#F6EFE5', '#EDE3D5', '#F7E4A3'];
-  const { cubo, caja } = lienzoIso(A_ESCALERA);
-  let bloques = '';
-  // Cada escalón: 2 bloques de ancho (x) y 2 de fondo (y), y k + 1 de alto. Solo se pintan las caras que se ven.
-  for (let k = ESCALONES; k >= 0; k -= 1) {
-    const color = k === ESCALONES ? tonos[2] : tonos[k % 2];
-    for (const yy of [-2 * k - 2, -2 * k - 1]) {
-      for (const xx of [0, 1]) {
-        for (let z = 0; z <= k; z += 1) {
-          bloques += cubo(xx, yy, z, 1, color, { arriba: z === k, derecha: xx === 1, frente: yy === -2 * k - 1 && (z === k || k === 0) });
-        }
+  const estacion = temporadaDe(fecha);
+  const p = (oscuro ? PAISAJES_OSCUROS : PAISAJES)[estacion];
+  const { cubo, caja, P } = lienzoIso(A_RIO);
+  const yFin = piedraY(ESCALONES) - 2;
+  // Agua: un solo plano largo, con franjas más oscuras de corriente.
+  const anchoRio = [-2.2, 3];
+  const esq = [P(anchoRio[0], yFin, 0), P(anchoRio[1], yFin, 0), P(anchoRio[1], 2.2, 0), P(anchoRio[0], 2.2, 0)];
+  const pts = (arr) => arr.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
+  let agua = `<polygon points="${pts(esq)}" fill="${p.agua}"/>`;
+  for (let y = 0.6; y > yFin + 1; y -= 2.3) {
+    const x = anchoRio[0] + 0.6 + ((Math.abs(y) * 7) % 3);
+    agua += `<polygon points="${pts([P(x, y, 0), P(x + 1.4, y, 0), P(x + 1.4, y - 0.18, 0), P(x, y - 0.18, 0)])}" fill="${p.aguaOscura}" opacity=".7"/>`;
+  }
+  // Orillas a los dos lados (bloques de tierra con la hierba, nieve u hojas encima)
+  let orillas = '';
+  const orilla = (x0, x1) => {
+    for (let y = 1.5; y > yFin; y -= 1) {
+      for (let x = x0; x < x1; x += 1) {
+        orillas += cubo(x, y - 1, 0, 1, p.orilla, { derecha: x + 1 >= x1, frente: y >= 1.5 });
+      }
+    }
+  };
+  // Lado de atrás (izquierda en pantalla) y de delante (derecha)
+  orilla(-5.2, anchoRio[0]);
+  orilla(anchoRio[1], anchoRio[1] + 2);
+  // Adornos según la estación
+  let adornos = '';
+  const arboles = [[-4.4, -3], [-3.6, -9], [-4.6, -15.5], [4.2, -6], [4.2, -13]];
+  arboles.forEach(([x, y]) => { adornos += arbol(cubo, x, y, p, estacion); });
+  const flores = estacion === 'primavera' ? ['#F3C6D1', '#F7E4A3', '#E4D5E8', '#FFFFFF'] : estacion === 'verano' ? ['#F7E4A3', '#FFFFFF'] : [];
+  for (let k = 0; k < 14 && flores.length; k += 1) {
+    const x = k % 2 ? -4.8 + ((k * 0.7) % 2.2) : 3.2 + ((k * 0.5) % 1.4);
+    const y = -1.2 * k + 0.6;
+    adornos += cubo(x, y, 1, 0.22, flores[k % flores.length]);
+  }
+  if (estacion === 'otono') {
+    for (let k = 0; k < 10; k += 1) adornos += cubo(k % 2 ? -4.6 + (k % 3) * 0.6 : 3.3 + (k % 3) * 0.5, -1.7 * k + 0.4, 1, 0.25, ['#D9733A', '#C9822B', '#B5404F'][k % 3], { derecha: false, frente: false });
+  }
+  // Piedras, de atrás adelante, y la bandera en la otra orilla
+  let piedras = '';
+  for (let k = ESCALONES; k >= 0; k -= 1) piedras += piedra(cubo, k, k === ESCALONES ? '#E9C46A' : p.piedra);
+  const fx = piedraX(ESCALONES) + 0.9; const fy = piedraY(ESCALONES) - 0.6; const fz = ALTO_PIEDRA;
+  for (let i = 0; i < 10; i += 1) piedras += cubo(fx, fy, fz + i * 0.16, 0.16, '#8B7B6E');
+  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 2; j += 1) piedras += cubo(fx, fy - 0.16 - i * 0.16, fz + 1.28 + j * 0.16, 0.16, '#7A2638');
+  // Lo que se mueve: brillos en el agua (verano), copos (invierno), hojas (otoño), pétalos (primavera)
+  let vida = '';
+  if (!sinMovimiento()) {
+    const caen = { invierno: ['#FFFFFF', 3], otono: ['#D9733A', 4], primavera: ['#F3C6D1', 5] }[estacion];
+    if (caen) {
+      for (let n = 0; n < 9; n += 1) {
+        const [x, y] = P(-4 + ((n * 1.9) % 8), -2 - n * 1.9, 5);
+        vida += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${caen[1]}" height="${caen[1]}" fill="${caen[0]}" opacity=".9"><animateTransform attributeName="transform" type="translate" values="0 0;${(n % 2 ? 12 : -12)} ${A_RIO * 3.2}" dur="${4 + (n % 3)}s" begin="${n * 0.6}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;.9;0" dur="${4 + (n % 3)}s" begin="${n * 0.6}s" repeatCount="indefinite"/></rect>`;
+      }
+    }
+    if (estacion === 'verano' || estacion === 'primavera') {
+      for (let n = 0; n < 6; n += 1) {
+        const [x, y] = P(-1.8 + ((n * 1.3) % 4.4), -1 - n * 3.1, 0);
+        vida += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="8" height="2" rx="1" fill="#FFFFFF" opacity="0"><animate attributeName="opacity" values="0;.8;0" dur="2.4s" begin="${n * 0.4}s" repeatCount="indefinite"/></rect>`;
       }
     }
   }
-  // Bandera de meta
-  const fx = 1.72; const fy = -2 * ESCALONES - 1.9; const fz = ESCALONES + 1;
-  for (let i = 0; i < 8; i += 1) bloques += cubo(fx, fy, fz + i * 0.16, 0.16, '#8B7B6E');
-  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 2; j += 1) bloques += cubo(fx, fy - 0.16 - i * 0.16, fz + 0.96 + j * 0.16, 0.16, '#7A2638');
-  const x0 = caja.x0 - 6; const y0 = caja.y0 - A_ESCALERA * 1.6; const w = caja.x1 - caja.x0 + 12; const h = caja.y1 - y0 + 6;
-  return `<svg class="escalera" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="${etiqueta}">
-    <g stroke="rgba(40,20,25,.12)" stroke-width=".6" stroke-linejoin="round">${bloques}<g data-figuras>${figurasSVG(figuras)}</g></g></svg>`;
+  const x0 = caja.x0 - 6; const y0 = caja.y0 - A_RIO * 2; const w = caja.x1 - caja.x0 + 12; const h = caja.y1 - y0 + 6;
+  return `<svg class="escalera rio rio--${estacion}" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="${etiqueta}">
+    <g stroke="rgba(40,20,25,.10)" stroke-width=".6" stroke-linejoin="round">${agua}${orillas}${adornos}${piedras}<g data-figuras>${figurasSVG(figuras)}</g></g>${vida}</svg>`;
 }
 
 // Para los calendarios: la cabecita del ganador del día (las dos si hay empate).

@@ -143,6 +143,9 @@ function pintarPie(resultado = ultimoResultado) {
   estadoGuardado.classList.toggle('estado-guardado--error', !ok);
 }
 alCambiar(pintarPie);
+
+// El monigote celebra los logros (se carga aparte para no retrasar el arranque).
+import('./celebrar.js').then((m) => m.iniciarCelebraciones()).catch((e) => console.warn(e));
 alCambiarCuenta(() => pintarPie());
 
 // ---------- Datos que llegan del otro dispositivo ----------

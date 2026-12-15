@@ -9,6 +9,7 @@ import { datos, cambiar } from '../store.js';
 import { icono } from '../iconos.js';
 import { t, tn } from '../i18n.js';
 import { anioPlan, aniosConAlgo, bingoDe } from '../anio.js';
+import { monigoteSVG, miMonigote } from '../juegos.js';
 import {
   bingoAlDia, candidatas, celdasBingo, lineas, rellenar, agrandar, casillaDe,
 } from '../metas.js';
@@ -113,6 +114,7 @@ function htmlFiesta() {
   return `
     <div class="bingo-fiesta" data-cerrar-fiesta role="status">
       <div class="bingo-fiesta__confeti" aria-hidden="true">${confeti}</div>
+      <div class="bingo-fiesta__monigote">${monigoteSVG(miMonigote(), { tam: 110, anim: 'celebra', mascota: false })}</div>
       <p class="bingo-fiesta__texto">${fiesta === 'carton' ? t('¡Cartón completo!') : t('¡BINGO!')}</p>
       <p class="bingo-fiesta__sub">${fiesta === 'carton' ? t('Has tachado todas las casillas. ¡Qué maravilla!') : t('Has completado una línea.')}</p>
     </div>`;

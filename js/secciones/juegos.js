@@ -429,8 +429,8 @@ function figurasDeHoy(iso) {
   const mios = hoy.yo?.puntos || 0;
   const suyos = hoy.pareja?.puntos || 0;
   const lider = enlazados && mios !== suyos ? (mios > suyos ? 'yo' : 'pareja') : null;
-  const figuras = [{ id: 'yo', m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? 0.2 : 0.7, corona: lider === 'yo' }];
-  if (enlazados) figuras.push({ id: 'pareja', m: suMonigote(), escalon: escalonDe(suyos), bx: 1.2, corona: lider === 'pareja' });
+  const figuras = [{ id: 'yo', m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? -0.45 : 0, corona: lider === 'yo' }];
+  if (enlazados) figuras.push({ id: 'pareja', m: suMonigote(), escalon: escalonDe(suyos), bx: 0.45, corona: lider === 'pareja' });
   return figuras;
 }
 
@@ -446,7 +446,7 @@ function htmlEscalera(iso, info) {
       <div class="escalera__cabecera">
         <div>
           <p class="lista-sub">${t('Hoy toca')} · ${info.nombre}</p>
-          <h2 class="tarjeta__titulo" id="titulo-escalera">${t('La escalera de hoy')}</h2>
+          <h2 class="tarjeta__titulo" id="titulo-escalera">${t('El río de hoy')}</h2>
         </div>
         <div class="escalera__chips">
           ${chip(miMonigote(), yoNombre(), `<span data-mis-puntos>${mios}</span>/100`)}
@@ -454,7 +454,7 @@ function htmlEscalera(iso, info) {
         </div>
       </div>
       ${escaleraSVG(figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { etiqueta })}
-      <p class="nota-pie">${t('Cada 10 puntos, un escalón. Arriba del todo, 100 puntos.')}</p>
+      <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')}</p>
     </section>`;
 }
 
@@ -587,11 +587,12 @@ function htmlMarcador(iso) {
 const ETIQUETAS_OPCION = {
   piel: 'Piel', color: 'Color de la ropa', pelo: 'Peinado', colorPelo: 'Color de pelo', cara: 'Expresión', ojos: 'Ojos',
   cejas: 'Cejas', mejillas: 'Mejillas', barba: 'Bigote o barba', prenda: 'Prenda', estampado: 'Estampado',
-  abajo: 'Pantalón o falda', zapatos: 'Zapatos', accesorio: 'Accesorio', mascota: 'Mascota',
+  abajo: 'Pantalón o falda', zapatos: 'Zapatos', accesorio: 'Accesorio', mascota: 'Mascota', temporada: 'Ropa de temporada',
 };
 const NOMBRES_OPCION = {
   pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', ninguno: 'Sin pelo' },
-  cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila' },
+  cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila', risa: 'Risa', enamorada: 'Enamorada', pensando: 'Pensando' },
+  temporada: { si: 'Según la estación', no: 'No, gracias' },
   ojos: { redondos: 'Redondos', grandes: 'Grandes', puntitos: 'Puntitos', pestanas: 'Con pestañas' },
   cejas: { nada: 'Sin cejas', finas: 'Finas', gruesas: 'Gruesas' },
   mejillas: { nada: 'Nada', coloretes: 'Coloretes', pecas: 'Pecas', 'las-dos': 'Coloretes y pecas' },
@@ -608,7 +609,7 @@ const GRUPOS_MONIGOTE = [
   { id: 'pelo', nombre: 'Pelo', claves: ['pelo', 'colorPelo'] },
   { id: 'cara', nombre: 'Cara', claves: ['piel', 'cara', 'ojos', 'cejas', 'mejillas', 'barba'] },
   { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'abajo', 'zapatos'] },
-  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'mascota'] },
+  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'temporada', 'mascota'] },
 ];
 // Las opciones de color se pintan como círculos.
 const COLOR_OPCION = {
@@ -624,7 +625,7 @@ function htmlMonigote() {
     return `
       <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
         <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
-        <div class="monigote-vista">${monigoteSVG(m, { tam: 120, titulo: t('Mi monigote') })}</div>
+        <div class="monigote-vista">${monigoteSVG(m, { tam: 120, titulo: t('Mi monigote'), anim: 'saluda' })}</div>
         <button class="boton boton--suave" type="button" data-editar-monigote>${icono('lapiz')} ${t('Diseñar mi monigote')}</button>
       </section>`;
   }
@@ -644,7 +645,7 @@ function htmlMonigote() {
   return `
     <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
       <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
-      <div class="monigote-vista">${monigoteSVG(m, { tam: 130, titulo: t('Mi monigote') })}</div>
+      <div class="monigote-vista">${monigoteSVG(m, { tam: 130, titulo: t('Mi monigote'), anim: 'parpadea' })}</div>
       <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres cambiar')}">
         ${GRUPOS_MONIGOTE.map((g) => `<button type="button" class="filtro" data-grupo-monigote="${g.id}" aria-pressed="${g.id === grupo.id}">${t(g.nombre)}</button>`).join('')}
       </div>
