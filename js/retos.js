@@ -44,14 +44,28 @@ function barajado(semilla, n) {
   return lista;
 }
 
-// Cuántas veces ha tocado este juego antes de este día (rotacion: 7 ids, de lunes a domingo).
+// Cuántas veces ha tocado este juego antes de este día.
+// rotacion: 7 ids, de lunes a domingo; o tramos [{ desde: lunes 'AAAA-MM-DD', rotacion }] cuando
+// la rotación cambia (así se sigue contando desde donde iba y no se repiten preguntas).
 const BASE = '2026-11-30'; // un lunes
-export function ocurrencia(iso, juego, rotacion) {
-  const dias = diasEntre(desdeISO(BASE), desdeISO(iso));
+function contar(iso, juego, rotacion, base) {
+  const dias = diasEntre(desdeISO(base), desdeISO(iso));
   const semanas = Math.floor(dias / 7);
   const dia = ((dias % 7) + 7) % 7;
   const porSemana = rotacion.filter((x) => x === juego).length;
   return semanas * porSemana + rotacion.slice(0, dia).filter((x) => x === juego).length;
+}
+export function ocurrencia(iso, juego, rotacion) {
+  if (typeof rotacion[0] === 'string') return contar(iso, juego, rotacion, BASE);
+  let n = 0;
+  rotacion.forEach((tramo, i) => {
+    const desde = i === 0 ? BASE : tramo.desde;
+    const hasta = rotacion[i + 1]?.desde;
+    if (iso < desde) return;
+    const fin = hasta && iso >= hasta ? hasta : iso;
+    n += contar(fin, juego, tramo.rotacion, desde);
+  });
+  return n;
 }
 
 // Las preguntas n·k … n·k+k-1 del banco (barajado de nuevo en cada vuelta).

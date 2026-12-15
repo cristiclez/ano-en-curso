@@ -2163,6 +2163,17 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .color-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--granate); }
 .color-muestra:focus-visible { outline: 2px solid var(--granate); outline-offset: 3px; }
 .tarjeta--monigote .boton--suave { justify-self: start; }
+/* Examen de la semana */
+.examen__tipo { margin: 0; font-size: 13px; color: var(--tinta-suave); }
+.examen__opciones { display: grid; gap: 8px; margin-top: 4px; }
+.examen__opcion { text-align: left; padding: 11px 14px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
+.examen__opcion:hover { border-color: var(--granate); }
+.examen__frase { display: flex; flex-wrap: wrap; gap: 6px; min-height: 48px; padding: 8px; border: 1px dashed var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--pista); align-items: center; }
+.examen__hueco { font-size: 13px; color: var(--tinta-tenue); }
+.examen__palabras { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.palabra { padding: 7px 12px; border: 1px solid var(--linea-fuerte); border-radius: 99px; background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
+.palabra:hover { border-color: var(--granate); }
+.palabra--puesta { background: var(--granate-suave); border-color: transparent; color: var(--granate-oscuro); }
 .monigote-grupos { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
 
 .cal__iconos { display: inline-flex; align-items: center; gap: 1px; }

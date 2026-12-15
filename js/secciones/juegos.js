@@ -23,6 +23,10 @@ import {
 import { validar } from '../nosotros.js';
 import { fechaCorta, desdeISO } from '../fechas.js';
 import { locale } from '../i18n.js';
+import {
+  crearExamen, enunciado, textoOpcion, palabrasMezcladas, ordenCorrecto, PUNTOS_PREGUNTA,
+} from '../examen.js';
+import { frase, textoDe, puedeHablar, hablar } from '../frases.js';
 
 let seleccion = { a: null, op: null }; // número del día: ficha y operación elegidas
 let aviso = '';                          // mensaje corto del número del día
@@ -31,6 +35,8 @@ let borradorMonigote = null;
 let grupoMonigote = 'pelo';               // pestaña abierta del editor del monigote
 let vistos = {};                         // escalón que se ve de cada monigote (para animar la subida)
 let animacion = 0;
+let ordenExamen = [];                    // examen: palabras tocadas en la pregunta de ordenar
+let ordenDe = -1;                        // …y de qué pregunta son
 
 const yoNombre = () => esc(datos().perfil.nombre?.trim() || t('Yo'));
 const suNombre = () => esc(nombrePareja() || t('tu pareja'));
@@ -316,6 +322,83 @@ function htmlPorcentaje(iso, p) {
     </section>`;
 }
 
+// ---------- Examen de la semana (domingo) ----------
+
+const LANG_EXAMEN = { el: 'el', es: 'es' };
+const nombreLengua = (l) => (l === 'el' ? t('griego') : t('español'));
+const examenDe = (iso, p) => p?.examen || crearExamen(iso);
+
+// La respuesta buena de una pregunta, para enseñarla tras fallar.
+function buenaExamen(e, q) {
+  return q.tipo === 'sentido' ? textoOpcion(e, q, q.frase) : textoDe(frase(q.frase), e.lengua);
+}
+
+function lineaExamen(e, k) {
+  const q = e.preguntas[k];
+  const r = e.respuestas[k];
+  if (!r) return '';
+  return `
+    <li>
+      <span class="resumen-reto__q" ${q.tipo === 'sentido' ? `lang="${LANG_EXAMEN[e.lengua]}"` : ''}>${esc(enunciado(e, q))}</span>
+      <span class="${r.ok ? 'reto__ok' : 'reto__mal'}">${r.ok ? '✓ ' : `${t('Era:')} `}<span ${q.tipo === 'sentido' ? '' : `lang="${LANG_EXAMEN[e.lengua]}"`}>${esc(buenaExamen(e, q))}</span> · +${r.ok ? PUNTOS_PREGUNTA : 0}</span>
+    </li>`;
+}
+
+function htmlExamen(iso, p) {
+  const e = examenDe(iso, p);
+  const i = e.respuestas.findIndex((x) => !x);
+  const q = e.preguntas[i];
+  const lang = LANG_EXAMEN[e.lengua];
+  const anterior = i > 0 ? e.respuestas[i - 1] : null;
+  const avisoAnterior = anterior
+    ? `<p class="${anterior.ok ? 'reto__ok' : 'reto__mal'}" role="status">${anterior.ok ? t('¡Bien! +10') : `${t('Casi. Era:')} <span lang="${lang}">${esc(buenaExamen(e, e.preguntas[i - 1]))}</span>`}</p>`
+    : '';
+  let cuerpo = '';
+  if (q.tipo === 'ordenar') {
+    const palabras = palabrasMezcladas(e, q);
+    // Las palabras tocadas son siempre de esta pregunta (y solo índices que existen).
+    if (ordenDe !== i) { ordenExamen = []; ordenDe = i; }
+    ordenExamen = ordenExamen.filter((k, n) => palabras.some((x) => x.i === k) && ordenExamen.indexOf(k) === n);
+    const puestas = ordenExamen.map((k) => palabras.find((x) => x.i === k));
+    const quedan = palabras.filter((x) => !ordenExamen.includes(x.i));
+    cuerpo = `
+      <p class="examen__tipo">${t('Ordena las palabras para decirlo en {lengua}:', { lengua: nombreLengua(e.lengua) })}</p>
+      <p class="acertijo__texto">${esc(enunciado(e, q))}</p>
+      <div class="examen__frase" lang="${lang}" aria-label="${t('Tu frase')}">
+        ${puestas.length ? puestas.map((x, k) => `<button class="palabra palabra--puesta" type="button" data-quitar-palabra="${k}" aria-label="${t('Quitar «{x}»', { x: esc(x.texto) })}">${esc(x.texto)}</button>`).join('') : `<span class="examen__hueco">${t('Toca las palabras en orden')}</span>`}
+      </div>
+      <div class="examen__palabras" lang="${lang}">
+        ${quedan.map((x) => `<button class="palabra" type="button" data-palabra="${x.i}">${esc(x.texto)}</button>`).join('')}
+      </div>
+      <div class="ajuste-botones">
+        <button class="boton" type="button" data-comprobar-orden ${quedan.length ? 'disabled' : ''}>${t('Comprobar')}</button>
+        ${puestas.length ? `<button class="boton boton--suave" type="button" data-borrar-orden>${t('Empezar de nuevo')}</button>` : ''}
+      </div>`;
+  } else {
+    const pregunta = q.tipo === 'sentido' ? t('¿Qué significa?') : t('¿Cómo se dice en {lengua}?', { lengua: nombreLengua(e.lengua) });
+    const f = frase(q.frase);
+    cuerpo = `
+      <p class="examen__tipo">${pregunta}</p>
+      <p class="acertijo__texto" ${q.tipo === 'sentido' ? `lang="${lang}"` : ''}>${esc(enunciado(e, q))}
+        ${q.tipo === 'sentido' && puedeHablar(e.lengua) ? `<button class="boton-icono" type="button" data-escuchar-examen="${f.id}" aria-label="${t('Escuchar')}">🔊</button>` : ''}</p>
+      <div class="examen__opciones">
+        ${q.opciones.map((id) => `<button class="examen__opcion" type="button" data-examen-opcion="${id}" ${q.tipo === 'frase' ? `lang="${lang}"` : ''}>${esc(textoOpcion(e, q, id))}</button>`).join('')}
+      </div>`;
+  }
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-examen">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-examen">${t('Examen de la semana')}</h2>
+        <span class="reto__puntos">${puntosDe(p).total}/100</span>
+      </div>
+      ${i === 0 ? `<p class="texto-suave">${t('10 preguntas sobre las frases que has aprendido esta semana. 10 puntos cada una.')}</p>` : avisoAnterior}
+      <div class="serie">
+        <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: e.preguntas.length })}</span>
+        ${cuerpo}
+      </div>
+    </section>`;
+}
+
 // ---------- Validar las respuestas raras de la pareja ----------
 
 function htmlValidar() {
@@ -404,6 +487,7 @@ function htmlFases(p, juego) {
     if (juego === 'acertijos') { hechas = (p?.acertijos || [{}, {}, {}]).map(acertijoAcabado); maximos = PUNTOS_ACERTIJO; }
     if (juego === 'rara') { hechas = (p?.rara || [{}, {}, {}, {}]).map((r) => !!r.nivel); maximos = hechas.map(() => PUNTOS_RARA.rara); }
     if (juego === 'porcentajes') { hechas = (p?.porcentajes || [{}, {}, {}, {}, {}]).map((r) => r.valor !== undefined); maximos = hechas.map(() => 20); }
+    if (juego === 'examen') { hechas = (p?.examen?.respuestas || Array(10).fill(null)).map((r) => !!r); maximos = hechas.map(() => PUNTOS_PREGUNTA); }
     const partes = puntosDe(p).partes || [];
     const actual = hechas.indexOf(false);
     const nombre = (i) => (juego === 'acertijos' ? NIVELES()[i] : String(i + 1));
@@ -432,12 +516,14 @@ function htmlRetoActual(iso, p, juego) {
     if (!pts.terminado) {
       if (juego === 'acertijos') return htmlAcertijo(iso, p);
       if (juego === 'rara') return htmlRara(iso, p);
+      if (juego === 'examen') return htmlExamen(iso, p);
       return htmlPorcentaje(iso, p);
     }
     let resumen = '';
     if (juego === 'acertijos') resumen = htmlFinAcertijos(iso, p);
     if (juego === 'rara') resumen = `<ul class="resumen-reto">${raraDe(iso).map((r, k) => lineaRara(p, k, r)).join('')}</ul>`;
     if (juego === 'porcentajes') resumen = resumenPorcentajes(iso, p);
+    if (juego === 'examen') resumen = `<ul class="resumen-reto">${p.examen.preguntas.map((_, k) => lineaExamen(p.examen, k)).join('')}</ul>`;
     return `
       <section class="tarjeta reto reto--fin" aria-labelledby="titulo-fin">
         <h2 class="tarjeta__titulo" id="titulo-fin">${t('¡Reto de hoy terminado! Mañana, otro.')}</h2>
@@ -598,6 +684,7 @@ export default {
     seleccion = { a: null, op: null };
     aviso = '';
     editandoMonigote = false;
+    ordenExamen = [];
     vistos = {};
     ponerAlDia();
 
@@ -743,6 +830,48 @@ export default {
         const x = b('[data-validar]');
         validar(x.dataset.clave, x.dataset.validar);
         pintar();
+        return;
+      }
+      if (b('[data-examen-opcion]')) {
+        const id = b('[data-examen-opcion]').dataset.examenOpcion;
+        const e = examenDe(iso, partida(iso));
+        const i = e.respuestas.findIndex((x) => !x);
+        if (i < 0) return;
+        cambiarPartida(iso, (p) => { p.examen.respuestas[i] = { elegida: id, ok: id === p.examen.preguntas[i].frase }; });
+        ordenExamen = [];
+        pintar('[data-examen-opcion], [data-palabra], .reto--fin h2');
+        return;
+      }
+      if (b('[data-palabra]')) {
+        ordenExamen.push(Number(b('[data-palabra]').dataset.palabra));
+        pintar(ordenExamen.length ? '[data-palabra], [data-comprobar-orden]' : '');
+        return;
+      }
+      if (b('[data-quitar-palabra]')) {
+        ordenExamen.splice(Number(b('[data-quitar-palabra]').dataset.quitarPalabra), 1);
+        pintar('[data-palabra]');
+        return;
+      }
+      if (b('[data-borrar-orden]')) {
+        ordenExamen = [];
+        pintar('[data-palabra]');
+        return;
+      }
+      if (b('[data-comprobar-orden]')) {
+        const e = examenDe(iso, partida(iso));
+        const i = e.respuestas.findIndex((x) => !x);
+        if (i < 0) return;
+        const ok = ordenCorrecto(e, e.preguntas[i], ordenExamen);
+        const orden = [...ordenExamen];
+        cambiarPartida(iso, (p) => { p.examen.respuestas[i] = { orden, ok }; });
+        ordenExamen = [];
+        pintar('[data-examen-opcion], [data-palabra], .reto--fin h2');
+        return;
+      }
+      if (b('[data-escuchar-examen]')) {
+        const e = examenDe(iso, partida(iso));
+        const f = frase(b('[data-escuchar-examen]').dataset.escucharExamen);
+        if (f) hablar(textoDe(f, e.lengua), e.lengua);
         return;
       }
       if (b('[data-ajustar]')) {

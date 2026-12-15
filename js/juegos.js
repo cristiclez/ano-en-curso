@@ -5,8 +5,10 @@
 //  así que los dos jugáis exactamente al mismo reto ese día.
 //
 //  Qué toca cada día (0 = lunes): ROTACION. Lunes y viernes lógica, martes
-//  y domingo acertijos, miércoles y sábado la respuesta menos común, jueves
-//  porcentajes. Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
+//  acertijos, miércoles y sábado la respuesta menos común, jueves porcentajes y
+//  domingo el examen de las frases de la semana (js/examen.js; sin pareja o sin
+//  frases, lógica). Hasta el 20-12-2026 el domingo era de acertijos (TRAMOS).
+//  Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
 //
 //  Reto de lógica y números (100 puntos):
 //    · Secuencias: 3 series, de fácil a difícil. 10 puntos a la primera, 5 a la segunda.
@@ -22,6 +24,7 @@
 //    acertijos: acertijos: [ { intentos: [texto…], pistas: 0-2, acertado, rendido } × 3 ]
 //    rara: rara: [ { texto, nivel: 1|2|3|'fuera', propia?: 'rara'|'no' (sin pareja) } × 4 ]
 //    porcentajes: porcentajes: [ { valor } × 5 ]
+//    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] }
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
 //    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego, dudas?: { i: texto } }
 //    validaciones['uid_AAAA-MM-DD_i'] = 'rara' | 'comun' | 'no'  (lo que la pareja decide de mis dudas)
@@ -39,6 +42,7 @@ import {
   retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
   PREGUNTAS_RARA, PUNTOS_RARA, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
+import { hayExamen, crearExamen, puntosExamen, examenTerminado } from './examen.js';
 
 // ---------- Azar con semilla ----------
 
@@ -79,20 +83,30 @@ export const JUEGOS = {
   acertijos: { emoji: '🗝️', get nombre() { return t('Acertijos'); } },
   rara: { emoji: '🪜', get nombre() { return t('La respuesta menos común'); } },
   porcentajes: { emoji: '📊', get nombre() { return t('Adivina el porcentaje'); } },
+  examen: { emoji: '🎓', get nombre() { return t('Examen de la semana'); } },
 };
-export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'];
+export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'examen'];
+// Cómo ha ido cambiando la rotación (para seguir la cuenta de preguntas sin repetir).
+const TRAMOS = [
+  { desde: '2026-11-30', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'] },
+  { desde: '2026-12-14', rotacion: ROTACION }, // desde la semana del primer examen (domingo 20-12-2026)
+];
+const rotacionDe = (iso) => [...TRAMOS].reverse().find((x) => iso >= x.desde)?.rotacion || TRAMOS[0].rotacion;
 
 // El juego de un día: el de la partida si ya se empezó (por si cambia la rotación), si no el que toca.
+// El examen necesita frases: sin pareja o sin frases esa semana, lógica.
 export function juegoDelDia(iso) {
   const ya = datos().juegos?.partidas?.[iso]?.juego;
   if (ya && JUEGOS[ya]) return ya;
-  return ROTACION[(desdeISO(iso).getDay() + 6) % 7];
+  const toca = rotacionDe(iso)[(desdeISO(iso).getDay() + 6) % 7];
+  if (toca === 'examen' && !hayExamen(iso)) return 'logica'; // (lógica no gasta preguntas de ningún banco)
+  return toca;
 }
 
 // Las preguntas de los juegos de palabras de un día (cada uno en su idioma).
-export const acertijosDe = (iso) => retoAcertijos(iso, ROTACION);
-export const raraDe = (iso) => retoRara(iso, ROTACION);
-export const porcentajesDe = (iso) => retoPorcentajes(iso, ROTACION);
+export const acertijosDe = (iso) => retoAcertijos(iso, TRAMOS);
+export const raraDe = (iso) => retoRara(iso, TRAMOS);
+export const porcentajesDe = (iso) => retoPorcentajes(iso, TRAMOS);
 
 // ---------- Secuencias ----------
 
@@ -234,6 +248,7 @@ function partidaNueva(iso) {
   if (juego === 'acertijos') return { ...base, acertijos: [0, 1, 2].map(() => ({ intentos: [], pistas: 0 })) };
   if (juego === 'rara') return { ...base, rara: Array.from({ length: PREGUNTAS_RARA }, () => ({})) };
   if (juego === 'porcentajes') return { ...base, porcentajes: Array.from({ length: PREGUNTAS_PORCENTAJE }, () => ({})) };
+  if (juego === 'examen') return { ...base, examen: crearExamen(iso) };
   return {
     ...base,
     secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
@@ -281,6 +296,10 @@ export function puntosDe(p) {
     const reto = porcentajesDe(p.fecha);
     const partes = p.porcentajes.map((x, i) => (x.valor === undefined ? 0 : puntosPorcentaje(reto[i].valor, x.valor)));
     return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: p.porcentajes.every((x) => x.valor !== undefined) };
+  }
+  if (p.juego === 'examen') {
+    const partes = puntosExamen(p.examen);
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: examenTerminado(p.examen) };
   }
   const secuencias = (p.secuencias || []).reduce((s, x) => s + (x.puntos || 0), 0);
   const numero = p.numero?.entregado ? p.numero.puntos || 0 : 0;

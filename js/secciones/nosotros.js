@@ -345,7 +345,7 @@ function htmlMiFrase() {
     return `
       <div class="frase-hoy">
         <p class="etiqueta-dia">${titulo}</p>
-        <p class="frase-hoy__quien">${t('Hoy es domingo: no hay frase nueva. Repasa las de la semana.')}</p>
+        <p class="frase-hoy__quien">${t('Hoy es domingo: no hay frase nueva. Repasa las de la semana y haz el examen en Juegos.')}</p>
         ${semana.length ? `<ul class="frases-lista">${semana.map((x) => filaFrase(x, lengua)).join('')}</ul>` : `<p class="vacio">${t('Esta semana aún no has tenido frases.')}</p>`}
       </div>`;
   }
