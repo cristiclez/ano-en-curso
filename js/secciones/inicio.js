@@ -14,6 +14,7 @@ import { t, tn } from '../i18n.js';
 import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
 import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from '../notas.js';
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
+import { listasParaTachar } from '../metas.js';
 import { nombrePareja } from '../pareja.js';
 import { TONOS } from '../ui.js';
 
@@ -104,6 +105,17 @@ function avisoRevision(d) {
         ? 'Es domingo: ¿te tomas diez minutos para <em>cerrar la semana</em>?'
         : 'Empieza la semana: ¿te tomas diez minutos para <em>cerrar la anterior</em>?')}</p>
       <a class="boton boton--suave" href="#/revision">${t('Revisión semanal')} ${icono('flecha')}</a>
+    </section>`;
+}
+
+// Casillas del bingo cumplidas que esperan a que las taches.
+function avisoBingo(d) {
+  const n = listasParaTachar(d);
+  if (!n) return '';
+  return `
+    <section class="tarjeta aviso-revision aviso-bingo">
+      <p>🎯 ${tn(n, 'Tienes una casilla del bingo <em>lista para tachar</em>.', 'Tienes {n} casillas del bingo <em>listas para tachar</em>.')}</p>
+      <a class="boton boton--suave" href="#/bingo">${t('Tacharlas')} ${icono('flecha')}</a>
     </section>`;
 }
 
@@ -202,6 +214,7 @@ function html() {
 
     ${avisoAnioNuevo(d)}
     ${avisoRevision(d)}
+    ${avisoBingo(d)}
 
     <section class="cifras" aria-label="${t('Resumen')}">
       ${cifra('amarillo', t('Tareas de hoy'), `${hechas}<small>/${tareas.length}</small>`)}

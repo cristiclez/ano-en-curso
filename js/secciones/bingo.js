@@ -1,8 +1,8 @@
-// BINGO DE METAS · un cartón que sale de tus objetivos y crece:
-// empieza en 3×3 y, al completarlo, pasa a 4×4 y después a 5×5.
-// Las casillas de objetivos se marcan solas (cuando cumples el hito,
-// el mes o el objetivo); las propias se marcan tocándolas.
-// La lógica está en js/metas.js.
+// BINGO DE METAS · un cartón que sale de tus objetivos, tus hábitos y retos de la app,
+// y crece: empieza en 3×3 y, al completarlo, pasa a 4×4 y después a 5×5.
+// Cuando cumples una casilla, se queda brillando «¡Táchala!»: la tachas tú con un toque
+// (con su raya de rotulador) y, si cierras una línea, sale el «¡BINGO!».
+// Las propias se tachan tocándolas. La lógica está en js/metas.js.
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
@@ -10,31 +10,36 @@ import { icono } from '../iconos.js';
 import { t, tn } from '../i18n.js';
 import { anioPlan, aniosConAlgo, bingoDe } from '../anio.js';
 import {
-  bingoAlDia, candidatas, estadoCasilla, lineas, esLibre, rellenar, agrandar,
+  bingoAlDia, candidatas, celdasBingo, lineas, rellenar, agrandar, casillaDe,
 } from '../metas.js';
 
-let editar = false;   // modo «Cambiar casillas»
-let eligiendo = null; // índice de la casilla vacía para la que se elige qué poner
+let editar = false;    // modo «Cambiar casillas»
+let eligiendo = null;  // índice de la casilla vacía para la que se elige qué poner
 let anioVisto = null;  // año de las pastillas (null = el del plan); los pasados solo se ven
+let recienTachada = null; // índice de la casilla que se acaba de tachar (para la animación)
+let fiesta = null;     // 'bingo' | 'carton' mientras se celebra
 
 const anioActual = () => (anioVisto && bingoDe(anioVisto) ? anioVisto : anioPlan());
 const esPasado = () => anioActual() !== anioPlan();
+const familiaReto = (clave) => clave.split(':').slice(0, 3).join(':');
 
 function estado() {
   const d = datos();
-  const { tamano, casillas } = bingoDe(anioActual(), d);
-  const lista = candidatas(d, anioActual());
-  const porClave = new Map(lista.map((x) => [x.clave, x]));
-  const celdas = casillas.map((c, i) => (esLibre(tamano, i) ? { libre: true, hecha: true } : estadoCasilla(c, porClave)));
-  const hechas = celdas.map((c) => !!c?.hecha);
-  const lns = lineas(tamano, hechas);
+  const b = bingoDe(anioActual(), d);
+  const { tamano, casillas } = b;
+  // En un cartón pasado lo cumplido cuenta como tachado (ya no se puede tachar).
+  const celdas = celdasBingo(d, b, anioActual()).map((c) => (c && esPasado() ? { ...c, tachada: c.hecha, lista: false } : c));
+  const lns = lineas(tamano, celdas.map((c) => !!c?.tachada));
   const total = celdas.filter((c) => !c?.libre).length;
   const llenas = celdas.filter((c) => c && !c.libre).length;
-  const nHechas = celdas.filter((c) => c?.hecha && !c.libre).length;
+  const nTachadas = celdas.filter((c) => c?.tachada && !c.libre).length;
   const usadas = new Set(casillas.filter((c) => c?.clave).map((c) => c.clave));
+  const retosUsados = new Set([...usadas].filter((k) => k.startsWith('r:')).map(familiaReto));
   return {
-    tamano, celdas, lineas: lns, enLinea: new Set(lns.flat()), total, llenas, nHechas,
-    libres: lista.filter((x) => !usadas.has(x.clave)), completo: llenas === total && nHechas === total,
+    tamano, celdas, lineas: lns, enLinea: new Set(lns.flat()), total, llenas, nTachadas,
+    listas: celdas.filter((c) => c?.lista).length,
+    libres: candidatas(d, anioActual()).filter((x) => !x.oculta && !usadas.has(x.clave) && !(x.reto && retosUsados.has(familiaReto(x.clave)))),
+    completo: llenas === total && nTachadas === total,
   };
 }
 
@@ -45,40 +50,72 @@ function casilla(c, i, est) {
   if (!c) {
     return `<button class="casilla-bingo casilla-bingo--vacia ${eligiendo === i ? 'casilla-bingo--eligiendo' : ''}" type="button" data-elegir-casilla="${i}" aria-label="${t('Elegir qué poner en la casilla {n}', { n: i + 1 })}">${icono('mas')}</button>`;
   }
-  const titulo = c.objetivo && c.objetivo !== c.texto ? ` title="${esc(c.objetivo)}"` : '';
   const quitar = editar ? `<button class="casilla-bingo__quitar" type="button" data-quitar-casilla="${i}" aria-label="${t('Quitar «{x}» del cartón', { x: esc(c.texto) })}">${icono('cerrar')}</button>` : '';
-  const clase = `casilla-bingo ${c.hecha ? 'casilla-bingo--hecha' : ''} ${linea} ${c.perdida ? 'casilla-bingo--perdida' : ''}`;
-  const dentro = `<span class="casilla-bingo__texto">${esc(c.texto)}</span>${c.objetivo && c.objetivo !== c.texto ? `<small>${esc(c.objetivo)}</small>` : ''}`;
-  // Las propias se marcan tocándolas; las de objetivos se marcan solas.
-  if (c.propia && !editar && !esPasado()) {
-    return `<button class="${clase}" type="button" data-marcar="${i}" aria-pressed="${c.hecha}">${dentro}</button>`;
+  const clase = ['casilla-bingo',
+    c.tachada ? 'casilla-bingo--hecha' : '', c.lista && !editar ? 'casilla-bingo--lista' : '', linea,
+    c.perdida ? 'casilla-bingo--perdida' : '', recienTachada === i ? 'casilla-bingo--tachando' : '',
+  ].filter(Boolean).join(' ');
+  const progreso = c.progreso && !c.tachada && !c.lista ? `
+    <span class="casilla-bingo__progreso"><span class="casilla-bingo__barra"><span style="width:${Math.round((c.progreso.n / c.progreso.de) * 100)}%"></span></span>${c.progreso.n}/${c.progreso.de}</span>` : '';
+  const pie = c.lista && !editar ? `<span class="casilla-bingo__tachala">${t('¡Táchala!')}</span>`
+    : c.objetivo && c.objetivo !== c.texto ? `<small>${esc(c.objetivo)}</small>` : '';
+  const dentro = `<span class="casilla-bingo__texto">${c.reto ? '⚑ ' : ''}${esc(c.texto)}</span>${progreso}${pie}`;
+  if (!editar && !esPasado()) {
+    if (c.lista) return `<button class="${clase}" type="button" data-tachar="${i}" aria-label="${t('Tachar «{x}»', { x: esc(c.texto) })}">${dentro}</button>`;
+    if (c.propia) return `<button class="${clase}" type="button" data-marcar="${i}" aria-pressed="${c.tachada}">${dentro}</button>`;
   }
-  return `<div class="${clase}"${titulo}>${dentro}${quitar}</div>`;
+  return `<div class="${clase}">${dentro}${quitar}</div>`;
 }
+
+const NOMBRE_TIPO = {
+  get objetivo() { return t('Objetivo entero'); }, get mitad() { return t('A mitad'); }, get hito() { return t('Hito'); },
+  get mes() { return t('Mes'); }, get reto() { return t('Reto'); },
+};
 
 function htmlElegir(est) {
   if (eligiendo === null) return '';
-  const grupos = new Map();
-  est.libres.forEach((x) => { if (!grupos.has(x.objetivo)) grupos.set(x.objetivo, []); grupos.get(x.objetivo).push(x); });
-  const nombreTipo = { objetivo: t('Objetivo entero'), hito: t('Hito'), paso: t('Paso'), mes: t('Mes') };
+  const bloque = (grupo, titulo) => {
+    const fuentes = new Map();
+    est.libres.filter((x) => x.grupo === grupo).forEach((x) => { if (!fuentes.has(x.fuente)) fuentes.set(x.fuente, []); fuentes.get(x.fuente).push(x); });
+    if (!fuentes.size) return '';
+    return `
+      <h3 class="elegir-casilla__grupo">${titulo}</h3>
+      ${[...fuentes.entries()].map(([fuente, xs]) => `
+        ${grupo === 'app' ? '' : `<p class="lista-sub">${esc(fuente)}</p>`}
+        <div class="opciones-casilla">${xs.map((x) => `
+          <button class="opcion-casilla ${x.hecha ? 'opcion-casilla--hecha' : ''}" type="button" data-poner="${esc(x.clave)}">
+            <small>${NOMBRE_TIPO[x.tipo]}</small>${x.hecha ? '✓ ' : ''}${esc(x.texto)}
+          </button>`).join('')}</div>`).join('')}`;
+  };
+  const contenido = bloque('objetivos', `◎ ${t('De tus objetivos')}`)
+    + bloque('habitos', `⚑ ${t('Retos con tus hábitos')}`)
+    + bloque('app', `✦ ${t('Retos de la app')}`);
   return `
     <section class="tarjeta elegir-casilla" aria-labelledby="titulo-elegir">
       <div class="tarjeta__cabecera">
         <h2 class="tarjeta__titulo" id="titulo-elegir">${t('¿Qué pongo en esta casilla?')}</h2>
         <button class="boton-icono boton-icono--visible" type="button" data-cerrar-elegir aria-label="${t('Cerrar')}">${icono('cerrar')}</button>
       </div>
-      ${grupos.size ? [...grupos.entries()].map(([obj, xs]) => `
-        <p class="lista-sub">${esc(obj)}</p>
-        <div class="opciones-casilla">${xs.map((x) => `
-          <button class="opcion-casilla ${x.hecha ? 'opcion-casilla--hecha' : ''}" type="button" data-poner="${esc(x.clave)}">
-            <small>${nombreTipo[x.tipo]}</small>${x.hecha ? '✓ ' : ''}${esc(x.texto)}
-          </button>`).join('')}</div>`).join('')
-    : `<p class="vacio">${t('Ya está en el cartón todo lo de tus objetivos. Crea más en <a href="#/objetivos">Mis objetivos</a>, o escribe una casilla propia.')}</p>`}
+      <p class="texto-suave">${t('Los retos empiezan a contar desde hoy.')}</p>
+      ${contenido || `<p class="vacio">${t('Ya está en el cartón todo lo que te puedo proponer. Escribe una casilla propia.')}</p>`}
       <form class="nueva-tarea" data-accion="propia">
         <input class="campo" name="texto" maxlength="60" autocomplete="off" placeholder="${t('O escribe una casilla propia')}" aria-label="${t('Casilla propia')}">
         <button class="boton-redondo" type="submit" aria-label="${t('Poner en el cartón')}">${icono('mas')}</button>
       </form>
     </section>`;
+}
+
+// La celebración: un «¡BINGO!» grande con confeti de papel. Se cierra sola o tocándola.
+function htmlFiesta() {
+  if (!fiesta) return '';
+  const colores = ['rosa', 'amarillo', 'azul', 'verde', 'lila', 'melocoton'];
+  const confeti = Array.from({ length: 36 }, (_, i) => `<span style="--x:${(i * 37) % 100}%; --r:${(i * 53) % 360}deg; --t:${1.4 + ((i * 7) % 10) / 10}s; --d:${((i * 13) % 8) / 20}s; background: var(--${colores[i % colores.length]}-fuerte)"></span>`).join('');
+  return `
+    <div class="bingo-fiesta" data-cerrar-fiesta role="status">
+      <div class="bingo-fiesta__confeti" aria-hidden="true">${confeti}</div>
+      <p class="bingo-fiesta__texto">${fiesta === 'carton' ? t('¡Cartón completo!') : t('¡BINGO!')}</p>
+      <p class="bingo-fiesta__sub">${fiesta === 'carton' ? t('Has tachado todas las casillas. ¡Qué maravilla!') : t('Has completado una línea.')}</p>
+    </div>`;
 }
 
 function html() {
@@ -87,6 +124,7 @@ function html() {
   const nLineas = est.lineas.length;
   let aviso = '';
   if (esPasado()) aviso = `<p class="bingo-aviso">${t('Así quedó tu cartón de {anio}.', { anio: anioActual() })}</p>`;
+  else if (est.listas && !editar) aviso = `<p class="bingo-aviso bingo-aviso--tachar" role="status">✎ ${tn(est.listas, 'Has cumplido una casilla: ¡tócala para tacharla!', 'Has cumplido {n} casillas: ¡tócalas para tacharlas!')}</p>`;
   else if (est.completo && n < 5) {
     aviso = `<div class="bingo-aviso bingo-aviso--crecer" role="status">
       <span>${t('¡Cartón completo! Tu bingo puede crecer.')}</span>
@@ -111,8 +149,8 @@ function html() {
           <p class="cifra__valor">${n}×${n}</p>
         </div>
         <div class="cifra cifra--mini" style="background: var(--amarillo)">
-          <p class="cifra__etiqueta">${t('Casillas')}</p>
-          <p class="cifra__valor">${est.nHechas}<small>/${est.total}</small></p>
+          <p class="cifra__etiqueta">${t('Tachadas')}</p>
+          <p class="cifra__valor">${est.nTachadas}<small>/${est.total}</small></p>
         </div>
         <div class="cifra cifra--mini" style="background: var(--rosa)">
           <p class="cifra__etiqueta">${t('Líneas')}</p>
@@ -125,14 +163,15 @@ function html() {
 
     <section class="tarjeta bingo-carton" aria-label="${t('Cartón de bingo')}">
       <div class="bingo" style="--n: ${n}">${est.celdas.map((c, i) => casilla(c, i, est)).join('')}</div>
-      ${vacias && est.libres.length && !esPasado() ? `<button class="boton boton--suave bingo-rellenar" type="button" data-rellenar>${icono('varita')} ${tn(vacias, 'Rellenar la casilla vacía con mis objetivos', 'Rellenar las {n} casillas vacías con mis objetivos')}</button>` : ''}
+      ${vacias && est.libres.length && !esPasado() ? `<button class="boton boton--suave bingo-rellenar" type="button" data-rellenar>${icono('varita')} ${tn(vacias, 'Rellenar la casilla vacía', 'Rellenar las {n} casillas vacías')}</button>` : ''}
     </section>
 
     ${htmlElegir(est)}
 
     <p class="pista">${t(est.llenas
-      ? 'Las casillas de tus objetivos se marcan solas cuando cumples el hito, el mes o el objetivo. Las que escribes tú se marcan tocándolas. Completa el cartón y crecerá: de 3×3 a 4×4 y a 5×5.'
-      : 'Tu cartón sale de tus objetivos: toca una casilla para elegir qué poner, o rellénalo de una vez.')}</p>`;
+      ? 'Cuando cumples una casilla (un hito, un mes, la mitad de un objetivo, un reto con tus hábitos…) se queda brillando: tócala y táchala tú. Los retos cuentan desde el día en que los pones. Completa el cartón y crecerá: de 3×3 a 4×4 y a 5×5.'
+      : 'Tu cartón sale de tus objetivos, de retos con tus hábitos y de retos de la app: toca una casilla para elegir qué poner, o rellénalo de una vez.')}</p>
+    ${htmlFiesta()}`;
 }
 
 function pastillasAnio() {
@@ -147,17 +186,41 @@ function pastillasAnio() {
 export default {
   render(lienzo) {
     eligiendo = null;
-    // Pasa el bingo viejo (5×5 escrito a mano) al nuevo, solo una vez, y se guarda.
-    if (datos().bingo?.version !== 2) cambiar((d) => { bingoAlDia(d); });
+    recienTachada = null;
+    fiesta = null;
+    // Pone el bingo al día (el antiguo y el que se marcaba solo), solo una vez, y se guarda.
+    if (datos().bingo?.version !== 3) cambiar((d) => { bingoAlDia(d); });
 
+    let finFiesta = null;
     const pintar = (enfocar) => {
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
 
+    // Tacha (o destacha, si es propia) y celebra si se cierra una línea o el cartón.
+    const tachar = (i, propia) => {
+      const antes = estado();
+      cambiar((d) => {
+        const c = d.bingo.casillas[i];
+        if (!c) return;
+        if (propia) c.hecha = !c.hecha; else c.tachada = true;
+      });
+      const despues = estado();
+      const tachada = despues.celdas[i]?.tachada;
+      recienTachada = tachada ? i : null;
+      fiesta = null;
+      if (tachada && despues.completo) fiesta = 'carton';
+      else if (tachada && despues.lineas.length > antes.lineas.length) fiesta = 'bingo';
+      pintar(`[data-marcar="${i}"]`);
+      recienTachada = null;
+      clearTimeout(finFiesta);
+      if (fiesta) finFiesta = setTimeout(() => { fiesta = null; lienzo.querySelector('.bingo-fiesta')?.remove(); }, 3200);
+    };
+
     lienzo.addEventListener('click', (e) => {
       const b = (sel) => e.target.closest(sel);
       let x;
+      if (b('[data-cerrar-fiesta]')) { fiesta = null; b('[data-cerrar-fiesta]').remove(); return; }
       if ((x = b('[data-anio]'))) {
         anioVisto = Number(x.dataset.anio);
         editar = false;
@@ -182,7 +245,7 @@ export default {
         const clave = x.dataset.poner;
         const c = candidatas(datos()).find((y) => y.clave === clave);
         const i = eligiendo;
-        if (c && i !== null) cambiar((d) => { d.bingo.casillas[i] = { clave, texto: c.texto }; });
+        if (c && i !== null) cambiar((d) => { d.bingo.casillas[i] = casillaDe(c); });
         eligiendo = null;
         pintar();
         lienzo.querySelector('.bingo-carton')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -190,10 +253,10 @@ export default {
         const i = Number(x.dataset.quitarCasilla);
         cambiar((d) => { d.bingo.casillas[i] = null; });
         pintar(`[data-elegir-casilla="${i}"]`);
+      } else if ((x = b('[data-tachar]'))) {
+        tachar(Number(x.dataset.tachar), false);
       } else if ((x = b('[data-marcar]'))) {
-        const i = Number(x.dataset.marcar);
-        cambiar((d) => { const c = d.bingo.casillas[i]; if (c?.propia) c.hecha = !c.hecha; });
-        pintar(`[data-marcar="${i}"]`);
+        tachar(Number(x.dataset.marcar), true);
       } else if (b('[data-rellenar]')) {
         cambiar((d) => { rellenar(d); });
         eligiendo = null;

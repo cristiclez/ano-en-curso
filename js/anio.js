@@ -59,6 +59,6 @@ export function empezarAnio(d, ids) {
   });
   d.bingos ||= {};
   d.bingos[viejo] = { ...d.bingo, anio: viejo };
-  d.bingo = { version: 2, tamano: 3, casillas: Array(9).fill(null), anio: nuevo };
+  d.bingo = { version: 3, tamano: 3, casillas: Array(9).fill(null), anio: nuevo };
   d.anioPlan = nuevo;
 }
