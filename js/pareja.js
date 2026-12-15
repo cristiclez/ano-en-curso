@@ -22,7 +22,7 @@
 // =========================================================
 
 import { datos, cambiar, alCambiar } from './store.js';
-import { aMin, duracionDe, diaSemana, excepcionDe } from './horario.js';
+import { aMin, duracionDe, excepcionDe, bloquesActivos } from './horario.js';
 import {
   aISO, sumarDias, hoyISO, desdeISO,
 } from './fechas.js';
@@ -77,9 +77,7 @@ export function ocupadoDelDia(d, iso) {
   const excepcion = excepcionDe(h, iso);
   if (excepcion?.modo === 'nada') return [[0, 24 * 60]]; // viaje o vacaciones: todo el día
   const tramos = [];
-  if (excepcion?.modo !== 'libre') {
-    h.bloques.filter((b) => b.dias.includes(diaSemana(iso))).forEach((b) => tramos.push([aMin(b.inicio), aMin(b.fin)]));
-  }
+  bloquesActivos(h, iso, excepcion).forEach((b) => tramos.push([aMin(b.inicio), aMin(b.fin)]));
   h.puntuales.filter((p) => p.fecha === iso).forEach((p) => tramos.push([aMin(p.inicio), aMin(p.fin)]));
   (d.tareas[iso] || []).filter((t) => t.hora).forEach((t) => {
     const inicio = aMin(t.hora);

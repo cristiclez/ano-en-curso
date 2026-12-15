@@ -183,20 +183,40 @@ function puntuales(h) {
 
 // ---------- Excepciones ----------
 
+// Qué pasa ese día, en pocas palabras.
+function detalleExcepcion(x, h) {
+  if (x.modo === 'nada') return x.horas ? tr('tareas de {a} a {b}', { a: x.horas.inicio, b: x.horas.fin }) : tr('sin tareas');
+  if (!Array.isArray(x.quitar)) return tr('sin ocupaciones fijas');
+  const nombres = h.bloques.filter((b) => x.quitar.includes(b.id)).map((b) => b.nombre);
+  return nombres.length ? tr('sin {x}', { x: nombres.join(', ') }) : tr('todo igual');
+}
+
+// Festivo: las ocupaciones fijas que se pueden quitar (trabajo y estudios, ya marcadas).
+function casillasQuitar(h) {
+  if (!h.bloques.length) return `<p class="nota-pie">${tr('No tienes ocupaciones fijas: ese día podrás hacer tareas en tu franja de siempre.')}</p>`;
+  return `
+    <fieldset class="quitar-bloques">
+      <legend class="campo-etiqueta">${tr('¿Qué no tienes ese día?')}</legend>
+      ${[...h.bloques].sort((a, b) => a.inicio.localeCompare(b.inicio)).map((b) => `
+        <label class="campo-linea"><input type="checkbox" name="quitar" value="${b.id}" ${b.tipo === 'trabajo' || b.tipo === 'estudio' ? 'checked' : ''}>
+          ${b.tipo === 'trabajo' ? '💼' : b.tipo === 'estudio' ? '🎓' : ''} ${esc(b.nombre)} <small>${b.inicio}–${b.fin}</small></label>`).join('')}
+    </fieldset>`;
+}
+
 function excepciones(h) {
   const hoy = hoyISO();
   const proximas = h.excepciones.filter((x) => (x.hasta || x.desde) >= hoy).sort((a, b) => a.desde.localeCompare(b.desde));
   const lista = proximas.map((x) => `
     <li class="elemento-horario">
-      <span class="elemento-horario__nombre">${esc(x.nombre)}</span>
-      <span class="elemento-horario__detalle">${fechaBonita(x.desde)}${x.hasta && x.hasta !== x.desde ? ` – ${fechaBonita(x.hasta)}` : ''} · ${tr(x.modo === 'nada' ? 'sin tareas' : 'día libre')}</span>
+      <span class="elemento-horario__nombre">${x.modo === 'nada' ? '✈' : '☀'} ${esc(x.nombre)}</span>
+      <span class="elemento-horario__detalle">${fechaBonita(x.desde)}${x.hasta && x.hasta !== x.desde ? ` – ${fechaBonita(x.hasta)}` : ''} · ${detalleExcepcion(x, h)}</span>
       <button class="boton-icono" type="button" data-quitar="excepciones" data-id="${x.id}" aria-label="${tr('Quitar «{x}»', { x: esc(x.nombre) })}">${icono('cerrar')}</button>
     </li>`).join('');
 
   return `
     <section class="tarjeta">
       <h2 class="tarjeta__titulo">${tr('Viajes, festivos y excepciones')}</h2>
-      <p class="texto-suave">${tr('<strong>Sin tareas:</strong> esos días no se coloca nada (viajes, vacaciones). <strong>Día libre:</strong> no cuentan tus ocupaciones fijas, pero sí puedes hacer tareas (festivos).')}</p>
+      <p class="texto-suave">${tr('<strong>Viaje o vacaciones:</strong> no cuentan tus ocupaciones fijas y eliges si quieres hacer tareas y a qué horas. <strong>Festivo:</strong> eliges qué ocupaciones no tienes ese día (el trabajo y las clases ya vienen marcados).')}</p>
       ${lista ? `<ul class="elementos-horario">${lista}</ul>` : `<p class="vacio">${tr('No hay excepciones próximas.')}</p>`}
       <form class="form-horario" data-accion="excepcion">
         <input class="campo" name="nombre" maxlength="40" placeholder="${tr('Por ejemplo: Viaje a Lisboa')}" aria-label="${tr('Nombre')}" required>
@@ -205,12 +225,20 @@ function excepciones(h) {
           <label class="mini-etiqueta">${tr('Hasta')} <input class="campo campo--fecha" type="date" name="hasta" value="${hoy}"></label>
         </div>
         <div class="form-horario__horas">
-          <select class="campo" name="modo" aria-label="${tr('Tipo')}">
-            <option value="nada">${tr('Sin tareas (viaje, vacaciones)')}</option>
-            <option value="libre">${tr('Día libre (festivo)')}</option>
+          <select class="campo" name="modo" aria-label="${tr('Tipo')}" data-modo-excepcion>
+            <option value="nada">✈ ${tr('Viaje o vacaciones')}</option>
+            <option value="libre">☀ ${tr('Festivo o día libre')}</option>
           </select>
-          <button class="boton" type="submit">${tr('Añadir')}</button>
         </div>
+        <div data-solo-modo="nada">
+          <label class="campo-linea"><input type="checkbox" name="conTareas" data-con-tareas> ${tr('Quiero meter tareas esos días')}</label>
+          <div class="form-horario__horas" data-horas-viaje hidden>
+            <label class="mini-etiqueta">${tr('Desde')} <input class="campo campo--hora" type="time" step="900" name="inicio" value="10:00"></label>
+            <label class="mini-etiqueta">${tr('Hasta')} <input class="campo campo--hora" type="time" step="900" name="fin" value="12:00"></label>
+          </div>
+        </div>
+        <div data-solo-modo="libre" hidden>${casillasQuitar(h)}</div>
+        <button class="boton" type="submit">${tr('Añadir')}</button>
       </form>
     </section>`;
 }
@@ -241,6 +269,15 @@ export default {
 
     lienzo.addEventListener('change', (e) => {
       const t = e.target;
+      // Formulario de viajes y festivos: se ve solo lo del tipo elegido.
+      if (t.hasAttribute('data-modo-excepcion')) {
+        t.form.querySelectorAll('[data-solo-modo]').forEach((x) => { x.hidden = x.dataset.soloModo !== t.value; });
+        return;
+      }
+      if (t.hasAttribute('data-con-tareas')) {
+        t.form.querySelector('[data-horas-viaje]').hidden = !t.checked;
+        return;
+      }
       if (t.dataset.jornadaActiva !== undefined) {
         const i = Number(t.dataset.jornadaActiva);
         cambiar((d) => { d.horario.jornadas[i] = t.checked ? { inicio: i < 5 ? '08:00' : '10:00', fin: i < 5 ? '21:00' : '20:00' } : null; });
@@ -286,7 +323,13 @@ export default {
       } else if (accion === 'excepcion') {
         const desde = f.desde.value;
         const hasta = f.hasta.value && f.hasta.value >= desde ? f.hasta.value : desde;
-        cambiar((d) => { d.horario.excepciones.push({ id: nuevoId(), nombre, desde, hasta, modo: f.modo.value }); });
+        const x = { id: nuevoId(), nombre, desde, hasta, modo: f.modo.value };
+        if (x.modo === 'nada' && f.conTareas.checked) {
+          if (!horasValidas(f.inicio.value, f.fin.value)) { avisar('error', tr('La hora de fin tiene que ser después de la de inicio.')); return; }
+          x.horas = { inicio: f.inicio.value, fin: f.fin.value };
+        }
+        if (x.modo === 'libre') x.quitar = [...f.querySelectorAll('[name="quitar"]:checked')].map((c) => c.value);
+        cambiar((d) => { d.horario.excepciones.push(x); });
         avisar('ok', tr('Añadido: {x}.', { x: nombre }), '[data-accion="excepcion"] [name="nombre"]');
       }
     });

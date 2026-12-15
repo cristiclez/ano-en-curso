@@ -39,17 +39,28 @@ export function excepcionDe(horario, iso) {
   return horario.excepciones.find((e) => e.desde <= iso && iso <= (e.hasta || e.desde));
 }
 
+// Ocupaciones fijas que cuentan ese día, según la excepción:
+//  - viaje ('nada'): ninguna;
+//  - festivo ('libre'): todas salvo las que se eligieron quitar (sin lista, como antes: ninguna);
+//  - si no hay excepción: las de ese día de la semana.
+export function bloquesActivos(h, iso, excepcion = excepcionDe(h, iso)) {
+  if (excepcion?.modo === 'nada') return [];
+  const delDia = h.bloques.filter((b) => b.dias.includes(diaSemana(iso)));
+  if (excepcion?.modo === 'libre') return Array.isArray(excepcion.quitar) ? delDia.filter((b) => !excepcion.quitar.includes(b.id)) : [];
+  return delDia;
+}
+
 // Cómo es un día: la franja en la que hago tareas y lo que está ocupado.
+// En un viaje, solo si ella eligió horas de tareas (excepcion.horas); si no, nada.
 // { jornada: { inicio, fin } | null, ocupados: [{ nombre, inicio, fin, tipo }], excepcion }
 export function planDelDia(d, iso) {
   const h = d.horario;
   const excepcion = excepcionDe(h, iso);
-  const j = h.jornadas[diaSemana(iso)];
-  if (excepcion?.modo === 'nada' || !j) return { jornada: null, ocupados: [], excepcion };
+  const j = excepcion?.modo === 'nada' ? excepcion.horas || null : h.jornadas[diaSemana(iso)];
+  if (!j) return { jornada: null, ocupados: [], excepcion };
 
-  const fijos = excepcion?.modo === 'libre' ? [] : h.bloques
-    .filter((b) => b.dias.includes(diaSemana(iso)))
-    .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque' }));
+  const fijos = bloquesActivos(h, iso, excepcion)
+    .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque', clase: b.tipo || '' }));
   const citas = h.puntuales
     .filter((p) => p.fecha === iso)
     .map((p) => ({ nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));

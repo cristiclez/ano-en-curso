@@ -10,7 +10,7 @@ import { t, tn, locale } from '../i18n.js';
 import {
   aISO, desdeISO, hoyISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS,
 } from '../fechas.js';
-import { aMin, durTexto, duracionDe, planDelDia, diaSemana, excepcionDe } from '../horario.js';
+import { aMin, durTexto, duracionDe, planDelDia, excepcionDe, bloquesActivos } from '../horario.js';
 import { htmlDiaPorHoras } from '../dia-horas.js';
 import { asegurarRepetidas } from '../repetidas.js';
 import { planesDelDia, fechasDelDia, aniosDe } from '../nosotros.js';
@@ -29,8 +29,7 @@ const esteMes = () => { const h = new Date(); return new Date(h.getFullYear(), h
 function delDia(d, iso) {
   const tareas = d.tareas[iso] || [];
   const excepcion = excepcionDe(d.horario, iso);
-  const fijos = excepcion?.modo === 'libre' || excepcion?.modo === 'nada' ? []
-    : d.horario.bloques.filter((b) => b.dias.includes(diaSemana(iso)));
+  const fijos = bloquesActivos(d.horario, iso, excepcion);
   return {
     tareas,
     pendientes: tareas.filter((x) => !x.hecha).length,

@@ -32,7 +32,7 @@ let modo = 'semana'; // 'semana' (Organizar mi semana) o 'hoy' (Reorganizar lo q
 let mensaje = '';
 let calendario = false; // panel «Pasar al calendario» abierto
 let avisoMin = 10;
-let vistaDia = 'lista'; // 'lista' o 'horas'
+let vistaDia = 'horas'; // 'horas' (agenda) o 'lista'
 
 // Tareas pendientes con hora del periodo que se ve (desde hoy si es la semana actual).
 function tareasConHora() {
@@ -275,6 +275,52 @@ function tarjetaRepetidas() {
     </section>`;
 }
 
+// Cómo está repartido el día: una barra de colores con lo que ocupa cada cosa
+// entre las 7:00 y las 23:00 (o más, si hay algo antes o después) y lo que queda libre.
+const PARTES_DIA = [
+  { id: 'trabajo', emoji: '💼', nombre: 'Trabajo', color: 'azul' },
+  { id: 'estudio', emoji: '🎓', nombre: 'Estudios', color: 'lila' },
+  { id: 'fijas', emoji: '📌', nombre: 'Otras ocupaciones', color: 'melocoton' },
+  { id: 'citas', emoji: '♥', nombre: 'Citas y planes', color: 'rosa' },
+  { id: 'tareas', emoji: '✓', nombre: 'Tareas', color: 'verde' },
+  { id: 'descansos', emoji: '☕', nombre: 'Descansos', color: 'amarillo' },
+];
+
+function resumenDia(d, ts, plan) {
+  if (plan.excepcion?.modo === 'nada' && !plan.jornada) return '';
+  const minutos = Object.fromEntries(PARTES_DIA.map((p) => [p.id, 0]));
+  let desde = 7 * 60;
+  let hasta = 23 * 60;
+  plan.ocupados.forEach((o) => {
+    const parte = o.tipo === 'bloque' ? (o.clase === 'trabajo' ? 'trabajo' : o.clase === 'estudio' ? 'estudio' : 'fijas') : 'citas';
+    minutos[parte] += Math.max(0, o.fin - o.inicio);
+    desde = Math.min(desde, o.inicio);
+    hasta = Math.max(hasta, o.fin);
+  });
+  ts.forEach((x) => {
+    minutos.tareas += duracionDe(x);
+    if (x.hora) { desde = Math.min(desde, aMin(x.hora)); hasta = Math.max(hasta, aMin(x.hora) + duracionDe(x)); }
+  });
+  minutos.descansos = ts.length > 1 ? (d.horario.descanso ?? 10) * (ts.length - 1) : 0;
+  const total = hasta - desde;
+  const usado = Object.values(minutos).reduce((s, m) => s + m, 0);
+  const libre = Math.max(0, total - usado);
+  if (!usado) return '';
+  const escala = Math.max(total, usado);
+  const trozo = (m, color, titulo) => (m ? `<span class="reparto__trozo" style="width:${(m / escala) * 100}%; background: var(--${color})" title="${titulo}"></span>` : '');
+  const barra = PARTES_DIA.map((p) => trozo(minutos[p.id], `${p.color}-fuerte`, `${tr(p.nombre)} · ${durTexto(minutos[p.id])}`)).join('')
+    + trozo(libre, 'linea', `${tr('Libre')} · ${durTexto(libre)}`);
+  const leyenda = PARTES_DIA.filter((p) => minutos[p.id]).map((p) => `
+    <li><span class="punto" style="background: var(--${p.color}-fuerte)"></span>${p.emoji} ${tr(p.nombre)} <strong>${durTexto(minutos[p.id])}</strong></li>`).join('')
+    + `<li><span class="punto" style="background: var(--linea-fuerte)"></span>🌿 ${tr('Libre')} <strong>${durTexto(libre)}</strong></li>`;
+  return `
+    <div class="reparto" aria-label="${tr('Cómo está repartido tu día')}">
+      <p class="reparto__titulo">${tr('Tu día de {a} a {b}', { a: deMin(desde), b: deMin(hasta) })}</p>
+      <div class="reparto__barra" role="img" aria-label="${PARTES_DIA.filter((p) => minutos[p.id]).map((p) => `${tr(p.nombre)} ${durTexto(minutos[p.id])}`).join(', ')}, ${tr('Libre')} ${durTexto(libre)}">${barra}</div>
+      <ul class="reparto__leyenda">${leyenda}</ul>
+    </div>`;
+}
+
 // El día por horas: lo que ya tiene hora, y las que no tienen hora colocadas
 // (en discontinua) donde las pondría el organizador. Se pueden solapar.
 function htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, desdeMin) {
@@ -316,12 +362,15 @@ function html() {
   const libres = plan.jornada ? minutosLibres(huecosDelDia(d, elegido, { desdeMin })) : 0;
   const carga = ts.filter((t) => !t.hecha).reduce((s, t) => s + duracionDe(t), 0);
   let tiempo;
-  if (plan.excepcion) {
+  if (plan.excepcion && !plan.jornada) {
     tiempo = `<p class="dia-info">${plan.excepcion.modo === 'nada' ? '✈' : '☀'} <strong>${esc(plan.excepcion.nombre)}</strong>: ${tr(plan.excepcion.modo === 'nada' ? 'sin tareas este día' : 'día libre')}${carga ? ` · ${tr('tareas {x}', { x: durTexto(carga) })}` : ''}</p>`;
   } else if (!plan.jornada) {
     tiempo = `<p class="dia-info">${tr('Según Mi horario, este día no haces tareas.')}</p>`;
   } else {
-    tiempo = `<p class="dia-info ${carga > libres ? 'dia-info--sobrecarga' : ''}">${esHoy ? tr('Te quedan {x} libres', { x: durTexto(libres) }) : tr('Libre {x}', { x: durTexto(libres) })} · ${carga ? tr('tareas {x}', { x: durTexto(carga) }) : tr('sin tareas pendientes')}${carga > libres ? ` · <strong>${tr('hay más tareas que tiempo')}</strong>` : ''}</p>`;
+    const ex = plan.excepcion;
+    const motivo = ex ? `${ex.modo === 'nada' ? '✈' : '☀'} <strong>${esc(ex.nombre)}</strong>: ${ex.modo === 'nada'
+      ? tr('tareas de {a} a {b}', { a: ex.horas.inicio, b: ex.horas.fin }) : tr('festivo')} · ` : '';
+    tiempo = `<p class="dia-info ${carga > libres ? 'dia-info--sobrecarga' : ''}">${motivo}${esHoy ? tr('Te quedan {x} libres', { x: durTexto(libres) }) : tr('Libre {x}', { x: durTexto(libres) })} · ${carga ? tr('tareas {x}', { x: durTexto(carga) }) : tr('sin tareas pendientes')}${carga > libres ? ` · <strong>${tr('hay más tareas que tiempo')}</strong>` : ''}</p>`;
   }
 
   // Horario de la pareja (si estáis enlazados): una línea y sus horas en la agenda.
@@ -357,6 +406,7 @@ function html() {
           <span class="contador">${tn(ts.length - hechas, '{n} pendiente', '{n} pendientes')} · ${tn(hechas, '{n} hecha', '{n} hechas')}</span>
         </div>
         ${tiempo}
+        ${resumenDia(d, ts, plan)}
         ${lineaPareja}
         ${mensaje && modo === 'hoy' && elegido === hoyISO() ? `<p class="aviso aviso--ok" id="aviso-hoy" role="status">${esc(mensaje)}</p>` : ''}
         ${elegido === hoyISO() && ts.some((t) => !t.hecha && !t.fija) ? `
@@ -364,8 +414,8 @@ function html() {
             <button class="boton boton--suave boton--mini" type="button" data-reorganizar-hoy>${icono('varita')} ${tr('Reorganizar lo que queda de hoy')}</button>
           </div>` : ''}
         <div class="filtros vista-dia" role="group" aria-label="${tr('Cómo ver el día')}">
-          <button class="filtro" type="button" data-vista-dia="lista" aria-pressed="${vistaDia === 'lista'}">${tr('Lista')}</button>
           <button class="filtro" type="button" data-vista-dia="horas" aria-pressed="${vistaDia === 'horas'}">${tr('Por horas')}</button>
+          <button class="filtro" type="button" data-vista-dia="lista" aria-pressed="${vistaDia === 'lista'}">${tr('Lista')}</button>
         </div>
         ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, desdeMin) : htmlTareas(ts, {
           vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),

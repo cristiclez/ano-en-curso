@@ -2192,6 +2192,16 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .frase-fila__nota p { margin: 4px 0 0; line-height: 1.45; }
 .fecha-esp__auto { color: var(--tinta-suave); font-size: 12px; white-space: nowrap; }
 .aviso-horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.quitar-bloques { border: 0; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
+.quitar-bloques legend { padding: 0; margin-bottom: 4px; }
+.quitar-bloques small { color: var(--tinta-suave); }
+.reparto { margin: 10px 0 14px; }
+.reparto__titulo { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-suave); }
+.reparto__barra { display: flex; gap: 2px; height: 18px; border-radius: 9px; overflow: hidden; background: var(--linea); }
+.reparto__trozo { height: 100%; min-width: 3px; }
+.reparto__leyenda { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--tinta-suave); }
+.reparto__leyenda li { display: flex; align-items: center; gap: 5px; }
+.reparto__leyenda strong { color: var(--tinta); font-weight: 600; }
 /* Año del plan */
 .empezar-anio { margin-bottom: 20px; border-top: 3px solid var(--granate); display: grid; gap: 8px; }
 .empezar-anio p { margin: 0; }
