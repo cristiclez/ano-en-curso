@@ -4,6 +4,7 @@
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, reemplazar } from '../store.js';
 import { hoyISO } from '../fechas.js';
+import { anioPlan } from '../anio.js';
 import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
@@ -11,7 +12,7 @@ import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
 
-const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero'];
+const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
 let errorCuenta = '';
 let ocupada = false; // mientras se habla con Firebase
@@ -60,12 +61,13 @@ function htmlCuenta() {
 
 function resumenDatos(d) {
   const tareas = Object.values(d.tareas).reduce((s, l) => s + l.length, 0);
-  const bingo = (d.bingo?.casillas || []).filter((c) => c?.texto?.trim()).length;
+  const casillas = d.bingo?.casillas || [];
+  const bingo = casillas.filter((c) => c?.texto?.trim()).length;
   return [
     tn(tareas, '{n} tarea', '{n} tareas'),
     tn(d.habitos.length, '{n} hábito', '{n} hábitos'),
     tn(d.objetivos.length, '{n} objetivo', '{n} objetivos'),
-    t('{n}/25 casillas de bingo', { n: bingo }),
+    t('{n}/{total} casillas de bingo', { n: bingo, total: casillas.length || 9 }),
   ].join(' · ');
 }
 
@@ -133,7 +135,7 @@ function html() {
       </section>
     </div>
 
-    <p class="pie-app">${t('Año <em>en curso</em> · hecho a medida para tu 2027')}</p>`;
+    <p class="pie-app">${t('Año <em>en curso</em> · hecho a medida para tu {anio}', { anio: anioPlan(d) })}</p>`;
 }
 
 // ---------- Copia de seguridad ----------

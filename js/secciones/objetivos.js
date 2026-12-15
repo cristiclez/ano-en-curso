@@ -11,6 +11,9 @@ import { hoyISO, desdeISO, diasEntre } from '../fechas.js';
 import { icono } from '../iconos.js';
 import { tr, locale } from '../i18n.js';
 import { TIPOS_OBJETIVO, tipoDe, nombreTipo, mesesDe, nombreMesCorto, semanasCumplidas } from '../metas.js';
+import {
+  anioPlan, anioDe, objetivosDe, pasadosDe, puedeEmpezar, editable, aniosConAlgo, empezarAnio,
+} from '../anio.js';
 
 // Los textos largos del objetivo; se guardan solos mientras escribes.
 const TEXTOS = [
@@ -24,6 +27,10 @@ const TEXTOS = [
 let seleccionado = null;
 let filtro = 'todos';
 let editando = false;
+let anioVisto = null;      // año de las pastillas (null = el del plan)
+let preparando = false;    // abierta la lista de «Empezar el año siguiente»
+
+const anioActual = () => (anioVisto && aniosConAlgo().includes(anioVisto) ? anioVisto : anioPlan());
 
 function opcionesTipo(elegido) {
   return TIPOS_OBJETIVO.map((x) => `<option value="${x.id}" ${x.id === elegido ? 'selected' : ''}>${x.nombre}</option>`).join('');
@@ -36,7 +43,7 @@ const FILTROS = [
 ]; // los nombres se traducen al mostrarlos
 
 function objetivoElegido() {
-  const objs = datos().objetivos;
+  const objs = objetivosDe(anioActual());
   return objs.find((o) => o.id === seleccionado) || objs[0] || null;
 }
 
@@ -67,8 +74,32 @@ function filaObjetivo(o, activo) {
     </li>`;
 }
 
+// Los que empezaron este año y siguen en uno posterior.
+function filaPasado(o) {
+  return `
+    <li>
+      <button class="objetivo-fila objetivo-fila--pasado" type="button" data-ir-anio="${anioDe(o)}" data-elegir="${o.id}">
+        <span class="objetivo-fila__cabeza">
+          <span class="objetivo-fila__titulo">${esc(o.titulo)}</span>
+          <span class="objetivo-fila__pct">→ ${anioDe(o)}</span>
+        </span>
+        <span class="objetivo-fila__area">${tr('Sigue en {anio}', { anio: anioDe(o) })}</span>
+      </button>
+    </li>`;
+}
+
+function pastillasAnio() {
+  const anios = aniosConAlgo();
+  if (anios.length < 2) return '';
+  return `
+    <div class="filtros filtros--anio" role="group" aria-label="${tr('Año')}">
+      ${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anioActual()}">${a}</button>`).join('')}
+    </div>`;
+}
+
 function lista(elegido) {
-  const objs = datos().objetivos;
+  const objs = objetivosDe(anioActual());
+  const pasados = pasadosDe(anioActual());
   const conseguidos = objs.filter((o) => progresoObjetivo(o) === 100).length;
   const visibles = objs.filter((o) => {
     const pct = progresoObjetivo(o);
@@ -81,13 +112,16 @@ function lista(elegido) {
   if (!objs.length) contenido = `<p class="vacio">${tr('Todavía no hay objetivos. Escribe el primero abajo.')}</p>`;
   else if (!visibles.length) contenido = `<p class="vacio">${tr(filtro === 'conseguidos' ? 'Aún no has completado ninguno. ¡Todo llegará!' : 'Todos tus objetivos están conseguidos. 🎉')}</p>`;
   else contenido = `<ul class="lista-objetivos-grande">${visibles.map((o) => filaObjetivo(o, o.id === elegido?.id)).join('')}</ul>`;
+  if (pasados.length && filtro !== 'conseguidos') contenido += `<ul class="lista-objetivos-grande">${pasados.map(filaPasado).join('')}</ul>`;
 
   return `
     <section class="tarjeta objetivos-lista">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">${tr('Mis objetivos')}</h2>
+        <h2 class="tarjeta__titulo">${tr('Mis objetivos de {anio}', { anio: anioActual() })}</h2>
         <span class="contador">${tr('{x} de {y} conseguidos', { x: conseguidos, y: objs.length })}</span>
       </div>
+      ${pastillasAnio()}
+      ${editable(anioActual()) ? '' : `<p class="nota-pie">${tr('Así quedó {anio}. Los años pasados se pueden ver, pero no cambiar.', { anio: anioActual() })}</p>`}
       ${objs.length ? `
         <div class="filtros" role="group" aria-label="${tr('Filtrar objetivos')}">
           ${FILTROS.map((f) => `<button class="filtro" type="button" data-filtro="${f.id}" aria-pressed="${filtro === f.id}">${tr(f.nombre)}</button>`).join('')}
@@ -239,7 +273,7 @@ function detalle(o) {
   if (!o) {
     return `
       <section class="tarjeta objetivos-pista">
-        <p>${tr('Piensa en algo que te haría ilusión conseguir antes de que acabe 2027.')}</p>
+        <p>${tr('Piensa en algo que te haría ilusión conseguir antes de que acabe {anio}.', { anio: anioActual() })}</p>
         <p>${tr('Escríbelo en «Nuevo objetivo» y aquí podrás dividirlo en hitos y pasos pequeños.')}</p>
       </section>`;
   }
@@ -247,8 +281,10 @@ function detalle(o) {
   const pct = progresoObjetivo(o);
   const conHitos = (o.hitos || []).length > 0;
 
+  const soloVer = !editable(anioDe(o));
   return `
     <section class="tarjeta detalle-objetivo" id="detalle-objetivo" style="--tono: var(--${a.color}); --tono-fuerte: var(--${a.color}-fuerte)">
+      <fieldset class="solo-ver" ${soloVer ? 'disabled' : ''}>
       ${cabezaDetalle(o, pct)}
       ${pct === 100 ? `<p class="conseguido">${tr('¡Conseguido! Tómate un momento para celebrarlo. 🎉')}</p>` : ''}
       <div class="barra barra--gruesa"><span data-barra style="width: ${pct}%; background: var(--tono-fuerte)"></span></div>
@@ -274,23 +310,62 @@ function detalle(o) {
         <p class="consejo">${tr('Pulsa «Hoy» para llevar un paso a tus tareas de hoy. Cuando lo taches allí, se marcará aquí.')}</p>
       </div>
 
-      ${editando ? '' : `
+      ${editando || soloVer ? '' : `
         <div class="detalle-objetivo__acciones">
           <button class="boton boton--suave" type="button" data-editar-objetivo>${icono('lapiz')} ${tr('Editar título, área, fecha y tipo')}</button>
           <button class="boton-texto" type="button" data-eliminar-objetivo>${tr('Eliminar objetivo')}</button>
         </div>`}
+      </fieldset>
     </section>`;
 }
 
-// ---------- Página completa ----------
+// ---------- Empezar el año siguiente ----------
 
-function html() {
-  const elegido = objetivoElegido();
+function htmlEmpezar() {
+  if (!puedeEmpezar()) return '';
+  const viejo = anioPlan();
+  const nuevo = viejo + 1;
+  const sinTerminar = objetivosDe(viejo).filter((o) => progresoObjetivo(o) < 100);
+  const yaEs = new Date().getFullYear() >= nuevo;
+  if (!preparando) {
+    return `
+      <section class="tarjeta empezar-anio">
+        <p class="empezar-anio__titulo">${yaEs ? tr('¡Empieza {anio}!', { anio: nuevo }) : tr('Se acerca {anio}', { anio: nuevo })}</p>
+        <p>${tr('Prepara tu {nuevo}: elige qué objetivos sin terminar te llevas y estrena un bingo. Lo de {viejo} se queda guardado y lo podrás ver cuando quieras.', { nuevo, viejo })}</p>
+        <button class="boton" type="button" data-preparar>${tr('Preparar {anio}', { anio: nuevo })}</button>
+      </section>`;
+  }
   return `
-    ${cabecera({ etiqueta: 'Mis objetivos', titulo: 'A dónde voy, *y cómo*' })}
-    <div class="objetivos-rejilla">
-      ${lista(elegido)}
-      ${detalle(elegido)}
+    <section class="tarjeta empezar-anio">
+      <p class="empezar-anio__titulo">${tr('¿Qué te llevas a {anio}?', { anio: nuevo })}</p>
+      ${sinTerminar.length ? `
+        <p>${tr('Marca los objetivos que quieres seguir persiguiendo. Pasan con sus hitos, pasos y lo que ya llevas.')}</p>
+        <form data-accion="empezar-anio">
+          <ul class="empezar-anio__lista">${sinTerminar.map((o) => `
+            <li>
+              <label class="casilla">
+                <input type="checkbox" name="llevar" value="${o.id}">
+                <span class="casilla__marca">${icono('check')}</span>
+                <span class="tarea__texto">${esc(o.titulo)} <small>${progresoObjetivo(o)}%</small></span>
+              </label>
+            </li>`).join('')}</ul>
+          <div class="ajuste-botones">
+            <button class="boton" type="submit">${tr('Empezar {anio}', { anio: nuevo })}</button>
+            <button class="boton boton--suave" type="button" data-no-preparar>${tr('Ahora no')}</button>
+          </div>
+        </form>` : `
+        <p>${tr('¡Has terminado todos tus objetivos de {anio}! Empiezas el año nuevo con la lista en blanco.', { anio: viejo })}</p>
+        <form data-accion="empezar-anio">
+          <div class="ajuste-botones">
+            <button class="boton" type="submit">${tr('Empezar {anio}', { anio: nuevo })}</button>
+            <button class="boton boton--suave" type="button" data-no-preparar>${tr('Ahora no')}</button>
+          </div>
+        </form>`}
+    </section>`;
+}
+
+function htmlNuevo() {
+  return `
       <section class="tarjeta nuevo-objetivo">
         <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${tr('Nuevo objetivo')}</h2></div>
         <form class="habito-form" data-accion="nuevo-objetivo">
@@ -299,7 +374,20 @@ function html() {
           <select class="campo campo--corto" name="tipo" aria-label="${tr('Tipo')}">${opcionesTipo('puntual')}</select>
           <button class="boton" type="submit">${icono('mas')} ${tr('Añadir')}</button>
         </form>
-      </section>
+      </section>`;
+}
+
+// ---------- Página completa ----------
+
+function html() {
+  const elegido = objetivoElegido();
+  return `
+    ${cabecera({ etiqueta: 'Mis objetivos', titulo: 'A dónde voy, *y cómo*' })}
+    ${htmlEmpezar()}
+    <div class="objetivos-rejilla ${editable(anioActual()) ? '' : 'objetivos-rejilla--pasado'}">
+      ${lista(elegido)}
+      ${detalle(elegido)}
+      ${editable(anioActual()) ? htmlNuevo() : ''}
     </div>`;
 }
 
@@ -391,7 +479,7 @@ export default {
         if (!titulo) return;
         const id = nuevoId();
         cambiar((d) => {
-          d.objetivos.push({ id, titulo, area: form.area.value, tipo: form.tipo.value, creado: hoyISO(), porque: '', fecha: '', progreso: 0, hitos: [], pasos: [] });
+          d.objetivos.push({ id, titulo, area: form.area.value, tipo: form.tipo.value, anio: anioActual(), creado: hoyISO(), porque: '', fecha: '', progreso: 0, hitos: [], pasos: [] });
         });
         seleccionado = id;
         // Con cifra o hábito, se abre la edición para completar lo que falta.
@@ -400,6 +488,21 @@ export default {
         if (filtro === 'conseguidos') filtro = 'todos';
         pintar('[data-anadir="hitos"] .campo');
         verDetalle();
+        return;
+      }
+
+      if (form.dataset.accion === 'empezar-anio') {
+        const ids = [...form.querySelectorAll('[name="llevar"]:checked')].map((x) => x.value);
+        const nuevo = anioPlan() + 1;
+        const texto = ids.length
+          ? tr('¿Empezar {anio} llevándote {n} objetivos? Tu bingo de {viejo} se guarda y empiezas uno nuevo de 3×3.', { anio: nuevo, n: ids.length, viejo: nuevo - 1 })
+          : tr('¿Empezar {anio} sin llevarte ningún objetivo? Tu bingo de {viejo} se guarda y empiezas uno nuevo de 3×3.', { anio: nuevo, viejo: nuevo - 1 });
+        if (!confirm(texto)) return;
+        cambiar((d) => empezarAnio(d, ids));
+        preparando = false;
+        anioVisto = null;
+        seleccionado = null;
+        pintar('.objetivos-lista .tarjeta__titulo');
         return;
       }
 
@@ -452,10 +555,22 @@ export default {
       const el = (sel) => e.target.closest(sel);
       let b;
 
-      if ((b = el('[data-filtro]'))) {
+      if ((b = el('[data-anio]'))) {
+        anioVisto = Number(b.dataset.anio);
+        seleccionado = null;
+        editando = false;
+        pintar(`[data-anio="${anioVisto}"]`);
+      } else if (el('[data-preparar]')) {
+        preparando = true;
+        pintar('[name="llevar"], .empezar-anio .boton');
+      } else if (el('[data-no-preparar]')) {
+        preparando = false;
+        pintar('[data-preparar]');
+      } else if ((b = el('[data-filtro]'))) {
         filtro = b.dataset.filtro;
         pintar(`[data-filtro="${filtro}"]`);
       } else if ((b = el('[data-elegir]'))) {
+        if (b.dataset.irAnio) anioVisto = Number(b.dataset.irAnio);
         seleccionado = b.dataset.elegir;
         editando = false;
         pintar(`[data-elegir="${seleccionado}"]`);

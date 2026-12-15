@@ -2174,6 +2174,17 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .palabra { padding: 7px 12px; border: 1px solid var(--linea-fuerte); border-radius: 99px; background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
 .palabra:hover { border-color: var(--granate); }
 .palabra--puesta { background: var(--granate-suave); border-color: transparent; color: var(--granate-oscuro); }
+/* Año del plan */
+.empezar-anio { margin-bottom: 20px; border-top: 3px solid var(--granate); display: grid; gap: 8px; }
+.empezar-anio p { margin: 0; }
+.empezar-anio__titulo { font-family: var(--serif); font-size: 22px; color: var(--granate); }
+.empezar-anio__lista { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 6px; }
+.empezar-anio__lista small { color: var(--tinta-suave); margin-left: 4px; }
+.filtros--anio { margin-bottom: 8px; }
+.objetivo-fila--pasado { opacity: .7; border-style: dashed; }
+.solo-ver { border: 0; margin: 0; padding: 0; min-width: 0; }
+.solo-ver[disabled] .nueva-tarea, .solo-ver[disabled] .medida__form, .solo-ver[disabled] .boton-icono, .solo-ver[disabled] [data-a-hoy], .solo-ver[disabled] .consejo { display: none; }
+.solo-ver[disabled] textarea:placeholder-shown { display: none; }
 .monigote-grupos { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
 
 .cal__iconos { display: inline-flex; align-items: center; gap: 1px; }

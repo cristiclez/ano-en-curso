@@ -72,7 +72,7 @@ function detalle(idArea) {
 
       <div class="detalle-area__cuerpo">
         <div class="detalle-area__bloque">
-          <label class="etiqueta" for="vision-area">${t('Cómo quiero que sea esta área en 2027')}</label>
+          <label class="etiqueta" for="vision-area">${t('Cómo quiero que sea esta área este año')}</label>
           <textarea class="campo campo--intencion" id="vision-area" data-campo="vision" maxlength="600"
             placeholder="${t('Escríbelo como si ya hubiera pasado…')}">${esc(info.vision || '')}</textarea>
         </div>

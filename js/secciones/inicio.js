@@ -11,17 +11,35 @@ import { progresoObjetivo } from '../calculos.js';
 import { area } from '../areas.js';
 import { icono } from '../iconos.js';
 import { t, tn } from '../i18n.js';
+import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
 
 // ---------- Piezas ----------
 
+// Antes de que empiece el año del plan, la cuenta atrás; durante el año, «Día N/365» (o 366).
 function cuentaAtras(hoy = new Date()) {
-  const dia = diasEntre(new Date(2027, 0, 1), hoy) + 1;
-  if (dia < 1) {
-    const faltan = 1 - dia;
-    return { etiqueta: t('Para 2027'), valor: `${faltan}<small> ${tn(faltan, 'día', 'días')}</small>` };
+  const anio = anioPlan();
+  if (anio > hoy.getFullYear()) {
+    const faltan = diasEntre(hoy, new Date(anio, 0, 1));
+    return { etiqueta: t('Para {anio}', { anio }), valor: `${faltan}<small> ${tn(faltan, 'día', 'días')}</small>` };
   }
-  if (dia <= 365) return { etiqueta: t('Día del año'), valor: `${dia}<small>/365</small>` };
-  return { etiqueta: t('Tu 2027'), valor: t('¡Completado!') };
+  const y = hoy.getFullYear();
+  const dia = diasEntre(new Date(y, 0, 1), hoy) + 1;
+  const total = diasEntre(new Date(y, 0, 1), new Date(y + 1, 0, 1));
+  return { etiqueta: t('Día del año'), valor: `${dia}<small>/${total}</small>` };
+}
+
+// Desde el 1 de diciembre: invitación a preparar el año siguiente.
+function avisoAnioNuevo(d) {
+  if (!puedeEmpezar(d)) return '';
+  const siguiente = anioPlan(d) + 1;
+  const yaEs = new Date().getFullYear() >= siguiente;
+  return `
+    <section class="tarjeta aviso-revision">
+      <p>${yaEs
+        ? t('¡Empieza {anio}! Elige qué objetivos te llevas y estrena un bingo nuevo.', { anio: siguiente })
+        : t('Se acerca {anio}: ¿lo preparas? Elige qué objetivos te llevas y estrena un bingo nuevo.', { anio: siguiente })}</p>
+      <a class="boton boton--suave" href="#/objetivos">${t('Preparar {anio}', { anio: siguiente })} ${icono('flecha')}</a>
+    </section>`;
 }
 
 function cifra(color, etiqueta, valor) {
@@ -88,9 +106,10 @@ function html() {
   const tareas = d.tareas[hoy] || [];
   const hechas = tareas.filter((t) => t.hecha).length;
   const habitosHechos = d.habitos.filter((h) => d.registrosHabitos[h.id]?.[hoy]).length;
-  const enMarcha = d.objetivos.filter((o) => progresoObjetivo(o) < 100);
-  const media = d.objetivos.length
-    ? Math.round(d.objetivos.reduce((s, o) => s + progresoObjetivo(o), 0) / d.objetivos.length)
+  const objetivos = objetivosDelPlan(d);
+  const enMarcha = objetivos.filter((o) => progresoObjetivo(o) < 100);
+  const media = objetivos.length
+    ? Math.round(objetivos.reduce((s, o) => s + progresoObjetivo(o), 0) / objetivos.length)
     : 0;
   const nombre = (d.perfil.nombre || '').trim().replace(/\*/g, '');
   const cuenta = cuentaAtras();
@@ -109,6 +128,7 @@ function html() {
         <button class="boton" type="submit">${t('Guardar')}</button>
       </form>`}
 
+    ${avisoAnioNuevo(d)}
     ${avisoRevision(d)}
 
     <section class="cifras" aria-label="${t('Resumen')}">
@@ -142,7 +162,7 @@ function html() {
           ${cabeceraTarjeta(t('Objetivos en marcha'), 'objetivos', t('Ver objetivos'))}
           ${enMarcha.length
             ? `<ul class="lista-objetivos">${enMarcha.slice(0, 3).map(objetivo).join('')}</ul>`
-            : `<p class="vacio">${d.objetivos.length
+            : `<p class="vacio">${objetivos.length
                 ? t('¡Has completado todos tus objetivos! 🎉')
                 : t('Todavía no hay objetivos. Los crearás en <a href="#/objetivos">Mis objetivos</a>.')}</p>`}
         </section>

@@ -7,6 +7,7 @@ import { datos, alCambiar } from './store.js';
 import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
 import { aplicarTema } from './tema.js';
 import { t, idioma } from './i18n.js';
+import { anioPlan } from './anio.js';
 
 aplicarTema(); // claro u oscuro; y sigue al dispositivo si está en Automático
 
@@ -28,15 +29,16 @@ document.querySelectorAll('[data-icono]').forEach((el) => {
 // Textos fijos de index.html, en el idioma elegido.
 function pintarTextosFijos() {
   document.documentElement.lang = idioma();
-  document.querySelector('.marca__lema').textContent = t('mi 2027, a mi manera');
-  document.querySelector('.usuario__detalle').textContent = t('Edición 2027');
+  const anio = anioPlan();
+  document.querySelector('.marca__lema').textContent = t('mi {anio}, a mi manera', { anio });
+  document.querySelector('.usuario__detalle').textContent = t('Edición {anio}', { anio });
   botonMenu.setAttribute('aria-label', t('Abrir menú'));
   menu.setAttribute('aria-label', t('Secciones'));
 }
 
 let idiomaPintado = null;
 let menuPintado = ''; // qué secciones opcionales se ven (p. ej. «Nosotros»)
-const clavesMenu = () => SECCIONES.filter((s) => !s.mostrar || s.mostrar()).map((s) => s.id).join();
+const clavesMenu = () => `${anioPlan()}:${SECCIONES.filter((s) => !s.mostrar || s.mostrar()).map((s) => s.id).join()}`;
 
 function pintarMenu() {
   idiomaPintado = idioma();
@@ -49,7 +51,7 @@ function pintarMenu() {
           ${icono(s.icono)}<span>${s.nombre}</span>
         </a>`)
       .join('');
-    return enlaces ? `<p class="menu__grupo">${t(grupo)}</p>${enlaces}` : '';
+    return enlaces ? `<p class="menu__grupo">${t(grupo, { anio: anioPlan() })}</p>${enlaces}` : '';
   }).join('');
 }
 

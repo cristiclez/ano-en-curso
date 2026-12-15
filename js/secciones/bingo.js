@@ -8,17 +8,22 @@ import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import { icono } from '../iconos.js';
 import { t, tn } from '../i18n.js';
+import { anioPlan, aniosConAlgo, bingoDe } from '../anio.js';
 import {
   bingoAlDia, candidatas, estadoCasilla, lineas, esLibre, rellenar, agrandar,
 } from '../metas.js';
 
 let editar = false;   // modo «Cambiar casillas»
 let eligiendo = null; // índice de la casilla vacía para la que se elige qué poner
+let anioVisto = null;  // año de las pastillas (null = el del plan); los pasados solo se ven
+
+const anioActual = () => (anioVisto && bingoDe(anioVisto) ? anioVisto : anioPlan());
+const esPasado = () => anioActual() !== anioPlan();
 
 function estado() {
   const d = datos();
-  const { tamano, casillas } = d.bingo;
-  const lista = candidatas(d);
+  const { tamano, casillas } = bingoDe(anioActual(), d);
+  const lista = candidatas(d, anioActual());
   const porClave = new Map(lista.map((x) => [x.clave, x]));
   const celdas = casillas.map((c, i) => (esLibre(tamano, i) ? { libre: true, hecha: true } : estadoCasilla(c, porClave)));
   const hechas = celdas.map((c) => !!c?.hecha);
@@ -36,6 +41,7 @@ function estado() {
 function casilla(c, i, est) {
   const linea = est.enLinea.has(i) ? 'casilla-bingo--linea' : '';
   if (c?.libre) return `<div class="casilla-bingo casilla-bingo--hecha casilla-bingo--libre ${linea}">${t('Libre')} ✦</div>`;
+  if (!c && esPasado()) return '<div class="casilla-bingo casilla-bingo--vacia"></div>';
   if (!c) {
     return `<button class="casilla-bingo casilla-bingo--vacia ${eligiendo === i ? 'casilla-bingo--eligiendo' : ''}" type="button" data-elegir-casilla="${i}" aria-label="${t('Elegir qué poner en la casilla {n}', { n: i + 1 })}">${icono('mas')}</button>`;
   }
@@ -44,7 +50,7 @@ function casilla(c, i, est) {
   const clase = `casilla-bingo ${c.hecha ? 'casilla-bingo--hecha' : ''} ${linea} ${c.perdida ? 'casilla-bingo--perdida' : ''}`;
   const dentro = `<span class="casilla-bingo__texto">${esc(c.texto)}</span>${c.objetivo && c.objetivo !== c.texto ? `<small>${esc(c.objetivo)}</small>` : ''}`;
   // Las propias se marcan tocándolas; las de objetivos se marcan solas.
-  if (c.propia && !editar) {
+  if (c.propia && !editar && !esPasado()) {
     return `<button class="${clase}" type="button" data-marcar="${i}" aria-pressed="${c.hecha}">${dentro}</button>`;
   }
   return `<div class="${clase}"${titulo}>${dentro}${quitar}</div>`;
@@ -80,7 +86,8 @@ function html() {
   const n = est.tamano;
   const nLineas = est.lineas.length;
   let aviso = '';
-  if (est.completo && n < 5) {
+  if (esPasado()) aviso = `<p class="bingo-aviso">${t('Así quedó tu cartón de {anio}.', { anio: anioActual() })}</p>`;
+  else if (est.completo && n < 5) {
     aviso = `<div class="bingo-aviso bingo-aviso--crecer" role="status">
       <span>${t('¡Cartón completo! Tu bingo puede crecer.')}</span>
       <button class="boton" type="button" data-agrandar>${t('Agrandar a {n}×{n}', { n: n + 1 })}</button>
@@ -90,10 +97,11 @@ function html() {
 
   const vacias = est.total - est.llenas;
   return `
-    ${cabecera({ etiqueta: 'Bingo de metas · 2027', titulo: 'Un cartón *que crece contigo*' })}
+    ${cabecera({ etiqueta: t('Bingo de metas · {anio}', { anio: anioActual() }), titulo: t('Un cartón *que crece contigo*'), traducir: false })}
+    ${pastillasAnio()}
 
     <div class="bingo-barra">
-      <div class="filtros" role="group" aria-label="${t('Modo del cartón')}">
+      <div class="filtros" role="group" aria-label="${t('Modo del cartón')}" ${esPasado() ? 'hidden' : ''}>
         <button class="filtro" type="button" data-editar-bingo="no" aria-pressed="${!editar}">${icono('check')} ${t('Ver')}</button>
         <button class="filtro" type="button" data-editar-bingo="si" aria-pressed="${editar}">${icono('lapiz')} ${t('Cambiar casillas')}</button>
       </div>
@@ -117,7 +125,7 @@ function html() {
 
     <section class="tarjeta bingo-carton" aria-label="${t('Cartón de bingo')}">
       <div class="bingo" style="--n: ${n}">${est.celdas.map((c, i) => casilla(c, i, est)).join('')}</div>
-      ${vacias && est.libres.length ? `<button class="boton boton--suave bingo-rellenar" type="button" data-rellenar>${icono('varita')} ${tn(vacias, 'Rellenar la casilla vacía con mis objetivos', 'Rellenar las {n} casillas vacías con mis objetivos')}</button>` : ''}
+      ${vacias && est.libres.length && !esPasado() ? `<button class="boton boton--suave bingo-rellenar" type="button" data-rellenar>${icono('varita')} ${tn(vacias, 'Rellenar la casilla vacía con mis objetivos', 'Rellenar las {n} casillas vacías con mis objetivos')}</button>` : ''}
     </section>
 
     ${htmlElegir(est)}
@@ -125,6 +133,15 @@ function html() {
     <p class="pista">${t(est.llenas
       ? 'Las casillas de tus objetivos se marcan solas cuando cumples el hito, el mes o el objetivo. Las que escribes tú se marcan tocándolas. Completa el cartón y crecerá: de 3×3 a 4×4 y a 5×5.'
       : 'Tu cartón sale de tus objetivos: toca una casilla para elegir qué poner, o rellénalo de una vez.')}</p>`;
+}
+
+function pastillasAnio() {
+  const anios = aniosConAlgo().filter((a) => bingoDe(a));
+  if (anios.length < 2) return '';
+  return `
+    <div class="filtros filtros--anio" role="group" aria-label="${t('Año')}">
+      ${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anioActual()}">${a}</button>`).join('')}
+    </div>`;
 }
 
 export default {
@@ -141,6 +158,14 @@ export default {
     lienzo.addEventListener('click', (e) => {
       const b = (sel) => e.target.closest(sel);
       let x;
+      if ((x = b('[data-anio]'))) {
+        anioVisto = Number(x.dataset.anio);
+        editar = false;
+        eligiendo = null;
+        pintar(`[data-anio="${anioVisto}"]`);
+        return;
+      }
+      if (esPasado()) return; // un cartón pasado solo se mira
       if ((x = b('[data-editar-bingo]'))) {
         editar = x.dataset.editarBingo === 'si';
         eligiendo = null;

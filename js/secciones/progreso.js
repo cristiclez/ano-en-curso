@@ -11,7 +11,8 @@ import { actividadPorDia, nivelActividad, rachaActiva, progresoObjetivo } from '
 import { tr, tn } from '../i18n.js';
 import { gastosDelMes, mesDe, porCategoria, euros, suma, dineroDe, totalAhorrado } from '../dinero.js';
 
-const ANIO_PLAN = 2027;
+import { anioPlan, objetivosDe } from '../anio.js';
+
 const DOCE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const mesCorto = (i) => nombreMes(i, 'short').replace('.', '');
 const mesLargo = (i) => nombreMes(i, 'long');
@@ -161,16 +162,18 @@ function html() {
   const hoy = hoyISO();
   const actividad = actividadPorDia(d);
 
-  // Años para elegir: siempre 2027, y cualquier otro con actividad.
+  // Años para elegir: siempre el del plan, y cualquier otro con actividad.
+  const ANIO_PLAN = anioPlan(d);
   const anios = [...new Set([ANIO_PLAN, ...Object.keys(actividad).map((iso) => Number(iso.slice(0, 4)))])].sort();
   if (!anios.includes(anio)) {
-    // Por defecto 2027; pero si 2027 aún no tiene nada y este año sí, se ve este año.
+    // Por defecto el del plan; pero si aún no tiene nada y este año sí, se ve este año.
     const anioActual = new Date().getFullYear();
-    const hay2027 = Object.keys(actividad).some((iso) => iso.startsWith(`${ANIO_PLAN}-`));
-    anio = !hay2027 && anios.includes(anioActual) ? anioActual : ANIO_PLAN;
+    const hayPlan = Object.keys(actividad).some((iso) => iso.startsWith(`${ANIO_PLAN}-`));
+    anio = !hayPlan && anios.includes(anioActual) ? anioActual : ANIO_PLAN;
   }
 
-  const objs = d.objetivos;
+  // Los objetivos del año que se ve (en un año sin objetivos propios, los del plan).
+  const objs = objetivosDe(anio, d).length || anio !== new Date().getFullYear() ? objetivosDe(anio, d) : objetivosDe(ANIO_PLAN, d);
   const media = objs.length ? Math.round(objs.reduce((s, o) => s + progresoObjetivo(o), 0) / objs.length) : 0;
   const conseguidos = objs.filter((o) => progresoObjetivo(o) === 100).length;
   const diasActivos = Object.keys(actividad).filter((iso) => iso.startsWith(`${anio}-`)).length;
@@ -194,7 +197,7 @@ function html() {
 
     <section class="tarjeta mapa-tarjeta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo">${anio === ANIO_PLAN ? tr('365 días de <em>{anio}</em>', { anio: ANIO_PLAN }) : tr('Tu <em>{anio}</em>', { anio })}</h2>
+        <h2 class="tarjeta__titulo">${anio === ANIO_PLAN ? tr('{n} días de <em>{anio}</em>', { n: diasEntre(new Date(anio, 0, 1), new Date(anio + 1, 0, 1)), anio }) : tr('Tu <em>{anio}</em>', { anio })}</h2>
         ${anios.length > 1
           ? `<div class="filtros" role="group" aria-label="${tr('Elegir año')}">${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anio}">${a}</button>`).join('')}</div>`
           : `<span class="contador">${tr('un cuadrito por día')}</span>`}

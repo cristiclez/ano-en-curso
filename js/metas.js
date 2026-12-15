@@ -17,6 +17,7 @@
 //      'p:<obj>:<paso>'  un paso          'm:<obj>:<AAAA-MM>'  un mes de un objetivo mensual
 //    texto: copia, por si se borra el objetivo. En 5×5 el centro es «Libre».
 //    Empieza en 3×3; al completar el cartón crece a 4×4 y después a 5×5.
+//    Uno por año: d.bingo es el del año del plan; los anteriores, d.bingos[año] (js/anio.js).
 // =========================================================
 
 import { t, locale } from './i18n.js';
@@ -46,8 +47,9 @@ export const nombreMesCorto = (mes) => {
 // (o diciembre de 2027). Como mucho 24.
 export function mesesDe(o) {
   const creado = (o.creado || hoyISO()).slice(0, 7);
-  const desde = creado < '2027-01' ? '2027-01' : creado;
-  let hasta = o.fecha ? o.fecha.slice(0, 7) : '2027-12';
+  const anio = o.anio || 2027; // el año del objetivo (js/anio.js)
+  const desde = creado < `${anio}-01` ? `${anio}-01` : creado;
+  let hasta = o.fecha ? o.fecha.slice(0, 7) : `${anio}-12`;
   if (hasta < desde) hasta = desde;
   const meses = [];
   for (let m = desde; m <= hasta && meses.length < 24; m = sumarMes(m, 1)) meses.push(m);
@@ -93,13 +95,16 @@ export function progresoSegunTipo(o, d) {
 
 // ---------- Bingo ----------
 
+import { anioPlan, anioDe } from './anio.js';
+
 export const TAMANOS = [3, 4, 5];
 export const esLibre = (tamano, i) => tamano === 5 && i === 12;
 
-// Lo que se puede poner en el cartón, sacado de los objetivos.
-export function candidatas(d) {
+// Lo que se puede poner en el cartón, sacado de los objetivos de ese año
+// (y, para un cartón viejo, también los que pasaron de ese año al siguiente).
+export function candidatas(d, anio = anioPlan(d)) {
   const lista = [];
-  d.objetivos.forEach((o) => {
+  d.objetivos.filter((o) => anioDe(o) === anio || (o.antes || []).includes(anio)).forEach((o) => {
     lista.push({ clave: `o:${o.id}`, texto: o.titulo, hecha: progresoSegunTipo(o, d) === 100, objetivo: o.titulo, oid: o.id, tipo: 'objetivo' });
     (o.hitos || []).forEach((h) => lista.push({ clave: `h:${o.id}:${h.id}`, texto: h.texto, hecha: !!h.hecho, objetivo: o.titulo, oid: o.id, tipo: 'hito' }));
     if (tipoDe(o) === 'mensual') {
