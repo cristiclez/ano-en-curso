@@ -15,7 +15,8 @@
 //      frases: { 'uidAprendiz_AAAA-MM-DD': { frase: 'dia-3', fecha, por: uid | 'app', sabida } },   (js/frases.js)
 //      idiomas: { uid: 'el' | 'es' },   (el idioma que aprende cada uno, si lo eligió a mano)
 //      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua } },   (js/perfil.js; cada uno sube la suya)
-//      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' } }   (en qué idioma habláis entre vosotros)
+//      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' },   (en qué idioma habláis entre vosotros)
+//      notas: { id: { id, texto, color, fijada, por: uid, creado, editado } } }   (pósits compartidos, js/notas.js)
 //  Los cumpleaños de las fichas salen solos como fechas especiales (no se guardan en `fechas`).
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
@@ -71,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -80,6 +81,7 @@ function actual() {
   cache.idiomas ||= {};
   cache.fichas ||= {};
   cache.acuerdos ||= {};
+  cache.notas ||= {};
   return cache;
 }
 
@@ -193,6 +195,10 @@ export const fichaDe = (uid) => actual().fichas[uid] || null;
 export const fichaPareja = () => (par() ? fichaDe(par().otro) : null);
 export const idiomaComun = () => actual().acuerdos.idioma || '';
 export const guardarIdiomaComun = (lengua) => escribir('acuerdos', 'idioma', lengua);
+// Pósits compartidos (js/notas.js).
+export const notasCompartidas = () => actual().notas;
+export const guardarNotaCompartida = (nota) => escribir('notas', nota.id, nota);
+export const borrarNotaCompartida = (id) => escribir('notas', id, null);
 
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
@@ -223,6 +229,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
+      notas: doc?.notas || {},
     };
     subirFicha();
     guardarCache();

@@ -9,6 +9,7 @@ import { hoyISO, desdeISO, fechaCorta } from '../fechas.js';
 import { icono } from '../iconos.js';
 import {
   CATEGORIAS, categoria, dineroDe, aCentimos, euros, mesDe, gastosDelMes, suma, porCategoria, ahorradoEn, totalAhorrado,
+  sueldoDe, ingresosSueltos, ganadoEn,
 } from '../dinero.js';
 
 // Se recuerdan mientras la app siga abierta.
@@ -16,7 +17,12 @@ let mesVisto = null;     // 'AAAA-MM'
 let aviso = null;        // { texto, tipo: 'ok' | 'error', deshacer?: idGasto }
 let colorHucha = 'verde';
 
-const asegurar = (d) => { d.dinero ||= { gastos: [], huchas: [] }; return d.dinero; };
+const asegurar = (d) => {
+  d.dinero ||= { gastos: [], huchas: [] };
+  d.dinero.sueldos ||= [];
+  d.dinero.ingresos ||= [];
+  return d.dinero;
+};
 
 function moverMes(mes, paso) {
   const [a, m] = mes.split('-').map(Number);
@@ -108,6 +114,7 @@ function htmlMes(d) {
         <button class="boton-icono boton-icono--visible" type="button" data-mes-dinero="1" aria-label="${t('Mes siguiente')}">${icono('derecha')}</button>
         ${enEsteMes ? '' : `<button class="boton-mini cal__hoy" type="button" data-mes-dinero-hoy>${t('Hoy')}</button>`}
       </div>
+      ${htmlBalance(d, total)}
       <div class="gastado">
         <p class="gastado__etiqueta">${t('Gastado')}</p>
         <p class="gastado__total">${euros(total)}</p>
@@ -115,6 +122,65 @@ function htmlMes(d) {
       </div>
       ${categorias.length ? `<ul class="filas-barra">${barras}</ul>` : `<p class="vacio">${t('Aún no hay gastos apuntados este mes.')}</p>`}
       ${lista ? `<p class="lista-sub">${tn(gastos.length, '{n} gasto', '{n} gastos')}</p><ul class="gastos">${lista}</ul>` : ''}
+    </section>`;
+}
+
+// Ganado − gastado del mes: tres cifras y una barra que se llena con lo gastado.
+function htmlBalance(d, gastado) {
+  const ganado = ganadoEn(mesVisto, d);
+  if (!ganado) {
+    return `<p class="nota-pie balance-vacio">${t('Pon lo que ganas al mes en «Lo que gano» y verás aquí cuánto te queda.')}</p>`;
+  }
+  const queda = ganado - gastado;
+  const pct = Math.min(100, Math.round((gastado / ganado) * 100));
+  return `
+    <div class="balance">
+      <div class="balance__cifra"><p class="gastado__etiqueta">${t('Ganado')}</p><p class="balance__valor">${euros(ganado, { sinDecimales: ganado % 100 === 0 })}</p></div>
+      <div class="balance__cifra"><p class="gastado__etiqueta">${t('Gastado')}</p><p class="balance__valor">${euros(gastado)}</p></div>
+      <div class="balance__cifra balance__cifra--${queda >= 0 ? 'bien' : 'mal'}"><p class="gastado__etiqueta">${t(queda >= 0 ? 'Te queda' : 'Te pasas')}</p><p class="balance__valor">${euros(Math.abs(queda))}</p></div>
+    </div>
+    <div class="barra barra--gruesa" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Gastado de lo ganado')}">
+      <span style="width:${pct}%; background: var(--${queda >= 0 ? 'verde' : 'rosa'}-fuerte)"></span>
+    </div>
+    <p class="nota-pie balance__nota">${t('Has gastado el {p} % de lo que has ganado este mes.', { p: Math.round((gastado / ganado) * 100) })}</p>`;
+}
+
+// ---------- Lo que gano ----------
+
+function htmlGano(d) {
+  const sueldo = sueldoDe(mesVisto, d);
+  const extras = ingresosSueltos(mesVisto, d).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const desde = [...(dineroDe(d).sueldos || [])].filter((s) => s.desde <= mesVisto).sort((a, b) => a.desde.localeCompare(b.desde)).at(-1)?.desde;
+  return `
+    <section class="tarjeta" aria-labelledby="titulo-gano">
+      <h2 class="tarjeta__titulo" id="titulo-gano">${t('Lo que gano')}</h2>
+      <form class="gano-sueldo" data-accion="sueldo" novalidate>
+        <label class="campo-etiqueta" for="campo-sueldo">${t('Mi sueldo al mes (lo que me entra limpio)')}</label>
+        <div class="ajuste-fila__control">
+          <input class="campo campo--mini-importe" id="campo-sueldo" name="importe" inputmode="decimal" autocomplete="off" placeholder="0,00 €" value="${sueldo ? (sueldo / 100).toLocaleString(locale(), { minimumFractionDigits: sueldo % 100 ? 2 : 0 }) : ''}">
+          <button class="boton boton--mini" type="submit">${t('Guardar')}</button>
+        </div>
+        <p class="nota-pie">${sueldo && desde
+          ? t('Se repite cada mes desde {mes}. Si cambia, ponlo nuevo: los meses anteriores se quedan como estaban.', { mes: tituloMes(desde) })
+          : t('Se repite solo cada mes. Si cambia, lo pones nuevo y los meses anteriores se quedan como estaban.')}</p>
+      </form>
+      <form class="gano-extra" data-accion="ingreso" novalidate>
+        <p class="lista-sub">${t('Un ingreso suelto')}</p>
+        <div class="nueva-hucha__campos">
+          <input class="campo campo--mini-importe" name="importe" inputmode="decimal" autocomplete="off" placeholder="0,00 €" aria-label="${t('Importe del ingreso')}">
+          <input class="campo" name="nota" maxlength="60" autocomplete="off" placeholder="${t('Por ejemplo: paga extra, una venta…')}" aria-label="${t('Nota del ingreso')}">
+          <input class="campo campo--fecha" name="fecha" type="date" value="${hoyISO()}" aria-label="${t('Fecha')}">
+        </div>
+        <button class="boton boton--suave" type="submit">${icono('mas')} ${t('Añadir ingreso')}</button>
+      </form>
+      ${extras.length ? `
+        <ul class="gastos__lista ingresos">${extras.map((x) => `
+          <li class="gasto">
+            <span class="gasto__emoji" aria-hidden="true">💶</span>
+            <span class="gasto__texto">${x.nota ? esc(x.nota) : t('Ingreso')}<small>${esc(fechaCorta(desdeISO(x.fecha)))}</small></span>
+            <span class="gasto__importe gasto__importe--entra">+${euros(x.importe)}</span>
+            <button class="boton-icono" type="button" data-borrar-ingreso="${x.id}" aria-label="${t('Borrar el ingreso de {x}', { x: euros(x.importe) })}" title="${t('Borrar')}">${icono('cerrar')}</button>
+          </li>`).join('')}</ul>` : ''}
     </section>`;
 }
 
@@ -174,6 +240,7 @@ function html() {
         ${htmlMes(d)}
       </div>
       <div class="columna">
+        ${htmlGano(d)}
         ${htmlHuchas(d)}
       </div>
     </div>`;
@@ -201,6 +268,25 @@ export default {
         mesVisto = mesDe(fecha);
         aviso = { tipo: 'ok', texto: t('Apuntado: {x} en {c}.', { x: euros(importe), c: categoria(cat).nombre }), deshacer: id };
         pintar('#gasto-importe');
+      } else if (f.dataset.accion === 'sueldo') {
+        const texto = f.importe.value.trim();
+        const importe = texto ? aCentimos(texto) : 0;
+        if (importe === null) { f.importe.classList.add('campo--mal'); f.importe.focus(); return; }
+        // Vale desde el mes que se ve: los anteriores no cambian.
+        const desde = mesVisto;
+        cambiar((d) => {
+          const din = asegurar(d);
+          din.sueldos = din.sueldos.filter((s) => s.desde !== desde);
+          din.sueldos.push({ desde, importe });
+        });
+        pintar('#campo-sueldo');
+      } else if (f.dataset.accion === 'ingreso') {
+        const importe = aCentimos(f.importe.value);
+        if (!importe) { f.importe.classList.add('campo--mal'); f.importe.focus(); return; }
+        const fecha = f.fecha.value || hoyISO();
+        cambiar((d) => { asegurar(d).ingresos.push({ id: nuevoId(), fecha, importe, nota: f.nota.value.trim() }); });
+        mesVisto = mesDe(fecha);
+        pintar('.gano-extra [name="importe"]');
       } else if (f.dataset.accion === 'aporte') {
         const importe = aCentimos(f.importe.value);
         if (!importe) { f.importe.classList.add('campo--mal'); f.importe.focus(); return; }
@@ -246,6 +332,10 @@ export default {
       } else if (b('[data-borrar-gasto]')) {
         const id = b('[data-borrar-gasto]').dataset.borrarGasto;
         cambiar((d) => { asegurar(d).gastos = d.dinero.gastos.filter((g) => g.id !== id); });
+        pintar();
+      } else if (b('[data-borrar-ingreso]')) {
+        const id = b('[data-borrar-ingreso]').dataset.borrarIngreso;
+        cambiar((d) => { asegurar(d).ingresos = d.dinero.ingresos.filter((x) => x.id !== id); });
         pintar();
       } else if (b('[data-borrar-hucha]')) {
         const id = b('[data-borrar-hucha]').dataset.borrarHucha;

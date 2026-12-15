@@ -12,6 +12,15 @@ import { area } from '../areas.js';
 import { icono } from '../iconos.js';
 import { t, tn } from '../i18n.js';
 import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
+import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from '../notas.js';
+import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
+import { nombrePareja } from '../pareja.js';
+import { TONOS } from '../ui.js';
+
+// Pósits: cuál se está editando, el color del nuevo y el último error.
+let notaEditando = null;
+let colorNota = 'amarillo';
+let errorNota = '';
 
 // ---------- Piezas ----------
 
@@ -98,6 +107,69 @@ function avisoRevision(d) {
     </section>`;
 }
 
+// ---------- Notas (pósits) ----------
+
+const colores = (elegido, atributo) => `
+  <div class="colores colores--nota" role="group" aria-label="${t('Color')}">
+    ${COLORES_NOTA.map((c) => `<button type="button" class="color-muestra" ${atributo}="${c}" aria-pressed="${elegido === c}"
+      aria-label="${TONOS.find((x) => x.id === c)?.nombre || c}" style="background: var(--${c}-fuerte)"></button>`).join('')}
+  </div>`;
+
+const casillaCompartir = (marcada) => (hayNosotros() ? `
+  <label class="campo-linea nota-compartir"><input type="checkbox" name="compartida" ${marcada ? 'checked' : ''}> ♥ ${t('Compartir con {nombre}', { nombre: esc(nombrePareja()) })}</label>` : '');
+
+function postit(n) {
+  if (notaEditando === n.id) {
+    return `
+      <li class="postit postit--editando" style="--tono: var(--${n.color})">
+        <form data-accion="editar-nota" data-id="${n.id}">
+          <textarea class="postit__campo" name="texto" maxlength="500" rows="4" aria-label="${t('Texto de la nota')}">${esc(n.texto)}</textarea>
+          ${colores(n.color, 'data-color-editar')}
+          ${casillaCompartir(n.compartida)}
+          <div class="postit__botones">
+            <button class="boton boton--mini" type="submit">${t('Guardar')}</button>
+            <button class="boton boton--mini boton--suave" type="button" data-cancelar-nota>${t('Cancelar')}</button>
+          </div>
+        </form>
+      </li>`;
+  }
+  const quien = n.compartida ? (n.deLaPareja ? t('de {nombre}', { nombre: esc(nombrePareja()) }) : t('compartida')) : '';
+  return `
+    <li class="postit ${n.fijada ? 'postit--fijada' : ''}" style="--tono: var(--${n.color})">
+      ${n.fijada ? '<span class="postit__chincheta" aria-hidden="true">📌</span>' : ''}
+      <p class="postit__texto">${esc(n.texto)}</p>
+      <div class="postit__pie">
+        <span class="postit__quien">${quien ? `♥ ${quien}` : ''}</span>
+        <span class="postit__acciones">
+          <button class="boton-icono" type="button" data-fijar-nota="${n.id}" aria-pressed="${!!n.fijada}" title="${t(n.fijada ? 'Soltar' : 'Fijar arriba')}" aria-label="${t(n.fijada ? 'Soltar' : 'Fijar arriba')}">📌</button>
+          <button class="boton-icono" type="button" data-editar-nota="${n.id}" title="${t('Editar')}" aria-label="${t('Editar')}">${icono('lapiz')}</button>
+          <button class="boton-icono" type="button" data-borrar-nota="${n.id}" title="${t('Borrar')}" aria-label="${t('Borrar')}">${icono('cerrar')}</button>
+        </span>
+      </div>
+    </li>`;
+}
+
+function htmlNotas(d) {
+  const notas = todasLasNotas(d);
+  return `
+    <section class="tarjeta tarjeta-postits" aria-labelledby="titulo-notas">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-notas">${t('Mis notas')}</h2>
+        ${notas.length ? `<span class="contador">${notas.length}</span>` : ''}
+      </div>
+      <form class="nota-nueva" data-accion="nota" style="--tono: var(--${colorNota})">
+        <textarea class="postit__campo" name="texto" maxlength="500" rows="2" placeholder="${t('Apunta algo para no olvidarlo…')}" aria-label="${t('Nueva nota')}"></textarea>
+        <div class="nota-nueva__pie">
+          ${colores(colorNota, 'data-color-nota')}
+          ${casillaCompartir(false)}
+          <button class="boton boton--mini" type="submit">${icono('mas')} ${t('Pegar nota')}</button>
+        </div>
+        ${errorNota ? `<p class="aviso-gasto aviso-gasto--error" role="alert">${errorNota}</p>` : ''}
+      </form>
+      ${notas.length ? `<ul class="postits">${notas.map(postit).join('')}</ul>` : ''}
+    </section>`;
+}
+
 // ---------- Página completa ----------
 
 function html() {
@@ -148,6 +220,8 @@ function html() {
           })}
         </section>
 
+        ${htmlNotas(d)}
+
       </div>
 
       <div class="columna">
@@ -185,8 +259,41 @@ export default {
 
     conectarTareas(lienzo, () => hoy, pintar);
 
-    lienzo.addEventListener('submit', (e) => {
+    const errorDe = (e) => (e === 'sin-nube' ? t('Para las notas compartidas hace falta conexión.') : e ? t('No se ha podido guardar. Prueba otra vez.') : '');
+
+    // Lo compartido que llega de la pareja se pinta al momento, salvo si estás escribiendo.
+    const dejar = alCambiarNosotros(() => {
+      if (!lienzo.isConnected) { dejar(); return; }
+      if (lienzo.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+      pintar();
+    });
+
+    lienzo.addEventListener('submit', async (e) => {
       const form = e.target;
+      if (form.dataset.accion === 'nota') {
+        e.preventDefault();
+        const texto = form.texto.value.trim();
+        if (!texto) { form.texto.focus(); return; }
+        const error = await crearNota({ texto, color: colorNota, compartida: form.compartida?.checked });
+        errorNota = errorDe(error);
+        if (!error) colorNota = COLORES_NOTA[(COLORES_NOTA.indexOf(colorNota) + 1) % COLORES_NOTA.length];
+        pintar('.nota-nueva textarea');
+        if (error) lienzo.querySelector('.nota-nueva textarea').value = texto;
+        return;
+      }
+      if (form.dataset.accion === 'editar-nota') {
+        e.preventDefault();
+        const texto = form.texto.value.trim();
+        if (!texto) { form.texto.focus(); return; }
+        const color = form.querySelector('[data-color-editar][aria-pressed="true"]')?.dataset.colorEditar;
+        const cambios = { texto, color };
+        if (form.compartida) cambios.compartida = form.compartida.checked;
+        const error = await cambiarNota(form.dataset.id, cambios);
+        errorNota = errorDe(error);
+        if (!error) notaEditando = null;
+        pintar();
+        return;
+      }
       if (form.dataset.accion !== 'nombre') return;
       e.preventDefault();
       const nombre = form.nombre.value.trim();
@@ -195,7 +302,39 @@ export default {
       pintar();
     });
 
-    lienzo.addEventListener('click', (e) => {
+    lienzo.addEventListener('click', async (e) => {
+      const b = (sel) => e.target.closest(sel);
+      if (b('[data-color-nota]')) {
+        colorNota = b('[data-color-nota]').dataset.colorNota;
+        const f = lienzo.querySelector('.nota-nueva');
+        f.style.setProperty('--tono', `var(--${colorNota})`);
+        f.querySelectorAll('[data-color-nota]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.colorNota === colorNota));
+        return;
+      }
+      if (b('[data-color-editar]')) {
+        const c = b('[data-color-editar]').dataset.colorEditar;
+        const li = b('.postit');
+        li.style.setProperty('--tono', `var(--${c})`);
+        li.querySelectorAll('[data-color-editar]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.colorEditar === c));
+        return;
+      }
+      if (b('[data-editar-nota]')) { notaEditando = b('[data-editar-nota]').dataset.editarNota; errorNota = ''; pintar('.postit--editando textarea'); return; }
+      if (b('[data-cancelar-nota]')) { notaEditando = null; pintar(); return; }
+      if (b('[data-fijar-nota]')) {
+        const id = b('[data-fijar-nota]').dataset.fijarNota;
+        const n = todasLasNotas().find((x) => x.id === id);
+        errorNota = errorDe(await cambiarNota(id, { fijada: !n?.fijada }));
+        pintar(`[data-fijar-nota="${id}"]`);
+        return;
+      }
+      if (b('[data-borrar-nota]')) {
+        const id = b('[data-borrar-nota]').dataset.borrarNota;
+        const n = todasLasNotas().find((x) => x.id === id);
+        if (n?.compartida && !confirm(t('Esta nota también la ve {nombre}. ¿La borras para los dos?', { nombre: nombrePareja() }))) return;
+        errorNota = errorDe(await borrarNota(id));
+        pintar();
+        return;
+      }
       const boton = e.target.closest('[data-habito]');
       if (boton) {
         const id = boton.dataset.habito;

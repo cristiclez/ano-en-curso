@@ -3,7 +3,10 @@
 //
 //  datos().dinero = {
 //    gastos: [ { id, fecha: 'AAAA-MM-DD', importe (céntimos), categoria, nota } ],
-//    huchas: [ { id, nombre, meta (céntimos, 0 = sin meta), color, aportes: [ { id, fecha, importe (céntimos, negativo = sacar) } ] } ]
+//    huchas: [ { id, nombre, meta (céntimos, 0 = sin meta), color, aportes: [ { id, fecha, importe (céntimos, negativo = sacar) } ] } ],
+//    sueldos: [ { desde: 'AAAA-MM', importe (céntimos) } ]   el sueldo fijo de cada mes: vale el último con desde ≤ mes
+//                                                          (cambiarlo no toca los meses anteriores; 0 = sin sueldo),
+//    ingresos: [ { id, fecha, importe (céntimos), nota } ]   ingresos sueltos (extras, regalos, ventas…)
 //  }
 //  Se guarda en céntimos (números enteros) para que las sumas no fallen.
 // =========================================================
@@ -60,6 +63,17 @@ export function porCategoria(gastos) {
   gastos.forEach((g) => { tot[g.categoria] = (tot[g.categoria] || 0) + g.importe; });
   return Object.entries(tot).map(([id, total]) => ({ categoria: categoria(id), total })).sort((a, b) => b.total - a.total);
 }
+
+// ---------- Lo que entra ----------
+
+// El sueldo fijo de un mes 'AAAA-MM' (0 si no hay).
+export function sueldoDe(mes, d = datos()) {
+  const lista = (dineroDe(d).sueldos || []).filter((s) => s.desde <= mes).sort((a, b) => a.desde.localeCompare(b.desde));
+  return lista.at(-1)?.importe || 0;
+}
+export const ingresosSueltos = (mes, d = datos()) => (dineroDe(d).ingresos || []).filter((x) => mesDe(x.fecha) === mes);
+// Sueldo + ingresos sueltos de ese mes.
+export const ganadoEn = (mes, d = datos()) => sueldoDe(mes, d) + suma(ingresosSueltos(mes, d));
 
 export const ahorradoEn = (hucha) => suma(hucha.aportes || []);
 export const totalAhorrado = (d = datos()) => dineroDe(d).huchas.reduce((s, h) => s + ahorradoEn(h), 0);

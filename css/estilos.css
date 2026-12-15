@@ -2202,6 +2202,45 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .reparto__leyenda { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--tinta-suave); }
 .reparto__leyenda li { display: flex; align-items: center; gap: 5px; }
 .reparto__leyenda strong { color: var(--tinta); font-weight: 600; }
+.balance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 6px 0 10px; }
+.balance__cifra { background: var(--campo); border-radius: 12px; padding: 8px 4px; }
+.balance__cifra p { margin: 0; }
+.balance__valor { font-family: var(--serif); font-size: 20px; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.balance__cifra--bien { background: var(--verde); }
+.balance__cifra--mal { background: var(--rosa); }
+.balance__nota { text-align: center; margin: 6px 0 12px; }
+.balance-vacio { text-align: center; }
+.gano-sueldo, .gano-extra { display: grid; gap: 6px; margin-bottom: 14px; justify-items: start; }
+.gano-extra .nueva-hucha__campos { width: 100%; flex-wrap: wrap; }
+.gano-extra [name="nota"] { flex: 1 1 100%; order: 3; }
+.gasto__importe--entra { color: var(--verde-texto, #4F7A2A); }
+.ingresos { margin-top: 4px; }
+.nota-nueva { background: var(--tono); border-radius: 12px; padding: 10px; display: grid; gap: 8px; margin-bottom: 14px; box-shadow: var(--sombra-peque); }
+.nota-nueva__pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nota-nueva__pie .boton { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.nota-nueva__pie .boton .icono { width: 14px; height: 14px; }
+.colores--nota { margin: 0; }
+.colores--nota .color-muestra { width: 20px; height: 20px; }
+.nota-compartir { font-size: 13px; color: rgb(var(--sobre-pastel)); }
+.postit__campo { width: 100%; border: 0; background: rgba(var(--sobre-pastel), .07); border-radius: 8px; padding: 8px; font: inherit; color: rgb(var(--sobre-pastel)); resize: vertical; }
+.postit__campo:focus { outline: 2px solid var(--granate); }
+.postits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.postit { position: relative; background: var(--tono); color: rgb(var(--sobre-pastel)); border-radius: 4px 4px 14px 4px; padding: 12px 12px 6px; min-height: 120px; display: flex; flex-direction: column; box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 4px 10px rgba(0,0,0,.07); transform: rotate(-.6deg); }
+.postit:nth-child(2n) { transform: rotate(.7deg); }
+.postit:nth-child(3n) { transform: rotate(-.2deg); }
+.postit--editando { transform: none; grid-column: 1 / -1; }
+.postit--editando form { display: grid; gap: 8px; }
+.postit--fijada { box-shadow: 0 0 0 2px var(--granate), 0 4px 10px rgba(0,0,0,.08); }
+.postit__chincheta { position: absolute; top: -9px; right: 10px; font-size: 16px; }
+.postit__texto { margin: 0; flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; }
+.postit__pie { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 6px; }
+.postit__quien { font-size: 11.5px; color: rgba(var(--sobre-pastel), .7); }
+.postit__acciones { display: flex; gap: 0; opacity: 0; transition: opacity .15s; }
+.postit:hover .postit__acciones, .postit:focus-within .postit__acciones { opacity: 1; }
+@media (hover: none) { .postit__acciones { opacity: 1; } }
+.postit .boton-icono { color: rgba(var(--sobre-pastel), .75); width: 28px; height: 28px; font-size: 13px; }
+.postit [data-fijar-nota][aria-pressed="false"] { filter: grayscale(1); opacity: .6; }
+.postit__botones { display: flex; gap: 8px; }
 /* Año del plan */
 .empezar-anio { margin-bottom: 20px; border-top: 3px solid var(--granate); display: grid; gap: 8px; }
 .empezar-anio p { margin: 0; }
