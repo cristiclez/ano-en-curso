@@ -5,7 +5,7 @@
 import { cabecera, esc } from '../ui.js';
 import { icono } from '../iconos.js';
 import { datos } from '../store.js';
-import { t, tn, locale } from '../i18n.js';
+import { t, tn, locale, idioma } from '../i18n.js';
 import {
   aISO, desdeISO, hoyISO, sumarDias, inicioSemana, fechaLarga, fechaCorta, nombreMes, DIAS_CORTOS,
 } from '../fechas.js';
@@ -21,6 +21,12 @@ import {
   hayNosotros, yoSoy, todosLosPlanes, planesDelDia, fechasDelDia, todasLasFechas, tocaFecha, aniosDe,
   proponerPlan, aceptarPlan, rechazarPlan, borrarPlan, anadirFecha, borrarFecha, alCambiarNosotros,
 } from '../nosotros.js';
+import {
+  miFraseDeHoy, suFraseDeHoy, fijarFrasesDeHoy, recomendar, marcarSabida, misFrases, frasesDeLaSemana, lunesDeHoy,
+  paraRecomendar, loQueAprendo, loQueAprendeElOtro, cambiarLoQueAprendo, textoDe, significadoDe, frase,
+  hayFraseEl, puedeHablar, hablar, alLlegarVoces, LENGUAS,
+} from '../frases.js';
+import { TEMAS_FRASES } from '../frases-datos.js';
 
 // Franja en la que se buscan huecos para estar juntos y se mide lo ocupado.
 const VENTANA = { inicio: 8 * 60, fin: 23 * 60 };
@@ -37,6 +43,8 @@ let mes = null;      // primer día del mes que se ve (Date)
 let elegido = null;  // 'AAAA-MM-DD'
 let mensaje = null;  // { tipo, texto }
 let borrador = null; // { fecha, inicio, fin } para el formulario de plan
+let eligiendoFrase = false;   // abierta la lista para recomendarle una frase
+let temaFrase = 'dia';
 
 const otro = () => esc(nombrePareja() || t('tu pareja'));
 const textoHoras = (p) => `${p.inicio}–${p.fin}`;
@@ -312,6 +320,129 @@ function htmlFechas() {
     </section>`;
 }
 
+// ---------- Una frase al día del idioma del otro ----------
+
+const NOMBRE_LENGUA = { el: 'griego', es: 'español' };
+const NOMBRE_TEMA = { dia: 'Día a día', carino: 'Cariñosas', familia: 'Familia y comidas', viajes: 'Viajes y salir' };
+const LANG = { el: 'el', es: 'es' };
+
+// La frase en el idioma en que uso yo la app (para entender lo que aprende el otro).
+function enMiIdioma(f) {
+  const yo = idioma();
+  return yo === 'en' ? f.en : yo === 'el' ? f.el : f.es;
+}
+
+const botonEscuchar = (f, lengua, mini = false) => (puedeHablar(lengua)
+  ? `<button class="${mini ? 'boton-icono' : 'boton boton--suave boton--mini'}" type="button" data-escuchar="${f.id}" data-lengua="${lengua}" aria-label="${t('Escuchar «{x}»', { x: esc(textoDe(f, lengua)) })}">🔊${mini ? '' : ` ${t('Escuchar')}`}</button>`
+  : '');
+
+function htmlMiFrase() {
+  const lengua = loQueAprendo();
+  const d = miFraseDeHoy();
+  const titulo = t('Tu {lengua} de hoy', { lengua: t(NOMBRE_LENGUA[lengua]) });
+  if (!d) {
+    const semana = frasesDeLaSemana(yoSoy(), lunesDeHoy());
+    return `
+      <div class="frase-hoy">
+        <p class="etiqueta-dia">${titulo}</p>
+        <p class="frase-hoy__quien">${t('Hoy es domingo: no hay frase nueva. Repasa las de la semana.')}</p>
+        ${semana.length ? `<ul class="frases-lista">${semana.map((x) => filaFrase(x, lengua)).join('')}</ul>` : `<p class="vacio">${t('Esta semana aún no has tenido frases.')}</p>`}
+      </div>`;
+  }
+  const quien = d.por === 'app' ? t('Te la propone la app:') : t('{nombre} te recomienda:', { nombre: otro() });
+  return `
+    <div class="frase-hoy">
+      <p class="etiqueta-dia">${titulo}</p>
+      <p class="frase-hoy__quien">${quien}</p>
+      <p class="frase-hoy__texto" lang="${LANG[lengua]}">${esc(textoDe(d.f, lengua))}</p>
+      ${lengua === 'el' ? `<p class="frase-hoy__pron">${esc(d.f.pron)}</p>` : ''}
+      <p class="frase-hoy__sentido">${esc(significadoDe(d.f, lengua))}</p>
+      <div class="frase-hoy__botones">
+        ${botonEscuchar(d.f, lengua)}
+        <button class="boton ${d.sabida ? '' : 'boton--suave'} boton--mini" type="button" data-sabida="${hoyISO()}" aria-pressed="${!!d.sabida}">${d.sabida ? `✓ ${t('Ya me la sé')}` : t('Ya me la sé')}</button>
+      </div>
+    </div>`;
+}
+
+function htmlSuFrase() {
+  const lengua = loQueAprendeElOtro();
+  const d = suFraseDeHoy();
+  const titulo = t('Lo que aprende {nombre} hoy', { nombre: otro() });
+  if (!d) {
+    return `
+      <div class="frase-otro">
+        <p class="etiqueta-dia">${titulo}</p>
+        <p class="frase-hoy__quien">${t('El domingo descansa: repasa lo de la semana.')}</p>
+      </div>`;
+  }
+  const traduccion = enMiIdioma(d.f) !== textoDe(d.f, lengua) ? `<p class="frase-hoy__sentido">${esc(enMiIdioma(d.f))}</p>` : '';
+  const quien = d.por === yoSoy() ? t('Se la has recomendado tú.') : t('Se la propone la app. ¿Le recomiendas otra?');
+  return `
+    <div class="frase-otro">
+      <p class="etiqueta-dia">${titulo}</p>
+      <p class="frase-otro__texto" lang="${LANG[lengua]}">${esc(textoDe(d.f, lengua))}</p>
+      ${traduccion}
+      <p class="frase-hoy__quien">${quien}${d.sabida ? ` · ✓ ${t('Ya se la sabe')}` : ''}</p>
+      <button class="boton boton--suave boton--mini" type="button" data-elegir-frase aria-expanded="${eligiendoFrase}">${eligiendoFrase ? t('Cerrar la lista') : t('Elegir otra frase para {nombre}', { nombre: otro() })}</button>
+    </div>`;
+}
+
+function htmlElegirFrase() {
+  if (!eligiendoFrase || !suFraseDeHoy()) return '';
+  const lengua = loQueAprendeElOtro();
+  const actual = suFraseDeHoy()?.frase;
+  const opciones = paraRecomendar(temaFrase).map((f) => `
+    <li>
+      <button class="frase-opcion" type="button" data-recomendar="${f.id}" aria-pressed="${f.id === actual}">
+        <span lang="${LANG[lengua]}">${esc(textoDe(f, lengua))}</span>
+        ${enMiIdioma(f) !== textoDe(f, lengua) ? `<small>${esc(enMiIdioma(f))}</small>` : ''}
+      </button>
+    </li>`).join('');
+  return `
+    <div class="frases-elegir">
+      <p class="frase-hoy__quien">${t('Elige la frase que quieres que aprenda hoy:')}</p>
+      <div class="filtros" role="group" aria-label="${t('Temas')}">
+        ${TEMAS_FRASES.map((tm) => `<button class="filtro" type="button" data-tema-frase="${tm}" aria-pressed="${tm === temaFrase}">${t(NOMBRE_TEMA[tm])}</button>`).join('')}
+      </div>
+      ${opciones ? `<ul class="frases-opciones">${opciones}</ul>` : `<p class="vacio">${t('Ya ha tenido todas las frases de este tema.')}</p>`}
+    </div>`;
+}
+
+function filaFrase(x, lengua) {
+  return `
+    <li class="frase-fila">
+      <span class="frase-fila__texto"><strong lang="${LANG[lengua]}">${esc(textoDe(x.f, lengua))}</strong>
+        <small>${lengua === 'el' ? `${esc(x.f.pron)} · ` : ''}${esc(significadoDe(x.f, lengua))}</small></span>
+      ${x.sabida ? `<span class="frase-fila__ok" title="${t('Ya me la sé')}">✓</span>` : ''}
+      ${botonEscuchar(x.f, lengua, true)}
+    </li>`;
+}
+
+function htmlFrases() {
+  const lengua = loQueAprendo();
+  const mias = misFrases();
+  const sabidas = mias.filter((x) => x.sabida).length;
+  return `
+    <section class="tarjeta tarjeta--frases" aria-labelledby="titulo-frases">
+      <h2 class="tarjeta__titulo" id="titulo-frases">${t('Una frase al día')}</h2>
+      <div class="frases">
+        ${htmlMiFrase()}
+        ${htmlSuFrase()}
+      </div>
+      ${htmlElegirFrase()}
+      ${mias.length ? `
+        <details class="frases-aprendidas">
+          <summary>${t('Lo que llevo aprendido')} · ${tn(mias.length, '{n} frase', '{n} frases')}${sabidas ? ` · ✓ ${sabidas}` : ''}</summary>
+          <ul class="frases-lista">${mias.map((x) => filaFrase(x, lengua)).join('')}</ul>
+        </details>` : ''}
+      <div class="frases-ajuste">
+        <span>${t('Estoy aprendiendo:')}</span>
+        ${LENGUAS.map((l) => `<button class="filtro" type="button" data-aprendo="${l}" aria-pressed="${l === lengua}">${t(NOMBRE_LENGUA[l])}</button>`).join('')}
+        ${lengua === 'el' ? `<small>${t('Cómo leer la pronunciación: th suena como la z de «zapato», d como la d suave de «cada», j como una j suave, z como una s zumbona y la tilde marca el acento.')}</small>` : ''}
+      </div>
+    </section>`;
+}
+
 function html() {
   if (!hayNosotros()) return htmlSinPareja();
   const p = estadoPareja();
@@ -324,6 +455,7 @@ function html() {
     ${avisoEnlace}
     ${htmlAviso()}
     ${htmlPropuestas()}
+    ${htmlFrases()}
     <div class="nosotros">
       <div class="nosotros__calendario">${htmlMes()}</div>
       <div class="nosotros__dia">${htmlDia()}</div>
@@ -356,11 +488,14 @@ export default {
     // Lo que llega de la nube se pinta al momento, salvo si estás escribiendo.
     const repintar = () => {
       if (!lienzo.isConnected) { dejar1(); dejar2(); return; }
+      fijarFrasesDeHoy();
       if (lienzo.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
       pintar();
     };
     const dejar1 = alCambiarNosotros(repintar);
     const dejar2 = alCambiarPareja(repintar);
+    const dejar3 = alLlegarVoces(() => { if (lienzo.isConnected) repintar(); else dejar3(); });
+    fijarFrasesDeHoy();
 
     lienzo.addEventListener('click', async (e) => {
       const b = (sel) => e.target.closest(sel);
@@ -393,6 +528,29 @@ export default {
       } else if (b('[data-cancelar-plan]')) {
         if (!confirm(t('¿Cancelar este plan? Desaparecerá también del calendario de {nombre}.', { nombre: nombrePareja() || t('tu pareja') }))) return;
         resultado(await borrarPlan(b('[data-cancelar-plan]').dataset.cancelarPlan));
+      } else if (b('[data-escuchar]')) {
+        const x = b('[data-escuchar]').dataset;
+        const f = frase(x.escuchar);
+        if (f) hablar(textoDe(f, x.lengua), x.lengua);
+      } else if (b('[data-sabida]')) {
+        const iso = b('[data-sabida]').dataset.sabida;
+        const ya = b('[data-sabida]').getAttribute('aria-pressed') === 'true';
+        const error = await marcarSabida(iso, !ya);
+        if (error) resultado(error); else pintar('[data-sabida]');
+      } else if (b('[data-elegir-frase]')) {
+        eligiendoFrase = !eligiendoFrase;
+        pintar('[data-elegir-frase]');
+      } else if (b('[data-tema-frase]')) {
+        temaFrase = b('[data-tema-frase]').dataset.temaFrase;
+        pintar(`[data-tema-frase="${temaFrase}"]`);
+      } else if (b('[data-recomendar]')) {
+        const error = await recomendar(b('[data-recomendar]').dataset.recomendar);
+        if (!error) eligiendoFrase = false;
+        resultado(error, t('¡Hecho! {nombre} verá tu frase en su app.', { nombre: nombrePareja() || t('tu pareja') }), '[data-elegir-frase]');
+      } else if (b('[data-aprendo]')) {
+        const error = await cambiarLoQueAprendo(b('[data-aprendo]').dataset.aprendo);
+        if (!error) await fijarFrasesDeHoy();
+        resultado(error, null, `[data-aprendo="${loQueAprendo()}"]`);
       } else if (b('[data-borrar-fecha]')) {
         if (!confirm(t('¿Borrar esta fecha especial? Se borra para los dos.'))) return;
         resultado(await borrarFecha(b('[data-borrar-fecha]').dataset.borrarFecha));

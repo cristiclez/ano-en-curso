@@ -11,7 +11,9 @@
 //                      anual: true | false, creadoPor } },
 //      marcador: { 'uid_AAAA-MM-DD': { uid, fecha, puntos, terminado } },   (js/juegos.js)
 //      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } },
-//      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' } }   (lo decide la pareja)
+//      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' },   (lo decide la pareja)
+//      frases: { 'uidAprendiz_AAAA-MM-DD': { frase: 'dia-3', fecha, por: uid | 'app', sabida } },   (js/frases.js)
+//      idiomas: { uid: 'el' | 'es' } }   (el idioma que aprende cada uno)
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
 //
@@ -64,11 +66,13 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
   cache.validaciones ||= {};
+  cache.frases ||= {};
+  cache.idiomas ||= {};
   return cache;
 }
 
@@ -156,6 +160,12 @@ export const guardarMonigoteCompartido = (m) => escribir('monigotes', yoSoy(), m
 // La respuesta menos común: lo que decide cada uno sobre las respuestas del otro que no están en la lista.
 export const validaciones = () => actual().validaciones;
 export const validar = (clave, veredicto) => escribir('validaciones', clave, veredicto);
+// Frases del idioma del otro (js/frases.js).
+export const frasesGuardadas = () => actual().frases;
+export const idiomasQueAprenden = () => actual().idiomas;
+export const otroEs = () => par()?.otro || '';
+export const guardarFrase = (clave, valor) => escribir('frases', clave, valor);
+export const guardarIdiomaQueAprendo = (lengua) => escribir('idiomas', yoSoy(), lengua);
 
 // ---------- Escuchar ----------
 
@@ -172,6 +182,7 @@ function vigilar() {
     cache = {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
+      frases: doc?.frases || {}, idiomas: doc?.idiomas || {},
     };
     guardarCache();
     avisar();

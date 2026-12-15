@@ -1910,6 +1910,43 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .nosotros__fechas { grid-area: fechas; }
 .nosotros .tarjeta { margin: 0; }
 
+/* Una frase al día */
+.tarjeta--frases { margin-bottom: 20px; }
+.frases { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; }
+.frase-hoy, .frase-otro { display: grid; gap: 6px; align-content: start; }
+.frase-otro { padding-left: 18px; border-left: 1px solid var(--linea); }
+.frase-hoy__quien { margin: 0; font-size: 13px; color: var(--tinta-suave); }
+.frase-hoy__texto { margin: 2px 0 0; font-family: var(--serif); font-size: 26px; line-height: 1.25; color: var(--granate); }
+.frase-otro__texto { margin: 2px 0 0; font-family: var(--serif); font-size: 20px; line-height: 1.3; }
+.frase-hoy__pron { margin: 0; font-size: 15px; font-style: italic; color: var(--tinta); }
+.frase-hoy__sentido { margin: 0; font-size: 14px; color: var(--tinta-suave); }
+.frase-hoy__sentido::before { content: '«'; } .frase-hoy__sentido::after { content: '»'; }
+.frase-hoy__botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.frase-otro .boton { justify-self: start; margin-top: 4px; }
+.frases-elegir { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linea); display: grid; gap: 10px; }
+.frases-elegir .filtros { margin: 0; }
+.frases-opciones { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; }
+.frase-opcion { width: 100%; display: grid; gap: 2px; text-align: left; padding: 9px 12px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--papel); color: var(--tinta); font: inherit; font-size: 14px; cursor: pointer; }
+.frase-opcion small { color: var(--tinta-suave); font-size: 12.5px; }
+.frase-opcion:hover { border-color: var(--granate); }
+.frase-opcion[aria-pressed="true"] { border-color: var(--granate); background: var(--granate-suave); }
+.frases-aprendidas { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.frases-aprendidas summary { cursor: pointer; font-size: 14px; color: var(--tinta-suave); }
+.frases-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.frase-fila { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.frase-fila:last-child { border-bottom: 0; }
+.frase-fila__texto { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.frase-fila__texto strong { font-weight: 500; }
+.frase-fila__texto small { color: var(--tinta-suave); font-size: 12.5px; }
+.frase-fila__ok { color: var(--granate); font-weight: 600; }
+.frases-ajuste { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta-suave); }
+.frases-ajuste small { flex-basis: 100%; font-size: 12px; color: var(--tinta-tenue); }
+@media (max-width: 860px) {
+  .frases { grid-template-columns: minmax(0, 1fr); }
+  .frase-otro { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--linea); }
+  .frase-hoy__texto { font-size: 23px; }
+}
+
 /* Propuestas */
 .tarjeta--propuestas { border-top: 3px solid var(--granate); margin-bottom: 20px; }
 .props-plan { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
