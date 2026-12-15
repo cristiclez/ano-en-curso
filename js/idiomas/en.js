@@ -869,4 +869,9 @@ export default {
   "Pollito": "Chick",
   "Conejo": "Rabbit",
   "Pendientes de oro": "Gold earrings",
+  "{n} sem": "{n} wk",
+  "Racha actual: {n} semana seguida cumpliendo la meta": "Current streak: {n} week in a row meeting the goal",
+  "Racha actual: {n} semanas seguidas cumpliendo la meta": "Current streak: {n} weeks in a row meeting the goal",
+  "Mejor racha: {n} semana cumpliendo la meta": "Best streak: {n} week meeting the goal",
+  "Mejor racha: {n} semanas cumpliendo la meta": "Best streak: {n} weeks meeting the goal",
 };

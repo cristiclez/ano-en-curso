@@ -3,7 +3,7 @@
 import { cabecera, barraSemana, esc, TONOS } from '../ui.js';
 import { datos, cambiar, nuevoId } from '../store.js';
 import { aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS } from '../fechas.js';
-import { racha, mejorRacha } from '../calculos.js';
+import { rachaHabito, mejorRachaHabito } from '../calculos.js';
 import { icono } from '../iconos.js';
 import { tr, tn } from '../i18n.js';
 
@@ -56,13 +56,18 @@ function filaHabito(h, dias, hoy, registros) {
           <button class="boton boton--suave" type="button" data-cancelar>${tr('Cancelar')}</button>
           <button class="boton-texto" type="button" data-eliminar="${h.id}">${tr('Eliminar')}</button>
         </form>
-        <p class="habito-form__nota">${tn(mejorRacha(registros), 'Mejor racha: {n} día', 'Mejor racha: {n} días')}</p>
+        <p class="habito-form__nota">${(() => {
+          const m = mejorRachaHabito(h, registros);
+          return m.semanas
+            ? tn(m.n, 'Mejor racha: {n} semana cumpliendo la meta', 'Mejor racha: {n} semanas cumpliendo la meta')
+            : tn(m.n, 'Mejor racha: {n} día', 'Mejor racha: {n} días');
+        })()}</p>
       </li>`;
   }
 
   const meta = h.metaSemanal || 7;
   const enSemana = dias.filter((f) => registros[aISO(f)]).length;
-  const r = racha(registros);
+  const { n: r, semanas } = rachaHabito(h, registros);
 
   const casillas = dias.map((f) => {
     const iso = aISO(f);
@@ -85,8 +90,10 @@ function filaHabito(h, dias, hoy, registros) {
         </span>
       </div>
       ${casillas}
-      <span class="habitos-racha ${r ? '' : 'habitos-racha--cero'}" title="${tn(r, 'Racha actual: {n} día seguido', 'Racha actual: {n} días seguidos')}">
-        ${icono('llama')} ${tr('{n} d', { n: r })}
+      <span class="habitos-racha ${r ? '' : 'habitos-racha--cero'}" title="${semanas
+        ? tn(r, 'Racha actual: {n} semana seguida cumpliendo la meta', 'Racha actual: {n} semanas seguidas cumpliendo la meta')
+        : tn(r, 'Racha actual: {n} día seguido', 'Racha actual: {n} días seguidos')}">
+        ${icono('llama')} ${semanas ? tr('{n} sem', { n: r }) : tr('{n} d', { n: r })}
       </span>
     </li>`;
 }

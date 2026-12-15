@@ -869,4 +869,9 @@ export default {
   "Pollito": "Κοτοπουλάκι",
   "Conejo": "Κουνέλι",
   "Pendientes de oro": "Χρυσά σκουλαρίκια",
+  "{n} sem": "{n} εβδ.",
+  "Racha actual: {n} semana seguida cumpliendo la meta": "Τρέχον σερί: {n} εβδομάδα στη σειρά με τον στόχο",
+  "Racha actual: {n} semanas seguidas cumpliendo la meta": "Τρέχον σερί: {n} εβδομάδες στη σειρά με τον στόχο",
+  "Mejor racha: {n} semana cumpliendo la meta": "Καλύτερο σερί: {n} εβδομάδα με τον στόχο",
+  "Mejor racha: {n} semanas cumpliendo la meta": "Καλύτερο σερί: {n} εβδομάδες με τον στόχο",
 };
