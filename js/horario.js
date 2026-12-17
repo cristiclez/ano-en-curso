@@ -60,18 +60,18 @@ export function planDelDia(d, iso) {
   const excepcion = excepcionDe(h, iso);
   const j = excepcion?.modo === 'nada' ? excepcion.horas || null : h.jornadas[diaSemana(iso)];
   const google = eventosGoogle(d, iso).map((e) => ({ ...e, tipo: 'google' }));
-  if (!j) return { jornada: null, ocupados: [], google, excepcion };
 
   const fijos = bloquesActivos(h, iso, excepcion)
     .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque', clase: b.tipo || '' }));
   const citas = h.puntuales
     .filter((p) => p.fecha === iso)
-    .map((p) => ({ nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));
+    .map((p) => ({ id: p.id, nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));
   // Planes juntos ya aceptados (js/nosotros.js)
   const planes = planesOcupados(iso).map((p) => ({ ...p, inicio: aMin(p.inicio), fin: aMin(p.fin) }));
 
+  // Lo ocupado se da siempre (también los días sin horas de tareas), para verlo en la agenda.
   return {
-    jornada: { inicio: aMin(j.inicio), fin: aMin(j.fin) },
+    jornada: j ? { inicio: aMin(j.inicio), fin: aMin(j.fin) } : null,
     ocupados: [...fijos, ...citas, ...planes].sort((a, b) => a.inicio - b.inicio),
     google,
     excepcion,

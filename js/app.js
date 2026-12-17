@@ -8,6 +8,7 @@ import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
 import { aplicarTema } from './tema.js';
 import { t, idioma } from './i18n.js';
 import { anioPlan } from './anio.js';
+import { abrirApunte, sugerirDia } from './apunte.js';
 
 aplicarTema(); // claro u oscuro; y sigue al dispositivo si está en Automático
 
@@ -18,6 +19,17 @@ const contenido = document.getElementById('contenido');
 const velo = document.getElementById('velo');
 const botonMenu = document.getElementById('abrir-menu');
 const esMovil = window.matchMedia('(max-width: 860px)');
+
+// Botón «+» para apuntar algo desde cualquier sección (js/apunte.js).
+const botonMas = document.createElement('button');
+botonMas.type = 'button';
+botonMas.className = 'boton-mas';
+botonMas.innerHTML = '<span aria-hidden="true">+</span>';
+botonMas.addEventListener('click', () => {
+  abrirApunte({ avisar: !['planner', 'calendario'].includes(seccionActual()) });
+});
+document.body.append(botonMas);
+const seccionActual = () => location.hash.replace(/^#\/?/, '') || 'inicio';
 
 // Rellena los huecos <span data-icono="..."> del HTML.
 document.querySelectorAll('[data-icono]').forEach((el) => {
@@ -33,6 +45,8 @@ function pintarTextosFijos() {
   document.querySelector('.marca__lema').textContent = t('mi {anio}, a mi manera', { anio });
   document.querySelector('.usuario__detalle').textContent = t('Edición {anio}', { anio });
   botonMenu.setAttribute('aria-label', t('Abrir menú'));
+  botonMas.setAttribute('aria-label', t('Apuntar algo'));
+  botonMas.title = t('Apuntar algo');
   menu.setAttribute('aria-label', t('Secciones'));
 }
 
@@ -90,6 +104,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
   const miTurno = ++turno;
 
   marcarActiva(seccion.id);
+  if (!mantenerScroll) sugerirDia(null); // cada sección dice qué día está viendo
   document.title = `${seccion.nombre} · Año en curso`;
 
   try {
@@ -168,6 +183,9 @@ contenido.addEventListener('focusout', () => {
     mostrarSeccion({ mantenerScroll: true });
   }, 0);
 });
+
+// Se ha apuntado, movido o borrado algo en la agenda: se vuelve a dibujar la sección.
+window.addEventListener('agenda-cambiada', () => mostrarSeccion({ mantenerScroll: true }));
 
 pintarMenu();
 pintarPie();

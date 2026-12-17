@@ -2330,3 +2330,78 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
   .fase { padding: 6px 8px; font-size: 12px; gap: 6px; line-height: 1.2; }
   .fase__pts { display: none; }
 }
+
+/* ---------- Apuntar rápido, agenda que se toca y semana por horas ---------- */
+.boton-mas {
+  position: fixed; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 40;
+  width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; font-size: 30px; line-height: 1; color: #fff; background: var(--granate);
+  box-shadow: 0 6px 18px rgba(122, 38, 56, 0.32), var(--sombra-peque);
+}
+.boton-mas:hover { filter: brightness(1.08); }
+.boton-mas:focus-visible { outline: 3px solid var(--granate-suave); outline-offset: 3px; }
+.contenido { padding-bottom: 90px; }
+
+.apunte {
+  width: min(500px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
+  border: 1px solid var(--linea-fuerte); border-radius: 16px; padding: 18px 20px 20px;
+  background: var(--papel); color: var(--tinta); box-shadow: var(--sombra);
+}
+.apunte::backdrop { background: rgba(27, 22, 24, 0.38); }
+.apunte__form { display: grid; gap: 4px; }
+.apunte__cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.apunte__titulo { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 500; font-variant-caps: small-caps; }
+.apunte__texto { width: 100%; font-size: 17px; margin-top: 8px; }
+.apunte__resumen { margin: 4px 0 6px; font-size: 13.5px; color: var(--granate); min-height: 1.3em; }
+.apunte__tipo { margin: 4px 0 0; }
+.apunte__ayuda { margin: 2px 0 4px; }
+.apunte__fila { display: grid; gap: 6px; margin-top: 8px; }
+.apunte__opciones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.apunte__botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.apunte .aviso { margin: 8px 0 0; }
+@media (max-width: 860px) {
+  .apunte { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 18px 18px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .boton-mas { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+.apuntado {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 45;
+  display: flex; gap: 14px; align-items: center; padding: 10px 16px; border-radius: 12px;
+  background: var(--tinta); color: var(--papel); box-shadow: var(--sombra); font-size: 14px;
+}
+.apuntado .enlace-boton { color: var(--granate-suave); }
+
+.horas--tocable .horas__bloques { cursor: pointer; }
+.horas__bloque--movible { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.horas__estirar { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; cursor: ns-resize; touch-action: none; }
+.horas__estirar::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: rgba(var(--sobre-pastel), 0.28); opacity: 0; transition: opacity .15s; }
+.horas__bloque--movible:hover .horas__estirar::after, .horas__bloque--arrastrando .horas__estirar::after { opacity: 1; }
+@media (hover: none) { .horas__estirar { height: 14px; } .horas__estirar::after { opacity: 1; } }
+.horas__bloque--listo { transform: scale(1.03); }
+.horas__bloque--arrastrando { opacity: 0.9; pointer-events: none; box-shadow: var(--sombra); transition: none; }
+body.arrastrando-agenda, body.arrastrando-agenda * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.horas__nuevo {
+  position: absolute; left: 2px; right: 2px; z-index: 4; padding: 3px 8px; overflow: hidden;
+  font-size: 12px; color: var(--granate); background: var(--granate-suave); border: 1.5px dashed var(--granate); border-radius: 8px;
+}
+
+.tarjeta--semana-horas .tarjeta__cabecera { flex-wrap: wrap; gap: 8px 14px; }
+.tarjeta--semana-horas .vista-dia { margin: 0; }
+.semana-horas { overflow-x: auto; overflow-y: hidden; margin: 6px -4px 6px; padding: 0 4px 4px; }
+.semana-horas__rejilla { display: grid; grid-template-columns: 40px repeat(7, minmax(78px, 1fr)); min-width: 590px; }
+.semana-horas__dia { padding: 0 2px 6px; }
+.semana-horas__boton {
+  width: 100%; display: grid; justify-items: center; gap: 0; padding: 4px 2px; cursor: pointer;
+  font: inherit; color: var(--tinta-suave); background: none; border: 1px solid transparent; border-radius: 10px;
+}
+.semana-horas__boton span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.semana-horas__boton strong { font-family: var(--serif); font-size: 19px; font-weight: 500; color: var(--tinta); }
+.semana-horas__boton small { font-size: 10.5px; color: var(--granate); }
+.semana-horas__boton:hover { border-color: var(--linea-fuerte); }
+.semana-horas__boton--hoy strong { color: #fff; background: var(--granate); border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; }
+.semana-horas__eje { position: relative; }
+.semana-horas__eje span { position: absolute; top: -8px; left: 0; font-size: 11px; color: var(--tinta-tenue); font-variant-numeric: tabular-nums; }
+.horas--columna { margin: 0; border-left: 1px solid var(--linea); }
+.horas--columna .horas__bloques { left: 0; }
+.horas--columna .horas__bloque { font-size: 11.5px; padding: 3px 5px; }
+.horas--columna .horas__ahora { left: 0; }
+.planner-rejilla--abajo { margin-top: 18px; }

@@ -52,7 +52,7 @@ function contenido() {
     ${aviso}
     <label class="campo-linea">
       <input type="checkbox" data-enviar-tareas ${enviaTareas(d) ? 'checked' : ''}>
-      ${t('Apuntar mis tareas con hora en Google Calendar')}
+      ${t('Apuntar mis tareas con hora y mis eventos en Google Calendar')}
     </label>
     <fieldset class="calendarios-google">
       <legend class="campo-etiqueta">${t('Calendarios que se ven en la app')}</legend>

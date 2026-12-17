@@ -12,6 +12,8 @@ import {
 } from '../fechas.js';
 import { aMin, durTexto, duracionDe, planDelDia, excepcionDe, bloquesActivos } from '../horario.js';
 import { htmlDiaPorHoras } from '../dia-horas.js';
+import { conectarAgenda } from '../agenda.js';
+import { sugerirDia } from '../apunte.js';
 import { asegurarRepetidas } from '../repetidas.js';
 import { planesDelDia, fechasDelDia, aniosDe } from '../nosotros.js';
 import { abrirDia } from './planner.js';
@@ -114,11 +116,11 @@ function htmlDia(d) {
   // Lo que tiene hora, como bloques en el día por horas: ocupaciones fijas, citas, planes y tareas.
   const conHora = [
     ...x.fijos.map((b) => ({ inicio: aMin(b.inicio), fin: aMin(b.fin), texto: b.nombre, tipo: 'bloque' })),
-    ...x.citas.map((c) => ({ inicio: aMin(c.inicio), fin: aMin(c.fin), texto: c.nombre, tipo: 'cita' })),
+    ...x.citas.map((c) => ({ inicio: aMin(c.inicio), fin: aMin(c.fin), texto: c.nombre, tipo: 'cita', mover: c.id ? `c:${c.id}` : null })),
     ...x.planes.map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: p.titulo, tipo: 'plan' })),
     ...x.google.map((g) => ({ inicio: g.inicio, fin: g.fin, texto: g.nombre, tipo: 'google' })),
     ...x.tareas.filter((tarea) => tarea.hora).map((tarea) => ({
-      inicio: aMin(tarea.hora), fin: Math.min(24 * 60, aMin(tarea.hora) + duracionDe(tarea)), texto: tarea.texto, tipo: 'tarea', hecha: tarea.hecha,
+      inicio: aMin(tarea.hora), fin: Math.min(24 * 60, aMin(tarea.hora) + duracionDe(tarea)), texto: tarea.texto, tipo: 'tarea', hecha: tarea.hecha, mover: `t:${tarea.id}`,
     })),
   ];
   const sinHora = x.tareas.filter((tarea) => !tarea.hora);
@@ -134,10 +136,9 @@ function htmlDia(d) {
       return `<li>${EMOJI_FECHA[f.tipo] || '⭐'} <strong>${esc(f.titulo)}</strong>${anios > 0 ? ` · ${tn(anios, '{n} año', '{n} años')}` : ''}</li>`;
     }).join('')}</ul>`);
   }
-  if (conHora.length) {
-    const ahora = new Date();
-    lista.push(htmlDiaPorHoras(conHora, { ahora: iso === hoyISO() ? ahora.getHours() * 60 + ahora.getMinutes() : null }));
-  }
+  // Siempre, aunque esté vacío: tocando una hora se apunta algo.
+  const ahora = new Date();
+  lista.push(htmlDiaPorHoras(conHora, { ahora: iso === hoyISO() ? ahora.getHours() * 60 + ahora.getMinutes() : null, iso }));
   if (sinHora.length) {
     lista.push(`<p class="lista-sub">${t('Sin hora')}</p>
       <ul class="resumen-sin-hora">${sinHora.map((tarea) => `<li class="${tarea.hecha ? 'resumen-tarea--hecha' : ''}">${tarea.hecha ? '✓' : '○'} ${esc(tarea.texto)} <small>${durTexto(duracionDe(tarea))}</small></li>`).join('')}</ul>`);
@@ -180,10 +181,12 @@ export default {
       // Las tareas que se repiten se crean hasta el final del mes que se ve (nunca hacia atrás).
       const fin = aISO(new Date(mes.getFullYear(), mes.getMonth() + 1, 0));
       if (fin >= hoyISO()) asegurarRepetidas(fin);
+      sugerirDia(elegido); // el botón «+» apunta en el día que estás mirando
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
     conectarLineaGoogle(lienzo, pintar);
+    conectarAgenda(lienzo);
 
     lienzo.addEventListener('click', (e) => {
       const b = (sel) => e.target.closest(sel);

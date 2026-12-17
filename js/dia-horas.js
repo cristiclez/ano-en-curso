@@ -3,10 +3,13 @@
 //  como un bloque de su tamaño. Si dos cosas coinciden, se
 //  ponen una al lado de la otra: se pueden solapar, ella decide.
 //
-//  htmlDiaPorHoras(bloques, { ahora, sinHora })
-//    bloques: [{ inicio, fin (minutos), texto, tipo, id?, hecha? }]
+//  htmlDiaPorHoras(bloques, { ahora, iso })
+//  htmlSemanaPorHoras(dias)  dias: [{ iso, cabecera (html), bloques, ahora }]
+//    bloques: [{ inicio, fin (minutos), texto, tipo, mover?, hecha? }]
 //      tipo: 'tarea' | 'propuesta' | 'bloque' | 'cita' | 'plan' | 'pareja' | 'google'
-//      id: si es una tarea, al tocar el bloque se abre su editor ([data-bloque-tarea])
+//      mover: 't:<id>' (tarea) o 'c:<id>' (evento): se puede tocar para cambiarlo,
+//             arrastrar para moverlo y estirar su borde de abajo (js/agenda.js)
+//    iso: con él, la columna es «tocable»: tocar una hora vacía abre «Apuntar algo»
 //    ahora: minutos de ahora (solo hoy) para la rayita roja
 // =========================================================
 
@@ -14,7 +17,7 @@ import { esc } from './ui.js';
 import { deMin } from './horario.js';
 import { tr } from './i18n.js';
 
-const ALTO_HORA = 52; // px por hora
+export const ALTO_HORA = 52; // px por hora
 
 // Reparte en columnas lo que se solapa: cada grupo de cosas que se tocan comparte el ancho.
 function enColumnas(bloques) {
@@ -32,34 +35,62 @@ function enColumnas(bloques) {
   return orden.map((b) => ({ ...b, cols: b.grupo.columnas.length }));
 }
 
-export function htmlDiaPorHoras(bloques, { ahora = null } = {}) {
-  const validos = bloques.filter((b) => b.fin > b.inicio);
-  // De 7:00 a 22:00, o más si hay algo antes o después.
-  const desde = Math.min(7 * 60, ...validos.map((b) => Math.floor(b.inicio / 60) * 60));
-  const hasta = Math.max(22 * 60, ...validos.map((b) => Math.ceil(b.fin / 60) * 60));
-  const y = (min) => ((min - desde) / 60) * ALTO_HORA;
+// De 7:00 a 22:00, o más si hay algo antes o después.
+function rango(bloques) {
+  return {
+    desde: Math.min(7 * 60, ...bloques.map((b) => Math.floor(b.inicio / 60) * 60)),
+    hasta: Math.max(22 * 60, ...bloques.map((b) => Math.ceil(b.fin / 60) * 60)),
+  };
+}
 
+function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = true, clase = '' }) {
+  const y = (min) => ((min - desde) / 60) * ALTO_HORA;
   let lineas = '';
   for (let h = desde; h <= hasta; h += 60) {
-    lineas += `<div class="horas__linea" style="top:${y(h)}px"><span>${deMin(h)}</span></div>`;
+    lineas += `<div class="horas__linea" style="top:${y(h)}px">${etiquetas ? `<span>${deMin(h)}</span>` : ''}</div>`;
   }
-  const piezas = enColumnas(validos).map((b) => {
+  const piezas = enColumnas(bloques).map((b) => {
     const alto = Math.max(20, y(b.fin) - y(b.inicio) - 2);
     const ancho = 100 / b.cols;
     const etiqueta = `${deMin(b.inicio)}–${deMin(b.fin)} · ${esc(b.texto)}`;
-    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${b.tipo === 'plan' ? '♥ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
+    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${b.tipo === 'plan' ? '♥ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
     const estilo = `top:${y(b.inicio) + 1}px;height:${alto}px;left:calc(${b.col * ancho}% + 2px);width:calc(${ancho}% - 4px)`;
-    const clase = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
-    return b.id && (b.tipo === 'tarea' || b.tipo === 'propuesta')
-      ? `<button type="button" class="${clase}" style="${estilo}" data-bloque-tarea="${b.id}" title="${etiqueta}">${dentro}</button>`
-      : `<div class="${clase}" style="${estilo}" title="${etiqueta}">${dentro}</div>`;
+    const clases = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
+    return b.mover
+      ? `<button type="button" class="${clases} horas__bloque--movible" style="${estilo}" data-agenda-mover="${b.mover}" data-inicio="${b.inicio}" data-fin="${b.fin}" title="${etiqueta}">${dentro}<span class="horas__estirar" aria-hidden="true"></span></button>`
+      : `<div class="${clases}" style="${estilo}" title="${etiqueta}">${dentro}</div>`;
   }).join('');
   const marcaAhora = ahora !== null && ahora >= desde && ahora <= hasta
     ? `<div class="horas__ahora" style="top:${y(ahora)}px" aria-hidden="true"></div>` : '';
-
   return `
-    <div class="horas" style="height:${y(hasta) + 8}px" role="group" aria-label="${tr('El día por horas')}">
+    <div class="horas ${iso ? 'horas--tocable' : ''} ${clase}" style="height:${y(hasta) + 8}px" ${iso ? `data-agenda-dia="${iso}" data-desde="${desde}"` : ''}
+      role="group" aria-label="${tr('El día por horas')}">
       ${lineas}
       <div class="horas__bloques">${piezas}${marcaAhora}</div>
+    </div>`;
+}
+
+export function htmlDiaPorHoras(bloques, { ahora = null, iso = null } = {}) {
+  const validos = bloques.filter((b) => b.fin > b.inicio);
+  return columna(validos, { ...rango(validos), ahora, iso });
+}
+
+// La semana entera: una columna por día, con las horas a la izquierda.
+export function htmlSemanaPorHoras(dias) {
+  const todos = dias.flatMap((x) => x.bloques.filter((b) => b.fin > b.inicio));
+  const { desde, hasta } = rango(todos);
+  const y = (min) => ((min - desde) / 60) * ALTO_HORA;
+  let eje = '';
+  for (let h = desde; h <= hasta; h += 60) eje += `<span style="top:${y(h)}px">${deMin(h)}</span>`;
+  return `
+    <div class="semana-horas" role="group" aria-label="${tr('La semana por horas')}">
+      <div class="semana-horas__rejilla">
+        <span class="semana-horas__esquina"></span>
+        ${dias.map((x) => `<div class="semana-horas__dia">${x.cabecera}</div>`).join('')}
+        <div class="semana-horas__eje" style="height:${y(hasta) + 8}px">${eje}</div>
+        ${dias.map((x) => columna(x.bloques.filter((b) => b.fin > b.inicio), {
+          desde, hasta, ahora: x.ahora ?? null, iso: x.iso, etiquetas: false, clase: 'horas--columna',
+        })).join('')}
+      </div>
     </div>`;
 }

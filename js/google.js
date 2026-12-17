@@ -5,9 +5,9 @@
 //  ven en el Planner y en Mi calendario (en azul). No cierran horas:
 //  se puede poner cosas encima y el organizador no los evita.
 //
-//  De la app a Google: cada tarea con hora (de hoy en adelante) se
-//  apunta como evento en el calendario principal, con una etiqueta
-//  privada (app=anoEnCurso, tarea=id). Si se cambia en la app, se
+//  De la app a Google: cada tarea con hora y cada evento (cita suelta)
+//  de hoy en adelante se apunta en el calendario principal, con una
+//  etiqueta privada (app=anoEnCurso, tarea=id o cita=id). Si se cambia en la app, se
 //  cambia en Google; si se cambia en Google (hora, día, duración o
 //  texto), se cambia en la app; si se borra en un lado, se borra en
 //  el otro. Gana el último que cambió.
@@ -21,7 +21,7 @@
 //    calendarios: [ { id, nombre, color, usar } ],
 //    eventos: { 'AAAA-MM-DD': [ { i: 'HH:MM', f: 'HH:MM', t: título, c: idCalendario } ] },
 //    todoDia: { 'AAAA-MM-DD': [ { t: título, c: idCalendario } ] },
-//    enviado: { idTarea: { ev: idEvento, firma, upd } }  lo último que se cuadró con Google
+//    enviado: { 't:idTarea' | 'c:idCita': { ev: idEvento, firma, upd } }  lo último que se cuadró con Google
 //    actualizado: marca de tiempo (ms) }
 // =========================================================
 
@@ -121,61 +121,81 @@ function trocear(inicio, fin, titulo, cal, eventos) {
   }
 }
 
-// ---------- Tareas ↔ eventos ----------
+// ---------- Tareas y eventos de la app ↔ Google ----------
+// Cada cosa se reconoce por su clave: 't:<id>' (tarea) o 'c:<id>' (evento: una cita suelta de Mi horario).
 
 const duracion = (t) => Number(t.duracion) || 30;
-const firma = (iso, t) => [iso, t.hora, duracion(t), t.texto, t.hecha ? 1 : 0].join('|');
+const firma = (c) => [c.iso, c.hora, c.duracion, c.texto, c.hecha ? 1 : 0].join('|');
+const aHHMM = (min) => `${dos(Math.floor(min / 60))}:${dos(min % 60)}`;
 
-function buscarTarea(d, id) {
+const deTarea = (iso, t) => ({ clave: `t:${t.id}`, iso, hora: t.hora, duracion: duracion(t), texto: t.texto, hecha: !!t.hecha });
+const deCita = (p) => ({
+  clave: `c:${p.id}`, iso: p.fecha, hora: p.inicio,
+  duracion: Math.max(5, aMinutos(p.fin) - aMinutos(p.inicio)), texto: p.nombre, hecha: false,
+});
+
+// Lo que hay ahora en la app con esa clave (o null si ya no está o no tiene hora).
+function buscar(d, clave) {
+  const id = clave.slice(2);
+  if (clave.startsWith('c:')) {
+    const p = (d.horario?.puntuales || []).find((x) => x.id === id);
+    return p ? deCita(p) : null;
+  }
   for (const [iso, lista] of Object.entries(d.tareas || {})) {
     const t = lista.find((x) => x.id === id);
-    if (t) return { iso, t };
+    if (t) return t.hora ? deTarea(iso, t) : null;
   }
   return null;
 }
 
-// Las tareas con hora que van a Google: de hoy hasta dentro de 4 meses.
-function tareasParaGoogle(d) {
+// Lo que va a Google: tareas con hora y eventos, de hoy hasta dentro de 4 meses.
+function cosasParaGoogle(d) {
   const desde = hoyISO();
   const hasta = aISO(new Date(new Date().getFullYear(), new Date().getMonth() + 4, 1));
+  const dentro = (iso) => iso >= desde && iso < hasta;
   const r = [];
   Object.entries(d.tareas || {}).forEach(([iso, lista]) => {
-    if (iso < desde || iso >= hasta) return;
-    lista.filter((t) => t.hora).forEach((t) => r.push({ iso, t }));
+    if (dentro(iso)) lista.filter((t) => t.hora).forEach((t) => r.push(deTarea(iso, t)));
   });
+  (d.horario?.puntuales || []).filter((p) => p.id && dentro(p.fecha)).forEach((p) => r.push(deCita(p)));
   return r;
 }
 
-function cuerpoEvento(iso, t) {
-  const inicio = new Date(`${iso}T${t.hora}:00`);
-  const fin = new Date(inicio.getTime() + duracion(t) * 60000);
+// Las claves antiguas (solo el id) eran tareas.
+function enviadoDe(d) {
+  const r = {};
+  Object.entries(d.google?.enviado || {}).forEach(([k, v]) => { r[k.includes(':') ? k : `t:${k}`] = v; });
+  return r;
+}
+
+function cuerpoEvento(c) {
+  const inicio = new Date(`${c.iso}T${c.hora}:00`);
+  const fin = new Date(inicio.getTime() + c.duracion * 60000);
+  const id = c.clave.slice(2);
   return {
-    summary: (t.hecha ? MARCA_HECHA : '') + t.texto,
+    summary: (c.hecha ? MARCA_HECHA : '') + c.texto,
     start: { dateTime: local(inicio), timeZone: zona() },
     end: { dateTime: local(fin), timeZone: zona() },
-    extendedProperties: { private: { app: APP, tarea: t.id } },
+    extendedProperties: { private: c.clave.startsWith('c:') ? { app: APP, cita: id } : { app: APP, tarea: id } },
   };
 }
 
 // ¿Hay algo de la app que aún no está en Google? (para enviarlo solo o avisar)
 export function hayPendientes(d = datos()) {
   if (!googleConectado(d) || !enviaTareas(d)) return false;
-  const enviado = d.google.enviado || {};
-  const ahora = tareasParaGoogle(d);
-  if (ahora.some(({ iso, t }) => enviado[t.id]?.firma !== firma(iso, t))) return true;
-  const ids = new Set(ahora.map(({ t }) => t.id));
-  // Enviadas que ya no están (borradas, sin hora o pasadas a otro mes lejano)
-  return Object.keys(enviado).some((id) => !ids.has(id) && (() => {
-    const loc = buscarTarea(d, id);
-    return !loc || !loc.t.hora;
-  })());
+  const enviado = enviadoDe(d);
+  const ahora = cosasParaGoogle(d);
+  if (ahora.some((c) => enviado[c.clave]?.firma !== firma(c))) return true;
+  const claves = new Set(ahora.map((c) => c.clave));
+  // Enviadas que ya no están (borradas, sin hora o pasadas a un mes lejano)
+  return Object.keys(enviado).some((k) => !claves.has(k) && !buscar(d, k));
 }
 
-// Cuadra las tareas con hora y sus eventos. Devuelve { enviado, cambios } para guardarlo de una vez.
+// Cuadra la app con sus eventos de Google. Devuelve { enviado, cambios } para guardarlo de una vez.
 async function cuadrar(d) {
-  const anterior = d.google?.enviado || {};
+  const anterior = enviadoDe(d);
   const enviado = {};
-  const cambios = []; // lo que llega de Google: { id, iso?, hora?, duracion?, texto?, hecha?, borrar? }
+  const cambios = []; // lo que llega de Google: { clave, iso, hora, duracion, texto, hecha } o { clave, borrar }
   const desde = new Date(`${hoyISO()}T00:00`);
   const hasta = new Date(desde.getFullYear(), desde.getMonth() + 4, 1);
 
@@ -196,50 +216,52 @@ async function cuadrar(d) {
 
   const vistos = new Set();
   for (const ev of nuestros) {
-    const id = ev.extendedProperties?.private?.tarea;
-    if (!id) continue;
-    const loc = buscarTarea(d, id);
-    const antes = anterior[id];
+    const etiqueta = ev.extendedProperties?.private || {};
+    const clave = etiqueta.tarea ? `t:${etiqueta.tarea}` : etiqueta.cita ? `c:${etiqueta.cita}` : null;
+    if (!clave) continue;
+    const aqui = buscar(d, clave);
+    const antes = anterior[clave];
     if (ev.status === 'cancelled') {
-      // Borrado en Google: si la app no la había cambiado desde entonces, se borra también aquí.
-      if (antes?.ev === ev.id && loc && firma(loc.iso, loc.t) === antes.firma) cambios.push({ id, borrar: true });
+      // Borrado en Google: si la app no lo había cambiado desde entonces, se borra también aquí.
+      if (antes?.ev === ev.id && aqui && firma(aqui) === antes.firma) cambios.push({ clave, borrar: true });
       continue;
     }
-    if (vistos.has(id) || !loc || !loc.t.hora || !enviaTareas(d)) {
-      // Repetido, o la tarea ya no existe / no tiene hora / ya no se envían: fuera de Google.
+    if (vistos.has(clave) || !aqui || !enviaTareas(d)) {
+      // Repetido, o ya no existe / no tiene hora / ya no se envía: fuera de Google.
       await pedir(`/calendars/primary/events/${encodeURIComponent(ev.id)}`, {}, { method: 'DELETE' });
       continue;
     }
-    vistos.add(id);
+    vistos.add(clave);
     const cambiadoEnGoogle = antes && antes.ev === ev.id && ev.updated !== antes.upd;
-    const cambiadoAqui = !antes || antes.ev !== ev.id || firma(loc.iso, loc.t) !== antes.firma;
+    const cambiadoAqui = !antes || antes.ev !== ev.id || firma(aqui) !== antes.firma;
     if (cambiadoEnGoogle && ev.start?.dateTime) {
-      // Gana Google: su día, hora, duración y texto pasan a la tarea.
+      // Gana Google: su día, hora, duración y texto pasan a la app.
       const inicio = new Date(ev.start.dateTime);
       const fin = new Date(ev.end.dateTime);
-      const titulo = ev.summary || loc.t.texto;
-      const hecha = titulo.startsWith(MARCA_HECHA);
+      const titulo = ev.summary || aqui.texto;
+      const hecha = clave.startsWith('t:') && titulo.startsWith(MARCA_HECHA);
       const nueva = {
-        id, iso: aISO(inicio), hora: hhmm(inicio),
+        clave, iso: aISO(inicio), hora: hhmm(inicio),
         duracion: Math.max(5, Math.round((fin - inicio) / 60000)),
-        texto: (hecha ? titulo.slice(MARCA_HECHA.length) : titulo).trim() || loc.t.texto, hecha,
+        texto: (hecha ? titulo.slice(MARCA_HECHA.length) : titulo).trim() || aqui.texto, hecha,
       };
+      if (clave.startsWith('c:')) nueva.duracion = Math.min(nueva.duracion, 24 * 60 - aMinutos(nueva.hora)); // un evento acaba el mismo día
       cambios.push(nueva);
-      enviado[id] = { ev: ev.id, firma: firma(nueva.iso, { ...loc.t, ...nueva }), upd: ev.updated };
+      enviado[clave] = { ev: ev.id, firma: firma(nueva), upd: ev.updated };
     } else if (cambiadoAqui) {
-      const r = await pedir(`/calendars/primary/events/${encodeURIComponent(ev.id)}`, {}, { method: 'PATCH', body: cuerpoEvento(loc.iso, loc.t) });
-      enviado[id] = { ev: ev.id, firma: firma(loc.iso, loc.t), upd: r.updated };
+      const r = await pedir(`/calendars/primary/events/${encodeURIComponent(ev.id)}`, {}, { method: 'PATCH', body: cuerpoEvento(aqui) });
+      enviado[clave] = { ev: ev.id, firma: firma(aqui), upd: r.updated };
     } else {
-      enviado[id] = antes;
+      enviado[clave] = antes;
     }
   }
 
-  // Las que aún no están en Google
+  // Lo que aún no está en Google
   if (enviaTareas(d)) {
-    for (const { iso, t } of tareasParaGoogle(d)) {
-      if (vistos.has(t.id) || cambios.some((c) => c.id === t.id && c.borrar)) continue;
-      const r = await pedir('/calendars/primary/events', {}, { method: 'POST', body: cuerpoEvento(iso, t) });
-      enviado[t.id] = { ev: r.id, firma: firma(iso, t), upd: r.updated };
+    for (const c of cosasParaGoogle(d)) {
+      if (vistos.has(c.clave) || cambios.some((x) => x.clave === c.clave && x.borrar)) continue;
+      const r = await pedir('/calendars/primary/events', {}, { method: 'POST', body: cuerpoEvento(c) });
+      enviado[c.clave] = { ev: r.id, firma: firma(c), upd: r.updated };
     }
   }
   return { enviado, cambios };
@@ -248,16 +270,29 @@ async function cuadrar(d) {
 // Pasa a la app lo que cambió en Google.
 function aplicarCambios(d, cambios) {
   cambios.forEach((c) => {
-    const loc = buscarTarea(d, c.id);
-    if (!loc) return;
-    const lista = d.tareas[loc.iso];
-    if (c.borrar) { lista.splice(lista.indexOf(loc.t), 1); return; }
-    Object.assign(loc.t, { hora: c.hora, duracion: c.duracion, texto: c.texto, hecha: c.hecha, fija: true });
-    if (c.iso !== loc.iso) {
-      lista.splice(lista.indexOf(loc.t), 1);
-      (d.tareas[c.iso] ||= []).push(loc.t);
+    const id = c.clave.slice(2);
+    if (c.clave.startsWith('c:')) {
+      const lista = d.horario?.puntuales || [];
+      const i = lista.findIndex((x) => x.id === id);
+      if (i < 0) return;
+      if (c.borrar) { lista.splice(i, 1); return; }
+      Object.assign(lista[i], { fecha: c.iso, inicio: c.hora, fin: aHHMM(Math.min(24 * 60 - 1, aMinutos(c.hora) + c.duracion)), nombre: c.texto });
+      return;
     }
-    if (!lista.length) delete d.tareas[loc.iso];
+    for (const [iso, lista] of Object.entries(d.tareas || {})) {
+      const t = lista.find((x) => x.id === id);
+      if (!t) continue;
+      if (c.borrar) lista.splice(lista.indexOf(t), 1);
+      else {
+        Object.assign(t, { hora: c.hora, duracion: c.duracion, texto: c.texto, hecha: c.hecha, fija: true });
+        if (c.iso !== iso) {
+          lista.splice(lista.indexOf(t), 1);
+          (d.tareas[c.iso] ||= []).push(t);
+        }
+      }
+      if (!lista.length) delete d.tareas[iso];
+      return;
+    }
   });
 }
 
@@ -290,7 +325,7 @@ async function leer() {
       });
       (r.items || []).forEach((e) => {
         if (e.status === 'cancelled') return;
-        if (e.extendedProperties?.private?.app === APP) return; // son tus tareas: ya salen como tareas
+        if (e.extendedProperties?.private?.app === APP) return; // los puso la app: ya salen como tareas o eventos
         if (e.attendees?.some((a) => a.self && a.responseStatus === 'declined')) return; // los que rechazaste
         const titulo = (e.summary || '').slice(0, 80);
         if (e.start?.date) {
