@@ -7,8 +7,9 @@ import { datos } from './store.js';
 import { t, tn } from './i18n.js';
 import {
   googleDisponible, googleConectado, prepararGoogle, actualizarGoogle, usarCalendario, desconectarGoogle, minutosDesdeGoogle,
-  enviaTareas, enviarTareas, hayPendientes, sincronizando, permisoVivo, alCambiarGoogle,
+  enviaTareas, enviarTareas, hayPendientes, sincronizando, permisoVivo, permisoLargo, alCambiarGoogle,
 } from './google.js';
+import { GOOGLE_SERVIDOR } from './google-config.js';
 
 const ERRORES = {
   popup_closed: 'Has cerrado la ventana de Google antes de terminar.',
@@ -16,6 +17,10 @@ const ERRORES = {
   popup_failed_to_open: 'Tu navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página y prueba otra vez.',
   cargando: 'Google aún se está cargando. Prueba otra vez en un momento.',
   error: 'No se ha podido leer tu Google Calendar. Prueba otra vez.',
+  'otra-vez': 'Google necesita que lo confirmes una vez más: toca el botón otra vez y acepta.',
+  servidor: 'El servidor de la app no ha podido hablar con Google. Prueba otra vez en un rato.',
+  'sin-red': 'No hay conexión con el servidor de la app. Revisa tu internet y prueba otra vez.',
+  'sin-sesion': 'Para conectar Google, primero entra en tu cuenta (en «Mi cuenta y sincronización»).',
 };
 export const errorGoogle = (codigo) => t(ERRORES[codigo] || ERRORES.error);
 
@@ -58,7 +63,11 @@ function contenido() {
       <legend class="campo-etiqueta">${t('Calendarios que se ven en la app')}</legend>
       ${calendarios || `<p class="vacio">${t('No hay calendarios.')}</p>`}
     </fieldset>
-    <p class="nota-pie">${t('Por seguridad, Google da el permiso para una hora: mientras dura, lo que cambias en la app se apunta solo. Después, toca «Actualizar» para traer lo nuevo y enviar lo pendiente.')}</p>
+    <p class="nota-pie">${permisoLargo(d)
+      ? t('Conectada para siempre: la app se pone al día sola cada pocos minutos, y lo que cambias se apunta solo. «Actualizar» lo trae al momento.')
+      : GOOGLE_SERVIDOR
+        ? t('Toca «Actualizar» una vez más y acepta en Google: así no volverá a pedirte permiso cada hora.')
+        : t('Por seguridad, Google da el permiso para una hora: mientras dura, lo que cambias en la app se apunta solo. Después, toca «Actualizar» para traer lo nuevo y enviar lo pendiente.')}</p>
     <div class="ajuste-botones">
       <button class="boton" type="button" data-conectar-google ${ocupada ? 'disabled' : ''}>${t(ocupada ? 'Actualizando…' : 'Actualizar')}</button>
       <button class="boton boton--suave" type="button" data-desconectar-google>${t('Desconectar')}</button>
@@ -131,7 +140,7 @@ export function lineaGoogle() {
   const d = datos();
   if (!googleDisponible() || !googleConectado(d)) return '';
   if (sincronizando()) return `<p class="google-linea" data-linea-google>📅 ${t('Google Calendar')} · ${t('Actualizando…')}</p>`;
-  const pendiente = !permisoVivo() && hayPendientes(d);
+  const pendiente = !permisoVivo() && !permisoLargo(d) && hayPendientes(d);
   return `<p class="google-linea ${pendiente ? 'google-linea--pendiente' : ''}" data-linea-google>📅 ${t('Google Calendar')} · ${pendiente ? t('hay cambios sin enviar') : haceCuanto(minutosDesdeGoogle(d))}
     <button class="enlace-boton" type="button" data-actualizar-google>${t(pendiente ? 'Enviar' : 'Actualizar')}</button></p>`;
 }

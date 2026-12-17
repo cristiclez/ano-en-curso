@@ -16,17 +16,25 @@
 //  toque («Conectar» / «Actualizar»). Mientras dura, los cambios de
 //  la app se envían solos a los pocos segundos.
 //
+//  Con el servidor (GOOGLE_SERVIDOR, servidor-google/worker.js) se
+//  conecta una vez: Google da un permiso largo, que el servidor
+//  devuelve cifrado («llave», en datos().google.llave, sincronizada
+//  entre dispositivos). Con ella, el servidor da permisos nuevos sin
+//  ventanas, y la app se pone al día sola cada pocos minutos.
+//
 //  datos().google = {
 //    cuenta, enviar: true|false (apuntar las tareas en Google),
 //    calendarios: [ { id, nombre, color, usar } ],
 //    eventos: { 'AAAA-MM-DD': [ { i: 'HH:MM', f: 'HH:MM', t: título, c: idCalendario } ] },
 //    todoDia: { 'AAAA-MM-DD': [ { t: título, c: idCalendario } ] },
 //    enviado: { 't:idTarea' | 'c:idCita': { ev: idEvento, firma, upd } }  lo último que se cuadró con Google
+//    llave: el permiso largo cifrado (solo con servidor),
 //    actualizado: marca de tiempo (ms) }
 // =========================================================
 
 import { datos, cambiar, alCambiar } from './store.js';
-import { GOOGLE_CLIENT_ID } from './google-config.js';
+import { GOOGLE_CLIENT_ID, GOOGLE_SERVIDOR } from './google-config.js';
+import { tokenFirebase, estadoCuenta, alCambiarCuenta } from './sync.js';
 import { aISO, sumarDias, hoyISO } from './fechas.js';
 
 const ALCANCE = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
@@ -35,6 +43,9 @@ const APP = 'anoEnCurso';
 const MARCA_HECHA = '✓ ';
 
 let cliente = null;
+let clienteCodigo = null;
+let esperandoCodigo = null;
+let llaveNueva = null;
 let cargando = null;
 let token = '';
 let caduca = 0;
@@ -47,6 +58,9 @@ export const googleDisponible = () => !!GOOGLE_CLIENT_ID;
 export const googleConectado = (d = datos()) => !!d.google?.actualizado;
 export const enviaTareas = (d = datos()) => d.google?.enviar !== false;
 export const permisoVivo = () => !!token && Date.now() < caduca;
+// Conectada a través del servidor: Google no vuelve a pedir permiso.
+export const permisoLargo = (d = datos()) => !!GOOGLE_SERVIDOR && !!d.google?.llave;
+const servidorListo = () => !!GOOGLE_SERVIDOR && estadoCuenta().fase === 'dentro';
 export const sincronizando = () => ocupado;
 // Para repintar la línea «Google» cuando empieza o acaba un envío.
 export function alCambiarGoogle(fn) { avisos.add(fn); return () => avisos.delete(fn); }
@@ -76,14 +90,73 @@ export function prepararGoogle() {
       },
       error_callback: (e) => esperando?.(e?.type || 'error'),
     });
+    if (GOOGLE_SERVIDOR) {
+      clienteCodigo = window.google.accounts.oauth2.initCodeClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: ALCANCE,
+        ux_mode: 'popup',
+        callback: (r) => esperandoCodigo?.(r.error ? { error: r.error } : { code: r.code }),
+        error_callback: (e) => esperandoCodigo?.({ error: e?.type || 'error' }),
+      });
+    }
     return true;
   });
   return cargando.catch(() => false);
 }
 
+function guardarToken(r) {
+  token = r.access_token;
+  caduca = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60000;
+}
+
+async function alServidor(ruta, cuerpo) {
+  const sesion = await tokenFirebase().catch(() => null);
+  if (!sesion) return { error: 'sin-sesion' };
+  try {
+    const r = await fetch(`${GOOGLE_SERVIDOR.replace(/\/$/, '')}/${ruta}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${sesion}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+    const respuesta = await r.json().catch(() => ({}));
+    return r.ok ? respuesta : { error: respuesta.error || 'servidor' };
+  } catch {
+    return { error: 'sin-red' };
+  }
+}
+
+// Sin ventanas: con la llave guardada, el servidor da un permiso nuevo. null si ha ido bien.
+async function permisoSilencioso() {
+  const llave = datos().google?.llave;
+  if (!GOOGLE_SERVIDOR || !llave) return 'sin-llave';
+  const r = await alServidor('token', { llave });
+  if (r.error) {
+    if (r.error === 'reconectar') cambiar((d) => { if (d.google) delete d.google.llave; }); // ya no vale: hay que conectar otra vez
+    return r.error;
+  }
+  guardarToken(r);
+  return null;
+}
+
+// Con servidor: Google pregunta una vez y da el permiso largo, que vuelve cifrado.
+async function pedirPermisoLargo() {
+  const r = await new Promise((resolver) => {
+    esperandoCodigo = (x) => { esperandoCodigo = null; resolver(x); };
+    clienteCodigo.requestCode();
+  });
+  if (r.error) return r.error;
+  const s = await alServidor('conectar', { code: r.code });
+  if (s.error) return s.error === 'otra-vez' ? 'otra-vez' : 'servidor';
+  guardarToken(s);
+  llaveNueva = s.llave;
+  cambiar((d) => { if (d.google) d.google.llave = s.llave; });
+  return null;
+}
+
 // Pide el permiso (abre la ventana de Google). Hay que llamarlo justo al tocar un botón.
 function pedirPermiso() {
   if (!cliente) return Promise.resolve('cargando');
+  if (clienteCodigo && servidorListo()) return pedirPermisoLargo();
   return new Promise((resolver) => {
     esperando = (error) => { esperando = null; resolver(error); };
     cliente.requestAccessToken({ prompt: googleConectado() ? '' : 'consent' });
@@ -349,7 +422,9 @@ async function leer() {
       enviar: enviaTareas(d),
       calendarios: calendarios.map(({ principal, ...c }) => c),
       eventos, todoDia, enviado, actualizado: Date.now(),
+      ...(llaveNueva || d.google?.llave ? { llave: llaveNueva || d.google.llave } : {}),
     };
+    llaveNueva = null;
   });
   return null;
 }
@@ -367,9 +442,13 @@ async function enviarPendientes() {
 async function conPermiso(tarea, pedirSiHaceFalta) {
   if (!GOOGLE_CLIENT_ID) return 'error';
   if (!permisoVivo()) {
-    if (!pedirSiHaceFalta) return 'sin-permiso';
-    const error = await pedirPermiso();
-    if (error) return error;
+    // Con la llave del servidor, sin ventanas; y si no hay o ya no vale, con la ventana de Google.
+    const sinVentana = permisoLargo() ? await permisoSilencioso() : 'sin-llave';
+    if (sinVentana) {
+      if (!pedirSiHaceFalta) return 'sin-permiso';
+      const error = await pedirPermiso();
+      if (error) return error;
+    }
   }
   ocupado = true;
   avisar();
@@ -378,8 +457,8 @@ async function conPermiso(tarea, pedirSiHaceFalta) {
     return null;
   } catch (e) {
     console.warn(e);
-    if (e.message === 'caducado' && pedirSiHaceFalta) {
-      const error = await pedirPermiso();
+    if (e.message === 'caducado' && (pedirSiHaceFalta || permisoLargo())) {
+      const error = (permisoLargo() && !(await permisoSilencioso())) ? null : pedirSiHaceFalta ? await pedirPermiso() : 'sin-permiso';
       if (error) return error;
       try { await tarea(); return null; } catch { return 'error'; }
     }
@@ -397,10 +476,23 @@ export const actualizarGoogle = () => conPermiso(leer, true);
 // Mientras dura el permiso, lo que cambias en la app se envía solo a los 3 segundos.
 if (GOOGLE_CLIENT_ID) {
   alCambiar((motivo) => {
-    if (motivo === 'remoto' || ocupado || !permisoVivo() || !hayPendientes()) return;
+    if (motivo === 'remoto' || ocupado || (!permisoVivo() && !permisoLargo()) || !hayPendientes()) return;
     clearTimeout(temporizador);
     temporizador = setTimeout(() => { if (!ocupado && hayPendientes()) conPermiso(enviarPendientes, false); }, 3000);
   });
+}
+
+// Con el servidor, la app se pone al día sola: al abrirla, al volver a ella y cada 5 minutos
+// (si hace 10 minutos o más de la última vez).
+if (GOOGLE_CLIENT_ID && GOOGLE_SERVIDOR) {
+  const ponerAlDia = () => {
+    if (document.visibilityState !== 'visible' || ocupado || !permisoLargo() || estadoCuenta().fase !== 'dentro') return;
+    if ((minutosDesdeGoogle() ?? 99) < 10) return;
+    conPermiso(leer, false);
+  };
+  alCambiarCuenta(ponerAlDia);
+  document.addEventListener('visibilitychange', ponerAlDia);
+  setInterval(ponerAlDia, 5 * 60000);
 }
 
 // Elegir qué calendarios cuentan. Se vuelve a leer al «Actualizar».
@@ -418,7 +510,10 @@ export function enviarTareas(si) {
 
 // Desconecta: quita el permiso en Google y borra la copia de los eventos (los eventos de tus tareas se quedan en Google).
 export function desconectarGoogle() {
-  if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => {});
+  const llave = datos().google?.llave;
+  if (llave && GOOGLE_SERVIDOR) alServidor('desconectar', { llave });
+  else if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => {});
+  llaveNueva = null;
   token = '';
   caduca = 0;
   cambiar((d) => { delete d.google; });

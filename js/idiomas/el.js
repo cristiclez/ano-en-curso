@@ -1141,4 +1141,10 @@ export default {
   "Toca una hora vacía para apuntar algo. Arrastra una tarea o un evento para moverlo (con el dedo, mantenlo pulsado un momento) y estira su borde de abajo para cambiar cuánto dura.": "Πάτησε μια κενή ώρα για να προσθέσεις κάτι. Σύρε μια εργασία ή ένα γεγονός για να το μετακινήσεις (με το δάχτυλο, κράτα το πατημένο μια στιγμή) και τέντωσε την κάτω άκρη του για να αλλάξεις τη διάρκεια.",
   "Semana": "Εβδομάδα",
   "Apuntar mis tareas con hora y mis eventos en Google Calendar": "Να γράφονται οι εργασίες μου με ώρα και τα γεγονότα μου στο Google Calendar",
+  "Conectada para siempre: la app se pone al día sola cada pocos minutos, y lo que cambias se apunta solo. «Actualizar» lo trae al momento.": "Συνδεδεμένη μόνιμα: η εφαρμογή ενημερώνεται μόνη της κάθε λίγα λεπτά και ό,τι αλλάζεις γράφεται αυτόματα. Το «Ενημέρωση» το φέρνει αμέσως.",
+  "Toca «Actualizar» una vez más y acepta en Google: así no volverá a pedirte permiso cada hora.": "Πάτησε «Ενημέρωση» άλλη μία φορά και αποδέξου στο Google: έτσι δεν θα σου ζητά ξανά άδεια κάθε ώρα.",
+  "Google necesita que lo confirmes una vez más: toca el botón otra vez y acepta.": "Το Google χρειάζεται να το επιβεβαιώσεις άλλη μία φορά: πάτησε ξανά το κουμπί και αποδέξου.",
+  "El servidor de la app no ha podido hablar con Google. Prueba otra vez en un rato.": "Ο διακομιστής της εφαρμογής δεν μπόρεσε να επικοινωνήσει με το Google. Δοκίμασε ξανά σε λίγο.",
+  "No hay conexión con el servidor de la app. Revisa tu internet y prueba otra vez.": "Δεν υπάρχει σύνδεση με τον διακομιστή της εφαρμογής. Έλεγξε το ίντερνετ και δοκίμασε ξανά.",
+  "Para conectar Google, primero entra en tu cuenta (en «Mi cuenta y sincronización»).": "Για να συνδέσεις το Google, μπες πρώτα στον λογαριασμό σου (στο «Ο λογαριασμός μου και συγχρονισμός»).",
 };

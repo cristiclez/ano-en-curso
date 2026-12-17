@@ -206,3 +206,6 @@ export const entrar = (email, clave) => intentar(() => fbAuth.signInWithEmailAnd
 export const crearCuenta = (email, clave) => intentar(() => fbAuth.createUserWithEmailAndPassword(auth, email, clave));
 export const recordarClave = (email) => intentar(() => fbAuth.sendPasswordResetEmail(auth, email));
 export const salir = () => intentar(() => fbAuth.signOut(auth));
+
+// La prueba de que eres tú (para el servidor de Google). null si no has entrado.
+export const tokenFirebase = () => (auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));

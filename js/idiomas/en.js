@@ -1141,4 +1141,10 @@ export default {
   "Toca una hora vacía para apuntar algo. Arrastra una tarea o un evento para moverlo (con el dedo, mantenlo pulsado un momento) y estira su borde de abajo para cambiar cuánto dura.": "Tap an empty hour to add something. Drag a task or event to move it (with your finger, hold it for a moment first) and stretch its bottom edge to change how long it lasts.",
   "Semana": "Week",
   "Apuntar mis tareas con hora y mis eventos en Google Calendar": "Add my timed tasks and my events to Google Calendar",
+  "Conectada para siempre: la app se pone al día sola cada pocos minutos, y lo que cambias se apunta solo. «Actualizar» lo trae al momento.": "Connected for good: the app updates itself every few minutes, and whatever you change is added automatically. “Update” brings it in right away.",
+  "Toca «Actualizar» una vez más y acepta en Google: así no volverá a pedirte permiso cada hora.": "Tap “Update” once more and accept in Google: then it won't ask for permission every hour again.",
+  "Google necesita que lo confirmes una vez más: toca el botón otra vez y acepta.": "Google needs you to confirm once more: tap the button again and accept.",
+  "El servidor de la app no ha podido hablar con Google. Prueba otra vez en un rato.": "The app's server couldn't reach Google. Try again in a while.",
+  "No hay conexión con el servidor de la app. Revisa tu internet y prueba otra vez.": "Can't reach the app's server. Check your internet and try again.",
+  "Para conectar Google, primero entra en tu cuenta (en «Mi cuenta y sincronización»).": "To connect Google, first sign in to your account (in “My account and sync”).",
 };
