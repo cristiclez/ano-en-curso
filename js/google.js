@@ -1,0 +1,412 @@
+// =========================================================
+//  GOOGLE CALENDAR · en los dos sentidos, sin servidor.
+//
+//  De Google a la app: los eventos de los calendarios marcados se
+//  ven en el Planner y en Mi calendario (en azul). No cierran horas:
+//  se puede poner cosas encima y el organizador no los evita.
+//
+//  De la app a Google: cada tarea con hora (de hoy en adelante) se
+//  apunta como evento en el calendario principal, con una etiqueta
+//  privada (app=anoEnCurso, tarea=id). Si se cambia en la app, se
+//  cambia en Google; si se cambia en Google (hora, día, duración o
+//  texto), se cambia en la app; si se borra en un lado, se borra en
+//  el otro. Gana el último que cambió.
+//
+//  El permiso de Google dura una hora y solo se puede pedir con un
+//  toque («Conectar» / «Actualizar»). Mientras dura, los cambios de
+//  la app se envían solos a los pocos segundos.
+//
+//  datos().google = {
+//    cuenta, enviar: true|false (apuntar las tareas en Google),
+//    calendarios: [ { id, nombre, color, usar } ],
+//    eventos: { 'AAAA-MM-DD': [ { i: 'HH:MM', f: 'HH:MM', t: título, c: idCalendario } ] },
+//    todoDia: { 'AAAA-MM-DD': [ { t: título, c: idCalendario } ] },
+//    enviado: { idTarea: { ev: idEvento, firma, upd } }  lo último que se cuadró con Google
+//    actualizado: marca de tiempo (ms) }
+// =========================================================
+
+import { datos, cambiar, alCambiar } from './store.js';
+import { GOOGLE_CLIENT_ID } from './google-config.js';
+import { aISO, sumarDias, hoyISO } from './fechas.js';
+
+const ALCANCE = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
+const API = 'https://www.googleapis.com/calendar/v3';
+const APP = 'anoEnCurso';
+const MARCA_HECHA = '✓ ';
+
+let cliente = null;
+let cargando = null;
+let token = '';
+let caduca = 0;
+let esperando = null;
+let ocupado = false;
+let temporizador = null;
+const avisos = new Set();
+
+export const googleDisponible = () => !!GOOGLE_CLIENT_ID;
+export const googleConectado = (d = datos()) => !!d.google?.actualizado;
+export const enviaTareas = (d = datos()) => d.google?.enviar !== false;
+export const permisoVivo = () => !!token && Date.now() < caduca;
+export const sincronizando = () => ocupado;
+// Para repintar la línea «Google» cuando empieza o acaba un envío.
+export function alCambiarGoogle(fn) { avisos.add(fn); return () => avisos.delete(fn); }
+const avisar = () => avisos.forEach((fn) => fn());
+
+// Carga el script de Google (una vez). Conviene llamarlo al abrir la sección,
+// para que al tocar el botón la ventana de Google salga al momento.
+export function prepararGoogle() {
+  if (!GOOGLE_CLIENT_ID) return Promise.resolve(false);
+  cargando ||= new Promise((resolver, fallar) => {
+    if (window.google?.accounts?.oauth2) { resolver(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = resolver;
+    s.onerror = () => { cargando = null; fallar(new Error('sin-script')); };
+    document.head.append(s);
+  }).then(() => {
+    cliente = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: ALCANCE,
+      callback: (r) => {
+        if (r.error) { esperando?.(r.error); return; }
+        token = r.access_token;
+        caduca = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60000;
+        esperando?.(null);
+      },
+      error_callback: (e) => esperando?.(e?.type || 'error'),
+    });
+    return true;
+  });
+  return cargando.catch(() => false);
+}
+
+// Pide el permiso (abre la ventana de Google). Hay que llamarlo justo al tocar un botón.
+function pedirPermiso() {
+  if (!cliente) return Promise.resolve('cargando');
+  return new Promise((resolver) => {
+    esperando = (error) => { esperando = null; resolver(error); };
+    cliente.requestAccessToken({ prompt: googleConectado() ? '' : 'consent' });
+  });
+}
+
+async function pedir(ruta, parametros = {}, { method = 'GET', body } = {}) {
+  const url = new URL(`${API}${ruta}`);
+  Object.entries(parametros).forEach(([k, v]) => url.searchParams.set(k, v));
+  const r = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) { token = ''; throw new Error('caducado'); }
+  if (method === 'DELETE' && (r.status === 404 || r.status === 410)) return null; // ya no estaba
+  if (!r.ok) throw new Error(`google-${r.status}`);
+  return r.status === 204 ? null : r.json();
+}
+
+const dos = (n) => String(n).padStart(2, '0');
+const hhmm = (f) => `${dos(f.getHours())}:${dos(f.getMinutes())}`;
+const local = (f) => `${aISO(f)}T${hhmm(f)}:00`;
+const zona = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
+const aMinutos = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+
+// Reparte un evento con hora por los días que ocupa (si pasa de medianoche).
+function trocear(inicio, fin, titulo, cal, eventos) {
+  for (let dia = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate()); dia < fin; dia = sumarDias(dia, 1)) {
+    const manana = sumarDias(dia, 1);
+    const desde = inicio > dia ? inicio : dia;
+    const hasta = fin < manana ? fin : manana;
+    if (hasta <= desde) continue;
+    (eventos[aISO(dia)] ||= []).push({ i: hhmm(desde), f: hasta >= manana ? '24:00' : hhmm(hasta), t: titulo, c: cal });
+  }
+}
+
+// ---------- Tareas ↔ eventos ----------
+
+const duracion = (t) => Number(t.duracion) || 30;
+const firma = (iso, t) => [iso, t.hora, duracion(t), t.texto, t.hecha ? 1 : 0].join('|');
+
+function buscarTarea(d, id) {
+  for (const [iso, lista] of Object.entries(d.tareas || {})) {
+    const t = lista.find((x) => x.id === id);
+    if (t) return { iso, t };
+  }
+  return null;
+}
+
+// Las tareas con hora que van a Google: de hoy hasta dentro de 4 meses.
+function tareasParaGoogle(d) {
+  const desde = hoyISO();
+  const hasta = aISO(new Date(new Date().getFullYear(), new Date().getMonth() + 4, 1));
+  const r = [];
+  Object.entries(d.tareas || {}).forEach(([iso, lista]) => {
+    if (iso < desde || iso >= hasta) return;
+    lista.filter((t) => t.hora).forEach((t) => r.push({ iso, t }));
+  });
+  return r;
+}
+
+function cuerpoEvento(iso, t) {
+  const inicio = new Date(`${iso}T${t.hora}:00`);
+  const fin = new Date(inicio.getTime() + duracion(t) * 60000);
+  return {
+    summary: (t.hecha ? MARCA_HECHA : '') + t.texto,
+    start: { dateTime: local(inicio), timeZone: zona() },
+    end: { dateTime: local(fin), timeZone: zona() },
+    extendedProperties: { private: { app: APP, tarea: t.id } },
+  };
+}
+
+// ¿Hay algo de la app que aún no está en Google? (para enviarlo solo o avisar)
+export function hayPendientes(d = datos()) {
+  if (!googleConectado(d) || !enviaTareas(d)) return false;
+  const enviado = d.google.enviado || {};
+  const ahora = tareasParaGoogle(d);
+  if (ahora.some(({ iso, t }) => enviado[t.id]?.firma !== firma(iso, t))) return true;
+  const ids = new Set(ahora.map(({ t }) => t.id));
+  // Enviadas que ya no están (borradas, sin hora o pasadas a otro mes lejano)
+  return Object.keys(enviado).some((id) => !ids.has(id) && (() => {
+    const loc = buscarTarea(d, id);
+    return !loc || !loc.t.hora;
+  })());
+}
+
+// Cuadra las tareas con hora y sus eventos. Devuelve { enviado, cambios } para guardarlo de una vez.
+async function cuadrar(d) {
+  const anterior = d.google?.enviado || {};
+  const enviado = {};
+  const cambios = []; // lo que llega de Google: { id, iso?, hora?, duracion?, texto?, hecha?, borrar? }
+  const desde = new Date(`${hoyISO()}T00:00`);
+  const hasta = new Date(desde.getFullYear(), desde.getMonth() + 4, 1);
+
+  // Los eventos que puso la app (también los borrados en Google, para saberlo)
+  const nuestros = [];
+  let pagina = '';
+  for (let vuelta = 0; vuelta < 5; vuelta += 1) {
+    const r = await pedir('/calendars/primary/events', {
+      privateExtendedProperty: `app=${APP}`, timeMin: desde.toISOString(), timeMax: hasta.toISOString(),
+      singleEvents: 'true', showDeleted: 'true', maxResults: '2500',
+      fields: 'nextPageToken,items(id,status,updated,summary,start,end,extendedProperties)',
+      ...(pagina ? { pageToken: pagina } : {}),
+    });
+    nuestros.push(...(r.items || []));
+    pagina = r.nextPageToken || '';
+    if (!pagina) break;
+  }
+
+  const vistos = new Set();
+  for (const ev of nuestros) {
+    const id = ev.extendedProperties?.private?.tarea;
+    if (!id) continue;
+    const loc = buscarTarea(d, id);
+    const antes = anterior[id];
+    if (ev.status === 'cancelled') {
+      // Borrado en Google: si la app no la había cambiado desde entonces, se borra también aquí.
+      if (antes?.ev === ev.id && loc && firma(loc.iso, loc.t) === antes.firma) cambios.push({ id, borrar: true });
+      continue;
+    }
+    if (vistos.has(id) || !loc || !loc.t.hora || !enviaTareas(d)) {
+      // Repetido, o la tarea ya no existe / no tiene hora / ya no se envían: fuera de Google.
+      await pedir(`/calendars/primary/events/${encodeURIComponent(ev.id)}`, {}, { method: 'DELETE' });
+      continue;
+    }
+    vistos.add(id);
+    const cambiadoEnGoogle = antes && antes.ev === ev.id && ev.updated !== antes.upd;
+    const cambiadoAqui = !antes || antes.ev !== ev.id || firma(loc.iso, loc.t) !== antes.firma;
+    if (cambiadoEnGoogle && ev.start?.dateTime) {
+      // Gana Google: su día, hora, duración y texto pasan a la tarea.
+      const inicio = new Date(ev.start.dateTime);
+      const fin = new Date(ev.end.dateTime);
+      const titulo = ev.summary || loc.t.texto;
+      const hecha = titulo.startsWith(MARCA_HECHA);
+      const nueva = {
+        id, iso: aISO(inicio), hora: hhmm(inicio),
+        duracion: Math.max(5, Math.round((fin - inicio) / 60000)),
+        texto: (hecha ? titulo.slice(MARCA_HECHA.length) : titulo).trim() || loc.t.texto, hecha,
+      };
+      cambios.push(nueva);
+      enviado[id] = { ev: ev.id, firma: firma(nueva.iso, { ...loc.t, ...nueva }), upd: ev.updated };
+    } else if (cambiadoAqui) {
+      const r = await pedir(`/calendars/primary/events/${encodeURIComponent(ev.id)}`, {}, { method: 'PATCH', body: cuerpoEvento(loc.iso, loc.t) });
+      enviado[id] = { ev: ev.id, firma: firma(loc.iso, loc.t), upd: r.updated };
+    } else {
+      enviado[id] = antes;
+    }
+  }
+
+  // Las que aún no están en Google
+  if (enviaTareas(d)) {
+    for (const { iso, t } of tareasParaGoogle(d)) {
+      if (vistos.has(t.id) || cambios.some((c) => c.id === t.id && c.borrar)) continue;
+      const r = await pedir('/calendars/primary/events', {}, { method: 'POST', body: cuerpoEvento(iso, t) });
+      enviado[t.id] = { ev: r.id, firma: firma(iso, t), upd: r.updated };
+    }
+  }
+  return { enviado, cambios };
+}
+
+// Pasa a la app lo que cambió en Google.
+function aplicarCambios(d, cambios) {
+  cambios.forEach((c) => {
+    const loc = buscarTarea(d, c.id);
+    if (!loc) return;
+    const lista = d.tareas[loc.iso];
+    if (c.borrar) { lista.splice(lista.indexOf(loc.t), 1); return; }
+    Object.assign(loc.t, { hora: c.hora, duracion: c.duracion, texto: c.texto, hecha: c.hecha, fija: true });
+    if (c.iso !== loc.iso) {
+      lista.splice(lista.indexOf(loc.t), 1);
+      (d.tareas[c.iso] ||= []).push(loc.t);
+    }
+    if (!lista.length) delete d.tareas[loc.iso];
+  });
+}
+
+// ---------- Lectura ----------
+
+// Lee calendarios y eventos y cuadra las tareas. null si ha ido bien; si no, lanza el error.
+async function leer() {
+  const lista = await pedir('/users/me/calendarList', { minAccessRole: 'freeBusyReader', maxResults: '100' });
+  const antes = new Map((datos().google?.calendarios || []).map((c) => [c.id, c]));
+  const calendarios = (lista.items || []).filter((c) => !c.deleted && !c.hidden).map((c) => ({
+    id: c.id,
+    nombre: c.summaryOverride || c.summary || c.id,
+    color: c.backgroundColor || '#6FA9C6',
+    // Lo que ya habías elegido se respeta; los nuevos, como en Google (marcados o no).
+    usar: antes.has(c.id) ? antes.get(c.id).usar : c.selected !== false,
+    principal: !!c.primary,
+  }));
+  const hoy = new Date();
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  const hasta = new Date(hoy.getFullYear(), hoy.getMonth() + 4, 1);
+  const eventos = {};
+  const todoDia = {};
+  for (const cal of calendarios.filter((c) => c.usar)) {
+    let pagina = '';
+    for (let vuelta = 0; vuelta < 5; vuelta += 1) {
+      const r = await pedir(`/calendars/${encodeURIComponent(cal.id)}/events`, {
+        timeMin: desde.toISOString(), timeMax: hasta.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '2500',
+        fields: 'nextPageToken,items(summary,start,end,transparency,status,attendees(self,responseStatus),extendedProperties)',
+        ...(pagina ? { pageToken: pagina } : {}),
+      });
+      (r.items || []).forEach((e) => {
+        if (e.status === 'cancelled') return;
+        if (e.extendedProperties?.private?.app === APP) return; // son tus tareas: ya salen como tareas
+        if (e.attendees?.some((a) => a.self && a.responseStatus === 'declined')) return; // los que rechazaste
+        const titulo = (e.summary || '').slice(0, 80);
+        if (e.start?.date) {
+          // Todo el día: solo se ve (cumpleaños, festivos…). end.date no se incluye.
+          for (let f = new Date(`${e.start.date}T00:00`); aISO(f) < e.end.date; f = sumarDias(f, 1)) (todoDia[aISO(f)] ||= []).push({ t: titulo, c: cal.id });
+          return;
+        }
+        if (e.transparency === 'transparent') return; // marcado como «disponible» en Google
+        trocear(new Date(e.start.dateTime), new Date(e.end.dateTime), titulo, cal.id, eventos);
+      });
+      pagina = r.nextPageToken || '';
+      if (!pagina) break;
+    }
+  }
+  Object.values(eventos).forEach((l) => l.sort((a, b) => a.i.localeCompare(b.i)));
+  const { enviado, cambios } = await cuadrar(datos());
+  cambiar((d) => {
+    aplicarCambios(d, cambios);
+    d.google = {
+      cuenta: calendarios.find((c) => c.principal)?.id || d.google?.cuenta || '',
+      enviar: enviaTareas(d),
+      calendarios: calendarios.map(({ principal, ...c }) => c),
+      eventos, todoDia, enviado, actualizado: Date.now(),
+    };
+  });
+  return null;
+}
+
+// Solo envía lo que cambió en la app (sin volver a leer los calendarios).
+async function enviarPendientes() {
+  const { enviado, cambios } = await cuadrar(datos());
+  cambiar((d) => {
+    if (!d.google) return;
+    aplicarCambios(d, cambios);
+    d.google.enviado = enviado;
+  });
+}
+
+async function conPermiso(tarea, pedirSiHaceFalta) {
+  if (!GOOGLE_CLIENT_ID) return 'error';
+  if (!permisoVivo()) {
+    if (!pedirSiHaceFalta) return 'sin-permiso';
+    const error = await pedirPermiso();
+    if (error) return error;
+  }
+  ocupado = true;
+  avisar();
+  try {
+    await tarea();
+    return null;
+  } catch (e) {
+    console.warn(e);
+    if (e.message === 'caducado' && pedirSiHaceFalta) {
+      const error = await pedirPermiso();
+      if (error) return error;
+      try { await tarea(); return null; } catch { return 'error'; }
+    }
+    return 'error';
+  } finally {
+    ocupado = false;
+    avisar();
+  }
+}
+
+// Conecta o actualiza (lee y cuadra). Llamarlo al tocar un botón (puede abrir la ventana de Google).
+// Devuelve null o un código de error: 'popup_closed', 'access_denied', 'popup_failed_to_open', 'cargando', 'error'.
+export const actualizarGoogle = () => conPermiso(leer, true);
+
+// Mientras dura el permiso, lo que cambias en la app se envía solo a los 3 segundos.
+if (GOOGLE_CLIENT_ID) {
+  alCambiar((motivo) => {
+    if (motivo === 'remoto' || ocupado || !permisoVivo() || !hayPendientes()) return;
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => { if (!ocupado && hayPendientes()) conPermiso(enviarPendientes, false); }, 3000);
+  });
+}
+
+// Elegir qué calendarios cuentan. Se vuelve a leer al «Actualizar».
+export function usarCalendario(id, usar) {
+  cambiar((d) => {
+    const c = d.google?.calendarios?.find((x) => x.id === id);
+    if (c) c.usar = usar;
+  });
+}
+
+// Apuntar (o dejar de apuntar) las tareas con hora en Google. Al quitarlo, se borran de Google al actualizar.
+export function enviarTareas(si) {
+  cambiar((d) => { if (d.google) d.google.enviar = si; });
+}
+
+// Desconecta: quita el permiso en Google y borra la copia de los eventos (los eventos de tus tareas se quedan en Google).
+export function desconectarGoogle() {
+  if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => {});
+  token = '';
+  caduca = 0;
+  cambiar((d) => { delete d.google; });
+}
+
+// ---------- Para el resto de la app ----------
+
+const usados = (d) => new Set((d.google?.calendarios || []).filter((c) => c.usar).map((c) => c.id));
+
+// Eventos con hora de un día: [{ nombre, inicio, fin }] (en minutos).
+export function eventosGoogle(d, iso) {
+  if (!d.google) return [];
+  const si = usados(d);
+  return (d.google.eventos?.[iso] || []).filter((e) => si.has(e.c))
+    .map((e) => ({ nombre: e.t || 'Google', inicio: aMinutos(e.i), fin: aMinutos(e.f) }));
+}
+
+// Eventos de todo el día: [título]
+export function todoElDiaGoogle(d, iso) {
+  if (!d.google) return [];
+  const si = usados(d);
+  return (d.google.todoDia?.[iso] || []).filter((e) => si.has(e.c)).map((e) => e.t);
+}
+
+// Minutos desde la última vez que se leyó (para «hace 2 h»).
+export const minutosDesdeGoogle = (d = datos()) => (d.google?.actualizado ? Math.round((Date.now() - d.google.actualizado) / 60000) : null);

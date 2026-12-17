@@ -32,6 +32,7 @@
 //    juegos:            { monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
 //    dinero:            { gastos, huchas, sueldos, ingresos }              (ver js/dinero.js)
 //    notas:             [ { id, texto, color, fijada, creado, editado } ]  pósits privados (los compartidos, en js/nosotros.js)
+//    google:            copia de los eventos de Google Calendar (ver js/google.js); sin ella, no está conectada
 //    modificado:        marca de tiempo (ms) del último cambio; la usa
 //                       js/sync.js para saber qué copia es más nueva.
 //

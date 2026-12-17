@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v21';
+const VERSION = 'v22';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [
@@ -36,6 +36,9 @@ const ARCHIVOS = [
   'js/anio.js',
   'js/notas.js',
   'js/celebrar.js',
+  'js/google.js',
+  'js/google-config.js',
+  'js/tarjeta-google.js',
   'js/perfil.js',
   'js/frases-notas.js',
   'js/frases-notas-el.js',

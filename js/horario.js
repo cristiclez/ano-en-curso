@@ -4,6 +4,7 @@
 import { desdeISO } from './fechas.js';
 import { t } from './i18n.js';
 import { planesOcupados } from './nosotros.js';
+import { eventosGoogle } from './google.js';
 
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
 export const DURACION_POR_DEFECTO = 30;
@@ -52,12 +53,14 @@ export function bloquesActivos(h, iso, excepcion = excepcionDe(h, iso)) {
 
 // Cómo es un día: la franja en la que hago tareas y lo que está ocupado.
 // En un viaje, solo si ella eligió horas de tareas (excepcion.horas); si no, nada.
-// { jornada: { inicio, fin } | null, ocupados: [{ nombre, inicio, fin, tipo }], excepcion }
+// { jornada: { inicio, fin } | null, ocupados: [{ nombre, inicio, fin, tipo }], google: [...], excepcion }
+// Los eventos de Google Calendar van aparte (google): se ven, pero no cierran horas (se puede poner cosas encima).
 export function planDelDia(d, iso) {
   const h = d.horario;
   const excepcion = excepcionDe(h, iso);
   const j = excepcion?.modo === 'nada' ? excepcion.horas || null : h.jornadas[diaSemana(iso)];
-  if (!j) return { jornada: null, ocupados: [], excepcion };
+  const google = eventosGoogle(d, iso).map((e) => ({ ...e, tipo: 'google' }));
+  if (!j) return { jornada: null, ocupados: [], google, excepcion };
 
   const fijos = bloquesActivos(h, iso, excepcion)
     .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque', clase: b.tipo || '' }));
@@ -70,6 +73,7 @@ export function planDelDia(d, iso) {
   return {
     jornada: { inicio: aMin(j.inicio), fin: aMin(j.fin) },
     ocupados: [...fijos, ...citas, ...planes].sort((a, b) => a.inicio - b.inicio),
+    google,
     excepcion,
   };
 }

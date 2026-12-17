@@ -23,6 +23,7 @@
 
 import { datos, cambiar, alCambiar } from './store.js';
 import { aMin, duracionDe, excepcionDe, bloquesActivos } from './horario.js';
+import { eventosGoogle } from './google.js';
 import {
   aISO, sumarDias, hoyISO, desdeISO,
 } from './fechas.js';
@@ -79,6 +80,7 @@ export function ocupadoDelDia(d, iso) {
   const tramos = [];
   bloquesActivos(h, iso, excepcion).forEach((b) => tramos.push([aMin(b.inicio), aMin(b.fin)]));
   h.puntuales.filter((p) => p.fecha === iso).forEach((p) => tramos.push([aMin(p.inicio), aMin(p.fin)]));
+  eventosGoogle(d, iso).forEach((e) => tramos.push([e.inicio, e.fin])); // solo la hora, nunca el título
   (d.tareas[iso] || []).filter((t) => t.hora).forEach((t) => {
     const inicio = aMin(t.hora);
     tramos.push([inicio, Math.min(24 * 60, inicio + duracionDe(t))]);

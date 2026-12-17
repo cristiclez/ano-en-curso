@@ -15,6 +15,8 @@ import {
 } from '../horario.js';
 import { organizar, aplicarPropuesta } from '../organizador.js';
 import { htmlDiaPorHoras } from '../dia-horas.js';
+import { todoElDiaGoogle } from '../google.js';
+import { lineaGoogle, conectarLineaGoogle } from '../tarjeta-google.js';
 import { archivoCalendario, enlaceGoogle, descargar } from '../calendario.js';
 import {
   ocupadoPareja, hayDatosPareja, nombrePareja, estadoPareja, alCambiarPareja,
@@ -325,7 +327,7 @@ function resumenDia(d, ts, plan) {
 // (en discontinua) donde las pondría el organizador. Se pueden solapar.
 function htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, desdeMin) {
   const bloques = [
-    ...plan.ocupados.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo })),
+    ...[...plan.ocupados, ...plan.google].map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo })),
     ...ocupadosPareja.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'pareja' })),
     ...ts.filter((x) => x.hora).map((x) => ({
       inicio: aMin(x.hora), fin: Math.min(24 * 60, aMin(x.hora) + duracionDe(x)), texto: x.texto, tipo: 'tarea', id: x.id, hecha: x.hecha,
@@ -406,8 +408,10 @@ function html() {
           <span class="contador">${tn(ts.length - hechas, '{n} pendiente', '{n} pendientes')} · ${tn(hechas, '{n} hecha', '{n} hechas')}</span>
         </div>
         ${tiempo}
+        ${todoElDiaGoogle(d, elegido).length ? `<p class="dia-info">📅 ${todoElDiaGoogle(d, elegido).map(esc).join(' · ')} <small>· ${tr('todo el día')}</small></p>` : ''}
         ${resumenDia(d, ts, plan)}
         ${lineaPareja}
+        ${lineaGoogle()}
         ${mensaje && modo === 'hoy' && elegido === hoyISO() ? `<p class="aviso aviso--ok" id="aviso-hoy" role="status">${esc(mensaje)}</p>` : ''}
         ${elegido === hoyISO() && ts.some((t) => !t.hecha && !t.fija) ? `
           <div class="reorganizar">
@@ -421,7 +425,7 @@ function html() {
           vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
           placeholder: tr('Añade una tarea para este día'),
           detalles: true,
-          ocupados: [...plan.ocupados, ...ocupadosPareja],
+          ocupados: [...plan.ocupados, ...plan.google, ...ocupadosPareja].sort((a, b) => a.inicio - b.inicio),
           dia: elegido,
         })}
       </section>
@@ -442,6 +446,7 @@ export default {
     };
 
     conectarTareas(lienzo, () => elegido, pintar);
+    conectarLineaGoogle(lienzo, pintar);
 
     lienzo.addEventListener('click', (e) => {
       const vista = e.target.closest('[data-vista-dia]');

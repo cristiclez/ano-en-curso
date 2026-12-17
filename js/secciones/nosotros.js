@@ -331,7 +331,7 @@ function htmlFechas() {
 
 function htmlFicha(f, nombre, esMia) {
   if (!f) {
-    return `<div class="ficha"><p class="ficha__nombre">${nombre}</p><small>${t('Aún no ha rellenado su ficha.')}</small></div>`;
+    return `<div class="persona"><p class="persona__nombre">${nombre}</p><small>${t('Aún no ha rellenado su ficha.')}</small></div>`;
   }
   const n = edad(f.cumple);
   const cumple = f.cumple
@@ -342,8 +342,8 @@ function htmlFicha(f, nombre, esMia) {
     f.lengua ? `🗣 ${t('Lengua materna: {x}', { x: nombreLenguaMaterna(f.lengua) })}` : '',
   ].filter(Boolean);
   return `
-    <div class="ficha">
-      <p class="ficha__nombre">${esc(f.nombre || nombre)}</p>
+    <div class="persona">
+      <p class="persona__nombre">${esc(f.nombre || nombre)}</p>
       ${lineas.length ? lineas.map((l) => `<p>${l}</p>`).join('') : `<small>${t('Sin datos todavía.')}</small>`}
       ${esMia ? `<small><a href="#/ajustes">${t('Cambiar mi ficha')}</a></small>` : ''}
     </div>`;

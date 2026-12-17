@@ -9,11 +9,12 @@ import { LENGUAS_MATERNAS } from '../perfil.js';
 import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
+import { htmlTarjetaGoogle, conectarTarjetaGoogle } from '../tarjeta-google.js';
 import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
 
-const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas'];
+const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas', 'google'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
 let errorCuenta = '';
 let ocupada = false; // mientras se habla con Firebase
@@ -128,6 +129,8 @@ function html() {
 
       ${htmlTarjetaPareja()}
 
+      ${htmlTarjetaGoogle()}
+
       <section class="tarjeta">
         <h2 class="tarjeta__titulo">${t('Copia de seguridad')}</h2>
         <p class="texto-suave">${t('Ahora tienes: {x}.', { x: resumenDatos(d) })}</p>
@@ -192,6 +195,7 @@ export default {
       if (enfocar) tarjeta.querySelector(enfocar)?.focus();
     };
     conectarTarjetaPareja(lienzo);
+    conectarTarjetaGoogle(lienzo);
     const dejar = alCambiarCuenta(() => {
       if (!lienzo.isConnected) { dejar(); return; } // ya no estás en Ajustes
       pintarCuenta();

@@ -168,7 +168,7 @@ function item(t, { detalles, dia }) {
 }
 
 const filaOcupada = (o) => `
-  <li class="ocupado ${o.tipo === 'cita' ? 'ocupado--cita' : ''} ${o.tipo === 'pareja' ? 'ocupado--pareja' : ''} ${o.tipo === 'plan' ? 'ocupado--plan' : ''}">
+  <li class="ocupado ${o.tipo === 'cita' ? 'ocupado--cita' : ''} ${o.tipo === 'pareja' ? 'ocupado--pareja' : ''} ${o.tipo === 'plan' ? 'ocupado--plan' : ''} ${o.tipo === 'google' ? 'ocupado--google' : ''}">
     <span class="tarea__hora">${deMin(o.inicio)}<small>${deMin(o.fin)}</small></span>
     <span class="ocupado__nombre">${esc(o.nombre)}</span>
   </li>`;

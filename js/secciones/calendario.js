@@ -16,6 +16,8 @@ import { asegurarRepetidas } from '../repetidas.js';
 import { planesDelDia, fechasDelDia, aniosDe } from '../nosotros.js';
 import { abrirDia } from './planner.js';
 import { cabezasDelDia } from '../juegos.js';
+import { eventosGoogle, todoElDiaGoogle } from '../google.js';
+import { lineaGoogle, conectarLineaGoogle } from '../tarjeta-google.js';
 
 const EMOJI_FECHA = { cumple: '🎂', aniversario: '💞', otra: '⭐' };
 
@@ -40,6 +42,8 @@ function delDia(d, iso) {
     habitos: d.habitos.filter((h) => d.registrosHabitos[h.id]?.[iso]),
     planes: planesDelDia(iso, { soloAceptados: true }),
     fechas: fechasDelDia(iso),
+    google: eventosGoogle(d, iso),
+    googleDia: todoElDiaGoogle(d, iso),
   };
 }
 
@@ -56,6 +60,7 @@ function htmlMes(d) {
     else if (x.hechas) marcas.push('<span class="marca-dia marca-dia--hecho"></span>');
     x.citas.forEach(() => marcas.push('<span class="marca-dia marca-dia--cita"></span>'));
     x.planes.forEach(() => marcas.push('<span class="marca-dia marca-dia--plan"></span>'));
+    if (x.google.length || x.googleDia.length) marcas.push('<span class="marca-dia marca-dia--google"></span>');
     x.fechas.forEach(() => marcas.push('<span class="marca-dia marca-dia--fecha"></span>'));
     const viaje = x.excepcion?.modo === 'nada' ? '<span class="cal__viaje" aria-hidden="true">✈</span>' : '';
     const pie = x.tareas.length ? `<span class="cal__cuenta">${x.hechas}/${x.tareas.length}</span>` : '';
@@ -95,6 +100,7 @@ function htmlMes(d) {
         <span><span class="marca-dia marca-dia--cita"></span> ${t('Cita')}</span>
         <span><span class="marca-dia marca-dia--plan"></span> ${t('Plan')}</span>
         <span><span class="marca-dia marca-dia--fecha"></span> ${t('Fecha especial')}</span>
+        ${d.google ? `<span><span class="marca-dia marca-dia--google"></span> ${t('Google Calendar')}</span>` : ''}
         <span>✓ ${t('Hábitos')}</span>
         <span>✈ ${t('Fuera')}</span>
       </p>
@@ -110,6 +116,7 @@ function htmlDia(d) {
     ...x.fijos.map((b) => ({ inicio: aMin(b.inicio), fin: aMin(b.fin), texto: b.nombre, tipo: 'bloque' })),
     ...x.citas.map((c) => ({ inicio: aMin(c.inicio), fin: aMin(c.fin), texto: c.nombre, tipo: 'cita' })),
     ...x.planes.map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: p.titulo, tipo: 'plan' })),
+    ...x.google.map((g) => ({ inicio: g.inicio, fin: g.fin, texto: g.nombre, tipo: 'google' })),
     ...x.tareas.filter((tarea) => tarea.hora).map((tarea) => ({
       inicio: aMin(tarea.hora), fin: Math.min(24 * 60, aMin(tarea.hora) + duracionDe(tarea)), texto: tarea.texto, tipo: 'tarea', hecha: tarea.hecha,
     })),
@@ -120,6 +127,7 @@ function htmlDia(d) {
     const texto = x.excepcion.modo === 'nada' ? t('Fuera: {x}', { x: esc(x.excepcion.nombre) }) : t('Día libre: {x}', { x: esc(x.excepcion.nombre) });
     lista.push(`<p class="dia-info">${x.excepcion.modo === 'nada' ? '✈ ' : ''}${texto}</p>`);
   }
+  if (x.googleDia.length) lista.push(`<ul class="dia-fechas">${x.googleDia.map((g) => `<li>📅 ${esc(g)} <small>· ${t('todo el día')}</small></li>`).join('')}</ul>`);
   if (x.fechas.length) {
     lista.push(`<ul class="dia-fechas">${x.fechas.map((f) => {
       const anios = aniosDe(f, iso);
@@ -148,6 +156,7 @@ function htmlDia(d) {
       <h2 class="tarjeta__titulo" id="titulo-dia-cal">${esc(fechaLarga(desdeISO(iso)))}</h2>
       ${resumen ? `<p class="dia-info">${resumen}${jornada ? '' : ` · ${t('sin franja de tareas')}`}</p>` : ''}
       ${lista.join('')}
+      ${lineaGoogle()}
       <button class="boton boton--suave" type="button" data-abrir-planner>${icono('calendario')} ${t('Abrir en el Planner')}</button>
     </section>`;
 }
@@ -174,6 +183,7 @@ export default {
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
+    conectarLineaGoogle(lienzo, pintar);
 
     lienzo.addEventListener('click', (e) => {
       const b = (sel) => e.target.closest(sel);

@@ -5,7 +5,7 @@
 //
 //  htmlDiaPorHoras(bloques, { ahora, sinHora })
 //    bloques: [{ inicio, fin (minutos), texto, tipo, id?, hecha? }]
-//      tipo: 'tarea' | 'propuesta' | 'bloque' | 'cita' | 'plan' | 'pareja'
+//      tipo: 'tarea' | 'propuesta' | 'bloque' | 'cita' | 'plan' | 'pareja' | 'google'
 //      id: si es una tarea, al tocar el bloque se abre su editor ([data-bloque-tarea])
 //    ahora: minutos de ahora (solo hoy) para la rayita roja
 // =========================================================
