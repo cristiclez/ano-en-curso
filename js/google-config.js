@@ -11,4 +11,4 @@ export const GOOGLE_CLIENT_ID = '615648637900-74v3vudfgjhtkocm2ifo0a4eakegjv2v.a
 
 // Dirección del servidor de Google (Cloudflare Worker, código en servidor-google/worker.js).
 // Con él, Google no vuelve a pedir permiso cada hora. null = sin servidor (el permiso dura una hora).
-export const GOOGLE_SERVIDOR = null;
+export const GOOGLE_SERVIDOR = 'https://ano-en-curso-google.cris-gonzandez.workers.dev';

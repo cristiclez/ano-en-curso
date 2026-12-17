@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v25';
+const VERSION = 'v26';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [

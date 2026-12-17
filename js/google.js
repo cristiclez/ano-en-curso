@@ -490,7 +490,7 @@ if (GOOGLE_CLIENT_ID && GOOGLE_SERVIDOR) {
     if ((minutosDesdeGoogle() ?? 99) < 10) return;
     conPermiso(leer, false);
   };
-  alCambiarCuenta(ponerAlDia);
+  setTimeout(() => alCambiarCuenta(ponerAlDia), 0); // después de cargar sync.js (se importan en círculo)
   document.addEventListener('visibilitychange', ponerAlDia);
   setInterval(ponerAlDia, 5 * 60000);
 }
