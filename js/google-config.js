@@ -7,4 +7,4 @@
 //  el proyecto, y cada persona da su propio permiso.
 // =========================================================
 
-export const GOOGLE_CLIENT_ID = null;
+export const GOOGLE_CLIENT_ID = '615648637900-74v3vudfgjhtkocm2ifo0a4eakegjv2v.apps.googleusercontent.com';
