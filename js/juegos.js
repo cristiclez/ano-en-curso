@@ -24,7 +24,7 @@
 //            numero: { pasos: [ [a, op, b] … ], entregado, valor, puntos },
 //            calculo: { inicio (ms), aciertos, terminado, puntos }
 //    acertijos: acertijos: [ { intentos: [texto…], pistas: 0-2, acertado, rendido } × 3 ]
-//    rara: rara: [ { texto, nivel: 1|2|3|'fuera', propia?: 'rara'|'no' (sin pareja) } × 4 ]
+//    rara: rara: [ { texto, nivel: 1|2|3|'fuera', trad? (traducción para la pareja), propia?: 'rara'|'no' (sin pareja) } × 4 ]
 //    porcentajes: porcentajes: [ { valor } × 5 ]
 //    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
 //    cerca: cerca: { vallas: [índice…], entregado, area }
@@ -338,7 +338,7 @@ function publicarPuntos(iso) {
   const valor = { uid: yoSoy(), fecha: iso, puntos: total, terminado, juego: p?.juego || 'logica' };
   // Respuestas fuera de la lista que la pareja aún tiene que decidir.
   const dudas = {};
-  (p?.rara || []).forEach((r, i) => { if (r.nivel === 'fuera' && !veredictoRara(p, i)) dudas[i] = r.texto; });
+  (p?.rara || []).forEach((r, i) => { if (r.nivel === 'fuera' && !veredictoRara(p, i)) dudas[i] = r.trad ? `${r.texto} · ${r.trad}` : r.texto; });
   if (Object.keys(dudas).length) valor.dudas = dudas;
   const ya = marcador()[`${yoSoy()}_${iso}`];
   if (ya && ya.puntos === total && ya.terminado === terminado && JSON.stringify(ya.dudas || {}) === JSON.stringify(valor.dudas || {})) return;

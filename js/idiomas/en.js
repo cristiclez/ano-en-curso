@@ -1186,4 +1186,11 @@ export default {
   "¡La sacaste en {n} intentos!": "You got it in {n} guesses!",
   "Te queda {n} valla": "You have {n} fence left",
   "Te quedan {n} vallas": "You have {n} fences left",
+  "Para que {a} lo entienda, escríbelo también en su idioma (o en inglés):": "So that {a} understands it, write it in their language too (or in English):",
+  "No sé": "I don't know",
+  "le llega como": "they'll see it as",
+  "Cada pregunta pide un porcentaje: 0 % es nada y 100 % es todo (50 %, la mitad). Mueve la barra hasta donde creas.": "Each question asks for a percentage: 0% is none and 100% is all (50% is half). Move the bar to where you think it is.",
+  "20 puntos si te quedas a 2 o menos del número real, 15 a 5, 10 a 10 y 5 a 20.": "20 points if you're within 2 of the real number, 15 within 5, 10 within 10 and 5 within 20.",
+  "Es un número de {n} cifra.": "It's a {n}-digit number.",
+  "Es un número de {n} cifras, y empieza por {l}.": "It's a {n}-digit number, and it starts with {l}.",
 };

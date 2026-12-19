@@ -1186,4 +1186,11 @@ export default {
   "¡La sacaste en {n} intentos!": "Το βρήκες σε {n} προσπάθειες!",
   "Te queda {n} valla": "Σου έμεινε {n} φράχτης",
   "Te quedan {n} vallas": "Σου έμειναν {n} φράχτες",
+  "Para que {a} lo entienda, escríbelo también en su idioma (o en inglés):": "Για να το καταλάβει ο/η {a}, γράψ' το και στη γλώσσα του/της (ή στα αγγλικά):",
+  "No sé": "Δεν ξέρω",
+  "le llega como": "θα το δει ως",
+  "Cada pregunta pide un porcentaje: 0 % es nada y 100 % es todo (50 %, la mitad). Mueve la barra hasta donde creas.": "Κάθε ερώτηση ζητάει ένα ποσοστό: 0 % σημαίνει τίποτα και 100 % όλο (50 %, το μισό). Μετακίνησε τη μπάρα όπου νομίζεις.",
+  "20 puntos si te quedas a 2 o menos del número real, 15 a 5, 10 a 10 y 5 a 20.": "20 πόντοι αν απέχεις 2 ή λιγότερο από τον πραγματικό αριθμό, 15 αν απέχεις 5, 10 αν απέχεις 10 και 5 αν απέχεις 20.",
+  "Es un número de {n} cifra.": "Είναι μονοψήφιος αριθμός ({n} ψηφίο).",
+  "Es un número de {n} cifras, y empieza por {l}.": "Είναι αριθμός με {n} ψηφία και αρχίζει από {l}.",
 };

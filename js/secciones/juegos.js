@@ -181,6 +181,7 @@ const NIVELES = () => [t('Fácil'), t('Media'), t('Difícil')];
 
 function pistaLetras(respuesta) {
   const letras = [...respuesta.replace(/\s/g, '')];
+  if (/^\d+$/.test(respuesta)) return tn(letras.length, 'Es un número de {n} cifra.', 'Es un número de {n} cifras, y empieza por {l}.').replace('{l}', letras[0]);
   return t('Empieza por «{l}» y tiene {n} letras.', { l: letras[0].toLocaleUpperCase(locale()), n: letras.length });
 }
 
@@ -207,7 +208,7 @@ function htmlAcertijo(iso, p) {
         ${pistas >= 1 ? `<p class="acertijo__pista">💡 ${esc(a.pista)}</p>` : ''}
         ${pistas >= 2 ? `<p class="acertijo__pista">🔤 ${pistaLetras(a.respuesta)}</p>` : ''}
         <form class="reto__form" data-accion="acertijo" data-i="${i}">
-          <input class="campo" name="valor" required autocomplete="off" autocapitalize="off" aria-label="${t('Tu respuesta')}" id="acertijo-${i}">
+          <input class="campo" name="valor" required autocomplete="off" autocapitalize="off" inputmode="${/^\d+$/.test(a.respuesta) ? 'numeric' : 'text'}" aria-label="${t('Tu respuesta')}" id="acertijo-${i}">
           <button class="boton boton--mini" type="submit">${t('Comprobar')}</button>
         </form>
         ${e.intentos.length ? `<p class="reto__pista">${t('«{x}» no es.', { x: esc(e.intentos.at(-1)) })} ${tn(quedan, 'Te queda {n} intento.', 'Te quedan {n} intentos.')}</p>` : ''}
@@ -244,7 +245,20 @@ function lineaRara(p, i, r) {
   else {
     const v = veredictoRara(p, i);
     if (v) estado = `${t('fuera de mi lista')} · ${NOMBRE_NIVEL()[v]} · +${pts}`;
-    else if (hayNosotros()) estado = t('fuera de mi lista: {a} decide si vale', { a: suNombre() });
+    else if (hayNosotros()) {
+      estado = t('fuera de mi lista: {a} decide si vale', { a: suNombre() });
+      if (e.trad === undefined) {
+        estado += `
+        <form class="rara__trad" data-accion="rara-trad" data-i="${i}">
+          <label class="texto-suave" for="rara-trad-${i}">${t('Para que {a} lo entienda, escríbelo también en su idioma (o en inglés):', { a: suNombre() })}</label>
+          <span class="reto__form">
+            <input class="campo" name="valor" autocomplete="off" id="rara-trad-${i}">
+            <button class="boton boton--mini" type="submit">${t('Enviar')}</button>
+            <button class="boton boton--mini boton--suave" type="button" data-sin-trad="${i}">${t('No sé')}</button>
+          </span>
+        </form>`;
+      } else if (e.trad) estado += ` · ${t('le llega como')} «${esc(e.texto)} · ${esc(e.trad)}»`;
+    }
     else {
       estado = `${t('fuera de mi lista. ¿Vale de verdad?')}
         <span class="rara__propia">
@@ -312,7 +326,7 @@ function htmlPorcentaje(iso, p) {
         <span class="reto__puntos">${puntosDe(p).total}/100</span>
       </div>
       ${i >= 0 ? `
-        <p class="texto-suave">${t('Mueve la barra hasta donde creas. 20 puntos si te quedas a 2 o menos, 15 a 5, 10 a 10 y 5 a 20.')}</p>
+        <p class="texto-suave">${t('Cada pregunta pide un porcentaje: 0 % es nada y 100 % es todo (50 %, la mitad). Mueve la barra hasta donde creas.')}<br>${t('20 puntos si te quedas a 2 o menos del número real, 15 a 5, 10 a 10 y 5 a 20.')}</p>
         <div class="serie">
           <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: reto.length })}</span>
           <p class="acertijo__texto">${esc(reto[i].pregunta)}</p>
@@ -953,6 +967,15 @@ export default {
         pintar(`#rara-${i + 1}`);
         return;
       }
+      if (f.dataset.accion === 'rara-trad') {
+        e.preventDefault();
+        const i = Number(f.dataset.i);
+        const trad = f.valor.value.trim();
+        if (!trad) return;
+        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].trad = trad; });
+        pintar();
+        return;
+      }
       if (f.dataset.accion === 'porcentaje') {
         e.preventDefault();
         const i = Number(f.dataset.i);
@@ -1013,6 +1036,12 @@ export default {
           if (rendirse) x.rendido = true; else x.pistas = Math.min(2, (x.pistas || 0) + 1);
         });
         pintar(rendirse ? `#acertijo-${Math.max(0, i) + 1}` : `#acertijo-${Math.max(0, i)}`);
+        return;
+      }
+      if (b('[data-sin-trad]')) {
+        const i = Number(b('[data-sin-trad]').dataset.sinTrad);
+        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].trad = ''; });
+        pintar();
         return;
       }
       if (b('[data-propia]')) {
