@@ -766,147 +766,125 @@ export function monigoteSVG(m, {
 }
 
 // ---------- El río de hoy: piedras para cruzarlo ----------
-// Once piedras (0 = la orilla de este lado; 10 = la otra orilla, con la bandera), una cada 10 puntos.
-// El paisaje cambia con la estación: nieve y pinos, flores, sol y brillos en el agua, hojas que caen.
+// Visto de lado, de izquierda a derecha: la orilla de salida (0), nueve piedras con su número
+// (10, 20… 90) y la otra orilla con la bandera (100). Una piedra cada 10 puntos.
+// El paisaje cambia con la estación: nieve y pinos, flores, sol y brillos, hojas que caen.
 export const ESCALONES = 10;           // una piedra cada 10 puntos; al otro lado, 100
 export const escalonDe = (puntos) => Math.max(0, Math.min(ESCALONES, Math.floor((puntos || 0) / 10)));
-const A_RIO = 20;
-const TAM_CUBITO = 0.25;               // un cubito del monigote, en unidades del río
-const FONDO_PIEDRA = 1.75;             // distancia entre piedras
-const ALTO_PIEDRA = 0.5;
-
-// Centro de cada piedra: el camino hace eses.
-const piedraX = (k) => (k === 0 || k === ESCALONES ? 0.4 : 0.4 + Math.sin(k * 1.25) * 0.9);
-const piedraY = (k) => -FONDO_PIEDRA * k;
+const RIO_ANCHO = 700;
+const RIO_ALTO = 250;
+const RIO_SUELO = 168;                 // donde pisan los monigotes
+const RIO_FIGURA = 84;                 // alto del monigote
+const ORILLA = 130;                    // ancho de cada orilla
+// Centro de cada sitio: 0 y 10 en las orillas, 1-9 repartidas por el agua.
+const sitioX = (k) => (k <= 0 ? ORILLA / 2 : k >= ESCALONES ? RIO_ANCHO - ORILLA / 2
+  : ORILLA + ((RIO_ANCHO - 2 * ORILLA) * k) / ESCALONES);
 
 const PAISAJES = {
-  invierno: { orilla: '#F4F6F8', tierra: '#C9CED6', agua: '#9CC3D9', aguaOscura: '#7FAAC4', piedra: '#BFC3C9', arbol: '#4F7A5A', copa: '#FFFFFF' },
-  primavera: { orilla: '#A9CF7A', tierra: '#8A6B4F', agua: '#8CC8DE', aguaOscura: '#6FB0CB', piedra: '#B8B2A8', arbol: '#7A5B42', copa: '#F3C6D1' },
-  verano: { orilla: '#8FC25F', tierra: '#8A6B4F', agua: '#6FC1DC', aguaOscura: '#4FA8C8', piedra: '#C2B9AA', arbol: '#7A5B42', copa: '#5E9E45' },
-  otono: { orilla: '#C9A25A', tierra: '#8A6B4F', agua: '#86B5C7', aguaOscura: '#6A9CB0', piedra: '#B5ADA2', arbol: '#7A5B42', copa: '#D9733A' },
+  invierno: { orilla: '#F4F6F8', tierra: '#C9CED6', agua: '#8FBCD6', aguaOscura: '#6E9FBE', piedra: '#B9BDC4', arbol: '#7A5B42', copa: '#4F7A5A', cielo: '#EAF1F6' },
+  primavera: { orilla: '#9CCB6B', tierra: '#9A7A5C', agua: '#7FC0DA', aguaOscura: '#5FA6C4', piedra: '#B8B2A8', arbol: '#7A5B42', copa: '#F3B8C8', cielo: '#EEF6FA' },
+  verano: { orilla: '#86BF55', tierra: '#9A7A5C', agua: '#5DB7D8', aguaOscura: '#3F9CC0', piedra: '#C2B9AA', arbol: '#7A5B42', copa: '#4E9440', cielo: '#E8F4FA' },
+  otono: { orilla: '#C9A25A', tierra: '#8E6E52', agua: '#7DAFC2', aguaOscura: '#5F93A8', piedra: '#B5ADA2', arbol: '#6E4F38', copa: '#D9733A', cielo: '#F6EFE6' },
 };
 const PAISAJES_OSCUROS = {
-  invierno: { orilla: '#9AA2AC', tierra: '#5B616A', agua: '#38566A', aguaOscura: '#2D4757', piedra: '#6E7178', arbol: '#355443', copa: '#C9D0D8' },
-  primavera: { orilla: '#5E7D45', tierra: '#4E3D2F', agua: '#335A6A', aguaOscura: '#294A58', piedra: '#6B665F', arbol: '#4E3D2F', copa: '#B07F8C' },
-  verano: { orilla: '#4F7536', tierra: '#4E3D2F', agua: '#2E5C6E', aguaOscura: '#244B5B', piedra: '#6E685F', arbol: '#4E3D2F', copa: '#3E6B2E' },
-  otono: { orilla: '#7D6538', tierra: '#4E3D2F', agua: '#34505C', aguaOscura: '#2A424D', piedra: '#68625B', arbol: '#4E3D2F', copa: '#9A4F28' },
+  invierno: { orilla: '#9AA2AC', tierra: '#5B616A', agua: '#35566A', aguaOscura: '#4C7189', piedra: '#7A7E86', arbol: '#4E3D2F', copa: '#355443', cielo: '#232A30' },
+  primavera: { orilla: '#5E7D45', tierra: '#4E3D2F', agua: '#30586A', aguaOscura: '#467489', piedra: '#79736B', arbol: '#4E3D2F', copa: '#A3707E', cielo: '#22282B' },
+  verano: { orilla: '#4F7536', tierra: '#4E3D2F', agua: '#2B5A6E', aguaOscura: '#41778D', piedra: '#7B756B', arbol: '#4E3D2F', copa: '#3E6B2E', cielo: '#21282B' },
+  otono: { orilla: '#7D6538', tierra: '#4E3D2F', agua: '#33505C', aguaOscura: '#4A6C7A', piedra: '#766F67', arbol: '#4E3D2F', copa: '#9A4F28', cielo: '#2A2522' },
 };
 
-// Figuras sobre las piedras: [{ m, escalon (con decimales mientras salta), bx (−0.5 a 0.5 dentro de la piedra), corona }]
+// Figuras sobre las piedras: [{ m, nombre?, escalon (con decimales mientras salta), bx (−0.5 a 0.5: a qué lado de la piedra), corona }]
+// Si los dos están en el mismo sitio, se ponen uno al lado del otro; si no, cada uno en el centro de su piedra.
 export function figurasSVG(figuras) {
-  const { cubo } = lienzoIso(A_RIO);
-  return [...figuras].sort((a, b) => b.escalon - a.escalon || a.bx - b.bx).map((f) => {
+  const juntos = figuras.length > 1 && new Set(figuras.map((f) => Math.round(f.escalon * 4))).size === 1;
+  return [...figuras].sort((a, b) => a.bx - b.bx).map((f) => {
     const k = Math.min(ESCALONES, Math.floor(f.escalon)); const t = f.escalon - k;
     const k2 = Math.min(ESCALONES, k + 1);
-    const cx = piedraX(k) + (piedraX(k2) - piedraX(k)) * t;
-    const cy = piedraY(k) + (piedraY(k2) - piedraY(k)) * t;
-    const salto = t > 0 ? Math.sin(Math.PI * t) * 1.1 : 0;
-    // El monigote mide 3 cubitos de ancho y 2 de fondo: se centra en su sitio de la piedra.
-    const bx = cx + f.bx - 1.5 * TAM_CUBITO; const by = cy - TAM_CUBITO; const bz = ALTO_PIEDRA + salto;
-    return cubitosMonigote(f.m, { corona: f.corona, mascota: false, expresion: f.escalon >= ESCALONES ? 'risa' : '' })
-      .map((c) => cubo(bx + c.dx * TAM_CUBITO, by + c.dy * TAM_CUBITO, bz + c.dz * TAM_CUBITO, c.s * TAM_CUBITO, c.c, { marcas: c.marcas }))
-      .join('');
+    const cx = sitioX(k) + (sitioX(k2) - sitioX(k)) * t + (juntos ? Math.sign(f.bx) * 36 : 0);
+    const salto = t > 0 ? Math.sin(Math.PI * t) * 34 : 0;
+    const svg = monigoteSVG(f.m, { tam: RIO_FIGURA, corona: f.corona, mascota: false, expresion: f.escalon >= ESCALONES ? 'risa' : '' });
+    const ancho = Number(/width="(\d+)"/.exec(svg)?.[1] || 50);
+    const x = Math.max(4, Math.min(RIO_ANCHO - ancho - 4, cx - ancho / 2)); const y = RIO_SUELO - RIO_FIGURA + 13 - salto;
+    const nombre = f.nombre ? `<text x="${(x + ancho / 2).toFixed(1)}" y="${(y - (f.corona ? 10 : 2)).toFixed(1)}" text-anchor="middle" class="rio__nombre">${f.nombre}</text>` : '';
+    return nombre + svg.replace('<svg class="monigote"', `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="monigote"`);
   }).join('');
 }
 
-// Una piedra redondeada hecha de baldosas de 0,5 (sin las esquinas).
-function piedra(cubo, k, color) {
-  const ancho = k === 0 || k === ESCALONES ? 6 : 4; const fondo = k === 0 || k === ESCALONES ? 4 : 3;
-  const x0 = piedraX(k) - (ancho * 0.5) / 2; const y0 = piedraY(k) - (fondo * 0.5) / 2;
-  let o = '';
-  for (let j = 0; j < fondo; j += 1) {
-    for (let i = 0; i < ancho; i += 1) {
-      const esquina = (i === 0 || i === ancho - 1) && (j === 0 || j === fondo - 1);
-      if (esquina && ancho < 6) continue;
-      const tono = (i + j + k) % 3 === 0 ? sombra(color, 0.94) : color;
-      o += cubo(x0 + i * 0.5, y0 + j * 0.5, 0, 0.5, tono, { derecha: i === ancho - 1 || ((j === 0 || j === fondo - 1) && i === ancho - 2), frente: j === fondo - 1 || ((i === 0 || i === ancho - 1) && j === fondo - 2) });
-    }
-  }
-  return o;
-}
-
-// Un árbol de cubitos: tronco y copa (pino nevado en invierno).
-function arbol(cubo, x, y, p, estacion) {
-  let o = '';
-  for (let z = 0; z < 3; z += 1) o += cubo(x + 0.15, y + 0.15, 1 + z * 0.3, 0.3, p.arbol);
+// Un árbol plano: pino (con nieve en invierno) o copa redonda.
+function arbolPlano(x, suelo, alto, p, estacion) {
+  const tronco = `<rect x="${x - 4}" y="${suelo - alto * 0.35}" width="8" height="${alto * 0.35}" rx="2" fill="${p.arbol}"/>`;
   if (estacion === 'invierno') {
-    [[0, 1.9, 1.2], [0.2, 3.1, 0.8], [0.35, 3.9, 0.5]].forEach(([d, z, s]) => {
-      o += cubo(x - 0.3 + d, y - 0.3 + d, z - 0.3, s, '#3F6B4C');
-      o += cubo(x - 0.3 + d + s * 0.1, y - 0.3 + d + s * 0.1, z - 0.3 + s, s * 0.8, p.copa, { derecha: false, frente: false });
-    });
-  } else {
-    o += cubo(x - 0.35, y - 0.35, 1.9, 1, p.copa);
-    o += cubo(x - 0.15, y - 0.15, 2.9, 0.6, sombra(p.copa, 1.06));
+    const capa = (y, w, h) => `<path d="M${x} ${y - h} L${x + w / 2} ${y} L${x - w / 2} ${y} Z" fill="${p.copa}"/><path d="M${x} ${y - h} L${x + w / 5} ${y - h * 0.55} L${x - w / 5} ${y - h * 0.55} Z" fill="#FFFFFF"/>`;
+    return tronco + capa(suelo - alto * 0.25, alto * 0.75, alto * 0.45) + capa(suelo - alto * 0.55, alto * 0.55, alto * 0.42);
   }
-  return o;
+  const r = alto * 0.3;
+  return `${tronco}<circle cx="${x}" cy="${suelo - alto * 0.62}" r="${r}" fill="${p.copa}"/><circle cx="${x - r * 0.55}" cy="${suelo - alto * 0.48}" r="${r * 0.7}" fill="${p.copa}"/><circle cx="${x + r * 0.55}" cy="${suelo - alto * 0.5}" r="${r * 0.72}" fill="${sombra(p.copa, 0.92)}"/>`;
 }
 
 export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO() } = {}) {
   const oscuro = document.documentElement.dataset.tema === 'oscuro';
   const estacion = temporadaDe(fecha);
   const p = (oscuro ? PAISAJES_OSCUROS : PAISAJES)[estacion];
-  const { cubo, caja, P } = lienzoIso(A_RIO);
-  const yFin = piedraY(ESCALONES) - 2;
-  // Agua: un solo plano largo, con franjas más oscuras de corriente.
-  const anchoRio = [-2.2, 3];
-  const esq = [P(anchoRio[0], yFin, 0), P(anchoRio[1], yFin, 0), P(anchoRio[1], 2.2, 0), P(anchoRio[0], 2.2, 0)];
-  const pts = (arr) => arr.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
-  let agua = `<polygon points="${pts(esq)}" fill="${p.agua}"/>`;
-  for (let y = 0.6; y > yFin + 1; y -= 2.3) {
-    const x = anchoRio[0] + 0.6 + ((Math.abs(y) * 7) % 3);
-    agua += `<polygon points="${pts([P(x, y, 0), P(x + 1.4, y, 0), P(x + 1.4, y - 0.18, 0), P(x, y - 0.18, 0)])}" fill="${p.aguaOscura}" opacity=".7"/>`;
+  const W = RIO_ANCHO; const S = RIO_SUELO;
+  const quieto = sinMovimiento();
+  // Cielo suave y agua
+  let o = `<rect x="0" y="0" width="${W}" height="${RIO_ALTO}" rx="14" fill="${p.cielo}"/>`;
+  o += `<rect x="${ORILLA - 10}" y="${S - 4}" width="${W - 2 * ORILLA + 20}" height="${RIO_ALTO - S + 4}" fill="${p.agua}"/>`;
+  // Ondas que se mueven despacio
+  for (let n = 0; n < 3; n += 1) {
+    const y = S + 22 + n * 20;
+    let d = `M${ORILLA - 40} ${y}`;
+    for (let x = ORILLA - 40; x < W - ORILLA + 40; x += 40) d += ` q10 -5 20 0 t20 0`;
+    const mover = quieto ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;40 0" dur="${5 + n}s" repeatCount="indefinite"/>`;
+    o += `<path d="${d}" fill="none" stroke="${p.aguaOscura}" stroke-width="3" stroke-linecap="round" opacity=".55">${mover}</path>`;
   }
-  // Orillas a los dos lados (bloques de tierra con la hierba, nieve u hojas encima)
-  let orillas = '';
-  const orilla = (x0, x1) => {
-    for (let y = 1.5; y > yFin; y -= 1) {
-      for (let x = x0; x < x1; x += 1) {
-        orillas += cubo(x, y - 1, 0, 1, p.orilla, { derecha: x + 1 >= x1, frente: y >= 1.5 });
-      }
-    }
-  };
-  // Lado de atrás (izquierda en pantalla) y de delante (derecha)
-  orilla(-5.2, anchoRio[0]);
-  orilla(anchoRio[1], anchoRio[1] + 2);
-  // Adornos según la estación
+  // Las orillas: hierba (o nieve, u hojas) encima y tierra debajo
+  const orilla = (x, w) => `<rect x="${x}" y="${S}" width="${w}" height="${RIO_ALTO - S}" fill="${p.tierra}"/><rect x="${x}" y="${S - 8}" width="${w}" height="20" rx="8" fill="${p.orilla}"/>`;
+  o += orilla(-10, ORILLA + 10) + orilla(W - ORILLA, ORILLA + 10);
+  // Árboles al fondo, detrás de las orillas
+  const arboles = [[22, 96], [W - 84, 88]];
+  const fondo = arboles.map(([x, a]) => arbolPlano(x, S - 6, a, p, estacion)).join('');
+  // Flores u hojas en la hierba
   let adornos = '';
-  const arboles = [[-4.4, -3], [-3.6, -9], [-4.6, -15.5], [4.2, -6], [4.2, -13]];
-  arboles.forEach(([x, y]) => { adornos += arbol(cubo, x, y, p, estacion); });
-  const flores = estacion === 'primavera' ? ['#F3C6D1', '#F7E4A3', '#E4D5E8', '#FFFFFF'] : estacion === 'verano' ? ['#F7E4A3', '#FFFFFF'] : [];
-  for (let k = 0; k < 14 && flores.length; k += 1) {
-    const x = k % 2 ? -4.8 + ((k * 0.7) % 2.2) : 3.2 + ((k * 0.5) % 1.4);
-    const y = -1.2 * k + 0.6;
-    adornos += cubo(x, y, 1, 0.22, flores[k % flores.length]);
-  }
-  if (estacion === 'otono') {
-    for (let k = 0; k < 10; k += 1) adornos += cubo(k % 2 ? -4.6 + (k % 3) * 0.6 : 3.3 + (k % 3) * 0.5, -1.7 * k + 0.4, 1, 0.25, ['#D9733A', '#C9822B', '#B5404F'][k % 3], { derecha: false, frente: false });
-  }
-  // Piedras, de atrás adelante, y la bandera en la otra orilla
+  const puntitos = { primavera: ['#F3C6D1', '#F7E4A3', '#FFFFFF'], verano: ['#F7E4A3', '#FFFFFF'], otono: ['#D9733A', '#B5404F', '#C9822B'] }[estacion] || [];
+  [[12, 0], [40, 1], [58, 2], [W - 60, 0], [W - 40, 1], [W - 14, 2]].forEach(([x, i]) => {
+    if (puntitos.length) adornos += `<circle cx="${x}" cy="${S - 3}" r="3.2" fill="${puntitos[i % puntitos.length]}"/>`;
+  });
+  // Piedras con su número
   let piedras = '';
-  for (let k = ESCALONES; k >= 0; k -= 1) piedras += piedra(cubo, k, k === ESCALONES ? '#E9C46A' : p.piedra);
-  const fx = piedraX(ESCALONES) + 0.9; const fy = piedraY(ESCALONES) - 0.6; const fz = ALTO_PIEDRA;
-  for (let i = 0; i < 10; i += 1) piedras += cubo(fx, fy, fz + i * 0.16, 0.16, '#8B7B6E');
-  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 2; j += 1) piedras += cubo(fx, fy - 0.16 - i * 0.16, fz + 1.28 + j * 0.16, 0.16, '#7A2638');
-  // Lo que se mueve: brillos en el agua (verano), copos (invierno), hojas (otoño), pétalos (primavera)
+  for (let k = 1; k < ESCALONES; k += 1) {
+    const x = sitioX(k);
+    piedras += `<ellipse cx="${x}" cy="${S + 7}" rx="20" ry="10" fill="${sombra(p.piedra, 0.8)}"/>`
+      + `<ellipse cx="${x}" cy="${S + 1}" rx="20" ry="9" fill="${p.piedra}"/>`
+      + `<ellipse cx="${x - 6}" cy="${S - 2}" rx="8" ry="3" fill="#FFFFFF" opacity=".35"/>`
+      + `<text x="${x}" y="${S + 46}" text-anchor="middle" class="rio__num">${k * 10}</text>`;
+  }
+  // Salida y meta
+  const marca = (x, texto, clase) => `<text x="${x}" y="${S + 46}" text-anchor="middle" class="rio__num ${clase}">${texto}</text>`;
+  piedras += marca(sitioX(0), '0', 'rio__num--orilla') + marca(sitioX(ESCALONES), '100', 'rio__num--meta');
+  // Bandera en la otra orilla
+  const fx = W - 16;
+  const ondea = quieto ? '' : `<animate attributeName="d" values="M${fx} ${S - 118} q-14 6 -30 2 v22 q16 4 30 -2 Z;M${fx} ${S - 118} q-14 -4 -30 2 v22 q16 -6 30 -2 Z;M${fx} ${S - 118} q-14 6 -30 2 v22 q16 4 30 -2 Z" dur="2.4s" repeatCount="indefinite"/>`;
+  piedras += `<rect x="${fx - 1.5}" y="${S - 120}" width="3.5" height="114" rx="1.5" fill="#8B7B6E"/><path d="M${fx} ${S - 118} q-14 6 -30 2 v22 q16 4 30 -2 Z" fill="#7A2638">${ondea}</path>`;
+  // Lo que cae: copos, pétalos u hojas
   let vida = '';
-  if (!sinMovimiento()) {
-    const caen = { invierno: ['#FFFFFF', 3], otono: ['#D9733A', 4], primavera: ['#F3C6D1', 5] }[estacion];
+  if (!quieto) {
+    const caen = { invierno: ['#FFFFFF', 4], otono: ['#D9733A', 5], primavera: ['#F3C6D1', 5] }[estacion];
     if (caen) {
       for (let n = 0; n < 9; n += 1) {
-        const [x, y] = P(-4 + ((n * 1.9) % 8), -2 - n * 1.9, 5);
-        vida += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${caen[1]}" height="${caen[1]}" fill="${caen[0]}" opacity=".9"><animateTransform attributeName="transform" type="translate" values="0 0;${(n % 2 ? 12 : -12)} ${A_RIO * 3.2}" dur="${4 + (n % 3)}s" begin="${n * 0.6}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;.9;0" dur="${4 + (n % 3)}s" begin="${n * 0.6}s" repeatCount="indefinite"/></rect>`;
+        const x = 30 + ((n * 83) % (W - 60));
+        vida += `<rect x="${x}" y="-6" width="${caen[1]}" height="${caen[1]}" rx="1" fill="${caen[0]}" opacity="0"><animateTransform attributeName="transform" type="translate" values="0 0;${n % 2 ? 18 : -18} ${S + 10}" dur="${6 + (n % 3)}s" begin="${n * 0.7}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.95;.95;0" dur="${6 + (n % 3)}s" begin="${n * 0.7}s" repeatCount="indefinite"/></rect>`;
       }
     }
     if (estacion === 'verano' || estacion === 'primavera') {
       for (let n = 0; n < 6; n += 1) {
-        const [x, y] = P(-1.8 + ((n * 1.3) % 4.4), -1 - n * 3.1, 0);
-        vida += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="8" height="2" rx="1" fill="#FFFFFF" opacity="0"><animate attributeName="opacity" values="0;.8;0" dur="2.4s" begin="${n * 0.4}s" repeatCount="indefinite"/></rect>`;
+        const x = ORILLA + 40 + ((n * 97) % (W - 2 * ORILLA - 80));
+        vida += `<rect x="${x}" y="${S + 18 + (n % 3) * 18}" width="12" height="3" rx="1.5" fill="#FFFFFF" opacity="0"><animate attributeName="opacity" values="0;.8;0" dur="2.6s" begin="${n * 0.45}s" repeatCount="indefinite"/></rect>`;
       }
     }
   }
-  const x0 = caja.x0 - 6; const y0 = caja.y0 - A_RIO * 2; const w = caja.x1 - caja.x0 + 12; const h = caja.y1 - y0 + 6;
-  return `<svg class="escalera rio rio--${estacion}" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="${etiqueta}">
-    <g stroke="rgba(40,20,25,.10)" stroke-width=".6" stroke-linejoin="round">${agua}${orillas}${adornos}${piedras}<g data-figuras>${figurasSVG(figuras)}</g></g>${vida}</svg>`;
+  return `<svg class="escalera rio rio--${estacion}" viewBox="0 0 ${W} ${RIO_ALTO}" role="img" aria-label="${etiqueta}">
+    ${o}${fondo}${adornos}${piedras}<g data-figuras>${figurasSVG(figuras)}</g>${vida}</svg>`;
 }
 
 // Para los calendarios: la cabecita del ganador del día (las dos si hay empate).

@@ -16,7 +16,8 @@
 //      idiomas: { uid: 'el' | 'es' },   (el idioma que aprende cada uno, si lo eligió a mano)
 //      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua } },   (js/perfil.js; cada uno sube la suya)
 //      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' },   (en qué idioma habláis entre vosotros)
-//      notas: { id: { id, texto, color, fijada, por: uid, creado, editado } } }   (pósits compartidos, js/notas.js)
+//      notas: { id: { id, texto, color, fijada, por: uid, creado, editado } },   (pósits compartidos, js/notas.js)
+//      premios: { 'AAAA-MM-DD' del lunes: { texto, por: uid, creado } } }   (premio de la semana de los juegos)
 //  Los cumpleaños de las fichas salen solos como fechas especiales (no se guardan en `fechas`).
 //  Cada plan o fecha es una entrada del mapa: así, si los dos cambian
 //  algo a la vez, no se pisan.
@@ -72,7 +73,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, premios: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -82,6 +83,7 @@ function actual() {
   cache.fichas ||= {};
   cache.acuerdos ||= {};
   cache.notas ||= {};
+  cache.premios ||= {};
   return cache;
 }
 
@@ -200,6 +202,9 @@ export const notasCompartidas = () => actual().notas;
 export const guardarNotaCompartida = (nota) => escribir('notas', nota.id, nota);
 export const borrarNotaCompartida = (id) => escribir('notas', id, null);
 
+export const premios = () => actual().premios;
+export const guardarPremio = (lunes, valor) => escribir('premios', lunes, valor);
+
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
 function subirFicha() {
@@ -229,7 +234,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {},
+      notas: doc?.notas || {}, premios: doc?.premios || {},
     };
     subirFicha();
     guardarCache();
