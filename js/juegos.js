@@ -4,10 +4,12 @@
 //  Los retos se generan a partir de la fecha (con un azar «con semilla»),
 //  así que los dos jugáis exactamente al mismo reto ese día.
 //
-//  Qué toca cada día (0 = lunes): ROTACION. Lunes y viernes lógica, martes
-//  acertijos, miércoles y sábado la respuesta menos común, jueves porcentajes y
-//  domingo el examen de las frases de la semana (js/examen.js; sin pareja o sin
-//  frases, lógica). Hasta el 20-12-2026 el domingo era de acertijos (TRAMOS).
+//  Qué toca cada día (0 = lunes): ROTACION. Lunes lógica, martes acertijos,
+//  miércoles la respuesta menos común, jueves porcentajes, viernes la cuenta
+//  escondida (js/cuenta.js), sábado el corral (js/corral.js) y domingo el examen
+//  de las frases de la semana (js/examen.js; sin pareja o sin frases, lógica).
+//  Hasta el 20-12-2026 el domingo era de acertijos, y hasta el 21-12-2026 el
+//  viernes era de lógica y el sábado de la menos común (TRAMOS).
 //  Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
 //
 //  Reto de lógica y números (100 puntos):
@@ -24,6 +26,8 @@
 //    acertijos: acertijos: [ { intentos: [texto…], pistas: 0-2, acertado, rendido } × 3 ]
 //    rara: rara: [ { texto, nivel: 1|2|3|'fuera', propia?: 'rara'|'no' (sin pareja) } × 4 ]
 //    porcentajes: porcentajes: [ { valor } × 5 ]
+//    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
+//    cerca: cerca: { vallas: [índice…], entregado, area }
 //    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] }
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
 //    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego, dudas?: { i: texto } }
@@ -43,6 +47,8 @@ import {
   PREGUNTAS_RARA, PUNTOS_RARA, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
 import { hayExamen, crearExamen, puntosExamen, examenTerminado } from './examen.js';
+import { cuentaDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
+import { pradoDelDia, puntosCorral } from './corral.js';
 
 // ---------- Azar con semilla ----------
 
@@ -83,13 +89,16 @@ export const JUEGOS = {
   acertijos: { emoji: '🗝️', get nombre() { return t('Acertijos'); } },
   rara: { emoji: '🪜', get nombre() { return t('La respuesta menos común'); } },
   porcentajes: { emoji: '📊', get nombre() { return t('Adivina el porcentaje'); } },
+  cuenta: { emoji: '🔢', get nombre() { return t('La cuenta escondida'); } },
+  cerca: { emoji: '🐑', get nombre() { return t('El corral'); } },
   examen: { emoji: '🎓', get nombre() { return t('Examen de la semana'); } },
 };
-export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'examen'];
+export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'cuenta', 'cerca', 'examen'];
 // Cómo ha ido cambiando la rotación (para seguir la cuenta de preguntas sin repetir).
 const TRAMOS = [
   { desde: '2026-11-30', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'] },
-  { desde: '2026-12-14', rotacion: ROTACION }, // desde la semana del primer examen (domingo 20-12-2026)
+  { desde: '2026-12-14', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'examen'] }, // primer examen: domingo 20-12-2026
+  { desde: '2026-12-21', rotacion: ROTACION }, // viernes la cuenta escondida y sábado el corral
 ];
 const rotacionDe = (iso) => [...TRAMOS].reverse().find((x) => iso >= x.desde)?.rotacion || TRAMOS[0].rotacion;
 
@@ -249,6 +258,8 @@ function partidaNueva(iso) {
   if (juego === 'rara') return { ...base, rara: Array.from({ length: PREGUNTAS_RARA }, () => ({})) };
   if (juego === 'porcentajes') return { ...base, porcentajes: Array.from({ length: PREGUNTAS_PORCENTAJE }, () => ({})) };
   if (juego === 'examen') return { ...base, examen: crearExamen(iso) };
+  if (juego === 'cuenta') return { ...base, cuenta: { intentos: [], acertado: false } };
+  if (juego === 'cerca') return { ...base, cerca: { vallas: [], entregado: false } };
   return {
     ...base,
     secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
@@ -300,6 +311,14 @@ export function puntosDe(p) {
   if (p.juego === 'examen') {
     const partes = puntosExamen(p.examen);
     return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: examenTerminado(p.examen) };
+  }
+  if (p.juego === 'cuenta') {
+    const total = puntosCuenta(p.cuenta, cuentaDelDia(p.fecha));
+    return { total, partes: [total], terminado: cuentaTerminada(p.cuenta) };
+  }
+  if (p.juego === 'cerca') {
+    const total = p.cerca?.entregado ? puntosCorral(pradoDelDia(p.fecha).meta, p.cerca.area) : 0;
+    return { total, partes: [total], terminado: !!p.cerca?.entregado };
   }
   const secuencias = (p.secuencias || []).reduce((s, x) => s + (x.puntos || 0), 0);
   const numero = p.numero?.entregado ? p.numero.puntos || 0 : 0;

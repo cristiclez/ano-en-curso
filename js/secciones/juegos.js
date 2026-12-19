@@ -27,6 +27,11 @@ import {
   crearExamen, enunciado, textoOpcion, palabrasMezcladas, ordenCorrecto, PUNTOS_PREGUNTA,
 } from '../examen.js';
 import { frase, textoDe, puedeHablar, hablar } from '../frases.js';
+import {
+  LARGO_CUENTA, INTENTOS_CUENTA, TECLAS, verSimbolo, verCuenta, deTecla, revisarCuenta, coloresCuenta,
+  coloresTeclado, cuentaDelDia, puntosCuenta, cuentaTerminada,
+} from '../cuenta.js';
+import { ANCHO_CORRAL, pradoDelDia, recorrido, puntosCorral, enBorde } from '../corral.js';
 
 let seleccion = { a: null, op: null }; // número del día: ficha y operación elegidas
 let aviso = '';                          // mensaje corto del número del día
@@ -37,6 +42,9 @@ let vistos = {};                         // escalón que se ve de cada monigote 
 let animacion = 0;
 let ordenExamen = [];                    // examen: palabras tocadas en la pregunta de ordenar
 let ordenDe = -1;                        // …y de qué pregunta son
+let borradorCuenta = '';                 // la cuenta escondida: lo que se está escribiendo
+let avisoCuenta = '';
+let avisoCorral = '';
 
 const yoNombre = () => esc(datos().perfil.nombre?.trim() || t('Yo'));
 const suNombre = () => esc(nombrePareja() || t('tu pareja'));
@@ -322,6 +330,152 @@ function htmlPorcentaje(iso, p) {
     </section>`;
 }
 
+// ---------- La cuenta escondida (viernes) ----------
+
+const NOMBRES_COLOR = () => ({ ok: t('en su sitio'), casi: t('en otro sitio'), no: t('no está') });
+
+function filaCuenta(texto, colores, { actual = false } = {}) {
+  const nombres = NOMBRES_COLOR();
+  const casillas = Array.from({ length: LARGO_CUENTA }, (_, i) => {
+    const c = texto[i] || '';
+    const col = colores ? colores[i] : '';
+    const etiqueta = c && col ? `${verSimbolo(c)}: ${nombres[col]}` : (c ? verSimbolo(c) : t('vacía'));
+    return `<span class="cuenta__casilla ${col ? `cuenta__casilla--${col}` : ''} ${c && !col ? 'cuenta__casilla--llena' : ''}" role="img" aria-label="${esc(etiqueta)}">${c ? esc(verSimbolo(c)) : ''}</span>`;
+  }).join('');
+  return `<div class="cuenta__fila ${actual ? 'cuenta__fila--actual' : ''}">${casillas}</div>`;
+}
+
+function tableroCuenta(c, secreta, { conBorrador = true } = {}) {
+  const filas = [];
+  for (let k = 0; k < INTENTOS_CUENTA; k += 1) {
+    if (k < c.intentos.length) filas.push(filaCuenta(c.intentos[k], coloresCuenta(c.intentos[k], secreta)));
+    else if (k === c.intentos.length && conBorrador && !cuentaTerminada(c)) filas.push(filaCuenta(borradorCuenta, null, { actual: true }));
+    else filas.push(filaCuenta('', null));
+  }
+  return `<div class="cuenta__tablero">${filas.join('')}</div>`;
+}
+
+const MENSAJES_CUENTA = () => ({
+  largo: t('Faltan símbolos: la cuenta tiene que tener {n}.', { n: LARGO_CUENTA }),
+  igual: t('Tiene que llevar un solo «=».'),
+  forma: t('Así no se puede leer: pon números, una o dos operaciones, «=» y el resultado (sin ceros delante).'),
+  mal: t('Esa cuenta no da bien. Cada intento tiene que ser una cuenta correcta.'),
+});
+
+function htmlCuenta(iso, p) {
+  const secreta = cuentaDelDia(iso);
+  const c = p?.cuenta || { intentos: [] };
+  const teclado = coloresTeclado(c.intentos, secreta);
+  const tecla = (x) => `<button class="cuenta__tecla ${teclado[x] ? `cuenta__tecla--${teclado[x]}` : ''}" type="button" data-tecla="${x}" aria-label="${esc(verSimbolo(x))}${teclado[x] ? `, ${NOMBRES_COLOR()[teclado[x]]}` : ''}">${esc(verSimbolo(x))}</button>`;
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-cuenta">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-cuenta">${t('La cuenta escondida')}</h2>
+        <span class="reto__puntos">${t('Intento {n} de {m}', { n: Math.min(c.intentos.length + 1, INTENTOS_CUENTA), m: INTENTOS_CUENTA })}</span>
+      </div>
+      <details class="como-se-juega" ${c.intentos.length ? '' : 'open'}>
+        <summary>${t('Cómo se juega')}</summary>
+        <p>${t('Hay una cuenta escondida de {n} símbolos, por ejemplo {e}. Tienes {m} intentos para adivinarla.', { n: LARGO_CUENTA, e: '<strong>12+35=47</strong>', m: INTENTOS_CUENTA })}</p>
+        <p>${t('Cada intento tiene que ser una cuenta que dé bien. Multiplicar y dividir va antes que sumar y restar.')}</p>
+        <p class="como-se-juega__colores">
+          <span><span class="cuenta__muestra cuenta__casilla--ok"></span>${t('en su sitio')}</span>
+          <span><span class="cuenta__muestra cuenta__casilla--casi"></span>${t('está, pero en otro sitio')}</span>
+          <span><span class="cuenta__muestra cuenta__casilla--no"></span>${t('no está')}</span>
+        </p>
+        <p>${t('Puntos: a la primera o a la segunda, 100; luego 90, 80, 70 y 60. Si no la sacas, 4 por cada casilla verde.')}</p>
+      </details>
+      ${tableroCuenta(c, secreta)}
+      <p class="numero__aviso" role="status">${avisoCuenta}</p>
+      <div class="cuenta__teclado">
+        <div class="cuenta__teclas">${TECLAS.slice(0, 10).map(tecla).join('')}</div>
+        <div class="cuenta__teclas">${TECLAS.slice(10).map(tecla).join('')}
+          <button class="cuenta__tecla cuenta__tecla--ancha" type="button" data-borrar-tecla aria-label="${t('Borrar')}">⌫</button>
+        </div>
+        <button class="boton cuenta__comprobar" type="button" data-comprobar-cuenta ${borradorCuenta.length === LARGO_CUENTA ? '' : 'disabled'}>${t('Comprobar')}</button>
+      </div>
+    </section>`;
+}
+
+function resumenCuenta(iso, p) {
+  const secreta = cuentaDelDia(iso);
+  const c = p.cuenta;
+  return `
+    ${tableroCuenta(c, secreta, { conBorrador: false })}
+    <p class="${c.acertado ? 'reto__ok' : 'reto__mal'}">${c.acertado
+      ? tn(c.intentos.length, '¡La sacaste a la primera!', '¡La sacaste en {n} intentos!')
+      : t('Era {x}.', { x: `<strong>${esc(verCuenta(secreta))}</strong>` })}</p>`;
+}
+
+// ---------- El corral (sábado) ----------
+
+function tableroCorral(prado, vallas, { tocable = true, zona = null, solucion = false } = {}) {
+  const set = new Set(vallas);
+  const r = zona || recorrido(prado, vallas);
+  const dentro = new Set(r.zona);
+  const celdas = prado.agua.map((agua, i) => {
+    let tipo = 'hierba'; let texto = ''; let nombre = t('hierba');
+    if (agua) { tipo = 'agua'; nombre = t('agua'); }
+    else if (i === prado.oveja) { tipo = 'oveja'; texto = '🐑'; nombre = t('la oveja'); }
+    else if (set.has(i)) { tipo = 'valla'; nombre = t('valla'); }
+    // Cerrado: el corral, en verde claro. Abierto: en rosa, las casillas del borde por donde se escapa.
+    let marca = '';
+    if (dentro.has(i) && !agua && i !== prado.oveja) {
+      if (r.cerrado) marca = ' corral__celda--dentro';
+      else if (enBorde(i)) marca = ' corral__celda--fuga';
+    }
+    const fila = Math.floor(i / ANCHO_CORRAL) + 1; const col = (i % ANCHO_CORRAL) + 1;
+    const puede = tocable && (tipo === 'hierba' || tipo === 'valla');
+    return puede
+      ? `<button class="corral__celda corral__celda--${tipo}${marca}" type="button" data-celda="${i}" aria-label="${esc(`${nombre}, ${t('fila {f}, columna {c}', { f: fila, c: col })}`)}" aria-pressed="${tipo === 'valla'}">${texto}</button>`
+      : `<span class="corral__celda corral__celda--${tipo}${marca}" role="img" aria-label="${esc(nombre)}">${texto}</span>`;
+  }).join('');
+  return `<div class="corral__prado ${solucion ? 'corral__prado--mini' : ''}" style="--ancho: ${ANCHO_CORRAL}">${celdas}</div>`;
+}
+
+function htmlCorral(iso, p) {
+  const prado = pradoDelDia(iso);
+  const vallas = p?.cerca?.vallas || [];
+  const r = recorrido(prado, vallas);
+  const quedan = prado.vallas - vallas.length;
+  const estado = r.cerrado
+    ? `<span class="reto__ok">${t('¡Cerrado! Corral de {n} casillas', { n: r.zona.length })} · ${puntosCorral(prado.meta, r.zona.length)} ${t('puntos')}</span>`
+    : `<span class="reto__mal">${t('La oveja aún puede salir del prado por las casillas rosas.')}</span>`;
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-corral">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-corral">${t('El corral')}</h2>
+        <span class="reto__puntos">${t('Meta: {n} casillas', { n: prado.meta })}</span>
+      </div>
+      <details class="como-se-juega" ${vallas.length ? '' : 'open'}>
+        <summary>${t('Cómo se juega')}</summary>
+        <p>${t('Toca la hierba para poner una valla (y otra vez para quitarla). La oveja anda en cruz, no en diagonal, y no cruza el agua.')}</p>
+        <p>${t('Ciérrale el paso para que no llegue al borde del prado, y deja el corral lo más grande que puedas.')}</p>
+        <p>${t('Puntos: si tu corral llega a la meta, 100. Si es más pequeño, menos: con la mitad de casillas, 50.')}</p>
+      </details>
+      <p class="corral__cuenta"><strong>${tn(quedan, 'Te queda {n} valla', 'Te quedan {n} vallas')}</strong> · ${estado}</p>
+      ${tableroCorral(prado, vallas)}
+      <p class="numero__aviso" role="status">${avisoCorral}</p>
+      <div class="ajuste-botones">
+        <button class="boton boton--suave" type="button" data-quitar-vallas ${vallas.length ? '' : 'disabled'}>${t('Quitar todas las vallas')}</button>
+        <button class="boton" type="button" data-cerrar-corral ${r.cerrado ? '' : 'disabled'}>${t('Ya está: cerrar el corral')}</button>
+      </div>
+    </section>`;
+}
+
+function resumenCorral(iso, p) {
+  const prado = pradoDelDia(iso);
+  const area = p.cerca.area || 0;
+  const mas = area > prado.meta;
+  return `
+    <p class="${area >= prado.meta ? 'reto__ok' : 'reto__mal'}">${mas
+      ? t('¡Tu corral, de {n} casillas, es más grande que el mío ({m})!', { n: area, m: prado.meta })
+      : t('Tu corral: {n} casillas. Meta: {m}.', { n: area, m: prado.meta })}</p>
+    ${tableroCorral(prado, p.cerca.vallas, { tocable: false })}
+    ${area < prado.meta ? `
+      <p class="lista-sub">${t('Una forma de llegar a {m}', { m: prado.meta })}</p>
+      ${tableroCorral(prado, prado.solucion.vallas, { tocable: false, solucion: true })}` : ''}`;
+}
+
 // ---------- Examen de la semana (domingo) ----------
 
 const LANG_EXAMEN = { el: 'el', es: 'es' };
@@ -482,6 +636,7 @@ function moverMonigotes(lienzo) {
 
 // Las partes del reto, en orden: se ve solo la que toca.
 function htmlFases(p, juego) {
+  if (juego === 'cuenta' || juego === 'cerca') return '';
   if (juego !== 'logica') {
     let hechas; let maximos;
     if (juego === 'acertijos') { hechas = (p?.acertijos || [{}, {}, {}]).map(acertijoAcabado); maximos = PUNTOS_ACERTIJO; }
@@ -517,12 +672,16 @@ function htmlRetoActual(iso, p, juego) {
       if (juego === 'acertijos') return htmlAcertijo(iso, p);
       if (juego === 'rara') return htmlRara(iso, p);
       if (juego === 'examen') return htmlExamen(iso, p);
+      if (juego === 'cuenta') return htmlCuenta(iso, p);
+      if (juego === 'cerca') return htmlCorral(iso, p);
       return htmlPorcentaje(iso, p);
     }
     let resumen = '';
     if (juego === 'acertijos') resumen = htmlFinAcertijos(iso, p);
     if (juego === 'rara') resumen = `<ul class="resumen-reto">${raraDe(iso).map((r, k) => lineaRara(p, k, r)).join('')}</ul>`;
     if (juego === 'porcentajes') resumen = resumenPorcentajes(iso, p);
+    if (juego === 'cuenta') resumen = resumenCuenta(iso, p);
+    if (juego === 'cerca') resumen = resumenCorral(iso, p);
     if (juego === 'examen') resumen = `<ul class="resumen-reto">${p.examen.preguntas.map((_, k) => lineaExamen(p.examen, k)).join('')}</ul>`;
     return `
       <section class="tarjeta reto reto--fin" aria-labelledby="titulo-fin">
@@ -687,6 +846,9 @@ export default {
     editandoMonigote = false;
     ordenExamen = [];
     vistos = {};
+    borradorCuenta = '';
+    avisoCuenta = '';
+    avisoCorral = '';
     ponerAlDia();
 
     let reloj = null;
@@ -721,6 +883,39 @@ export default {
       if (lienzo.contains(document.activeElement) && document.activeElement.matches('input')) return;
       pintar();
     });
+
+    // La cuenta escondida también se escribe con el teclado del ordenador.
+    const teclado = (e) => {
+      if (!lienzo.isConnected) { document.removeEventListener('keydown', teclado); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
+      if (juegoDelDia(hoyISO()) !== 'cuenta' || cuentaTerminada(partida(hoyISO())?.cuenta)) return;
+      if (e.key === 'Enter') { e.preventDefault(); comprobarCuenta(); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); teclaCuenta(null); return; }
+      const x = deTecla(e.key);
+      if (x) { e.preventDefault(); teclaCuenta(x); }
+    };
+    document.addEventListener('keydown', teclado);
+
+    function teclaCuenta(x) {
+      avisoCuenta = '';
+      if (x === null) borradorCuenta = borradorCuenta.slice(0, -1);
+      else if (borradorCuenta.length < LARGO_CUENTA) borradorCuenta += x;
+      pintar();
+    }
+    function comprobarCuenta() {
+      const iso = hoyISO();
+      const fallo = revisarCuenta(borradorCuenta);
+      if (fallo) { avisoCuenta = MENSAJES_CUENTA()[fallo]; pintar('[data-comprobar-cuenta]'); return; }
+      const intento = borradorCuenta;
+      cambiarPartida(iso, (p) => {
+        if (cuentaTerminada(p.cuenta)) return;
+        p.cuenta.intentos.push(intento);
+        if (intento === cuentaDelDia(iso)) p.cuenta.acertado = true;
+      });
+      borradorCuenta = '';
+      avisoCuenta = '';
+      pintar(cuentaTerminada(partida(iso).cuenta) ? '#titulo-fin' : '[data-tecla="1"]');
+    }
 
     // El deslizador de porcentaje: se ve el número mientras se mueve.
     lienzo.addEventListener('input', (e) => {
@@ -873,6 +1068,40 @@ export default {
         const e = examenDe(iso, partida(iso));
         const f = frase(b('[data-escuchar-examen]').dataset.escucharExamen);
         if (f) hablar(textoDe(f, e.lengua), e.lengua);
+        return;
+      }
+      if (b('[data-tecla]')) { teclaCuenta(b('[data-tecla]').dataset.tecla); lienzo.querySelector(`[data-tecla="${b('[data-tecla]')?.dataset.tecla}"]`)?.focus(); return; }
+      if (b('[data-borrar-tecla]')) { teclaCuenta(null); lienzo.querySelector('[data-borrar-tecla]')?.focus(); return; }
+      if (b('[data-comprobar-cuenta]')) { comprobarCuenta(); return; }
+      if (b('[data-celda]')) {
+        const i = Number(b('[data-celda]').dataset.celda);
+        const prado = pradoDelDia(iso);
+        const vallas = partida(iso)?.cerca?.vallas || [];
+        avisoCorral = '';
+        if (!vallas.includes(i) && vallas.length >= prado.vallas) {
+          avisoCorral = t('No te quedan vallas: quita una para ponerla en otro sitio.');
+        } else {
+          cambiarPartida(iso, (p) => {
+            if (p.cerca.entregado) return;
+            const k = p.cerca.vallas.indexOf(i);
+            if (k >= 0) p.cerca.vallas.splice(k, 1); else p.cerca.vallas.push(i);
+          });
+        }
+        pintar(`[data-celda="${i}"]`);
+        return;
+      }
+      if (b('[data-quitar-vallas]')) {
+        avisoCorral = '';
+        cambiarPartida(iso, (p) => { if (!p.cerca.entregado) p.cerca.vallas = []; });
+        pintar('[data-celda]');
+        return;
+      }
+      if (b('[data-cerrar-corral]')) {
+        const prado = pradoDelDia(iso);
+        const r = recorrido(prado, partida(iso)?.cerca?.vallas || []);
+        if (!r.cerrado) return;
+        cambiarPartida(iso, (p) => { if (!p.cerca.entregado) { p.cerca.entregado = true; p.cerca.area = r.zona.length; } });
+        pintar('#titulo-fin');
         return;
       }
       if (b('[data-ajustar]')) {
