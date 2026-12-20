@@ -9,7 +9,7 @@ import { datos } from '../store.js';
 import { t, tn } from '../i18n.js';
 import { hoyISO } from '../fechas.js';
 import { nombrePareja } from '../pareja.js';
-import { hayNosotros, alCambiarNosotros, premios, guardarPremio, marcador, yoSoy } from '../nosotros.js';
+import { hayNosotros, alCambiarNosotros, marcador } from '../nosotros.js';
 import {
   JUEGOS, juegoDelDia, retoLogica, partida, cambiarPartida, puntosDe, calculoTerminado, SEGUNDOS_CALCULO,
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
@@ -45,7 +45,6 @@ let ordenDe = -1;                        // …y de qué pregunta son
 let borradorCuenta = '';                 // la cuenta escondida: lo que se está escribiendo
 let avisoCuenta = '';
 let avisoCorral = '';
-let editandoPremio = false;
 
 const yoNombre = () => esc(datos().perfil.nombre?.trim() || t('Yo'));
 const suNombre = () => esc(nombrePareja() || t('tu pareja'));
@@ -598,8 +597,8 @@ function figurasDeHoy(iso) {
   const mios = hoy.yo?.puntos || 0;
   const suyos = hoy.pareja?.puntos || 0;
   const lider = enlazados && mios !== suyos ? (mios > suyos ? 'yo' : 'pareja') : null;
-  const figuras = [{ id: 'yo', nombre: yoNombre(), m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? -0.45 : 0, corona: lider === 'yo' }];
-  if (enlazados) figuras.push({ id: 'pareja', nombre: suNombre(), m: suMonigote(), escalon: escalonDe(suyos), bx: 0.45, corona: lider === 'pareja' });
+  const figuras = [{ id: 'yo', m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? -0.45 : 0, corona: lider === 'yo' }];
+  if (enlazados) figuras.push({ id: 'pareja', m: suMonigote(), escalon: escalonDe(suyos), bx: 0.45, corona: lider === 'pareja' });
   return figuras;
 }
 
@@ -623,7 +622,7 @@ function htmlEscalera(iso, info) {
         </div>
       </div>
       ${escaleraSVG(figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { etiqueta })}
-      <p class="nota-pie">${t('Cada 10 puntos que ganas hoy, tu monigote salta a la piedra siguiente. Con 100 llega a la otra orilla.')}</p>
+      <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')}</p>
     </section>`;
 }
 
@@ -756,74 +755,6 @@ function htmlMarcador(iso) {
     </section>`;
 }
 
-// ---------- Premio de la semana ----------
-// Uno de los dos escribe qué os jugáis; el domingo a las 21:00 la semana se cierra y sale quién lo ha ganado.
-
-const HORA_CIERRE = 21;
-function semanaCerrada(lunes) {
-  const cierre = desdeISO(aISO(sumarDias(desdeISO(lunes), 6)));
-  cierre.setHours(HORA_CIERRE, 0, 0, 0);
-  return new Date() >= cierre;
-}
-function quienGana(lunes) {
-  const r = resumenSemana(lunes);
-  return { ...r, g: r.yo === r.pareja ? 'empate' : r.yo > r.pareja ? 'yo' : 'pareja' };
-}
-const nombreDe = (g) => (g === 'yo' ? yoNombre() : suNombre());
-const autor = (pr) => (pr.por === datos().pareja?.uid ? suNombre() : yoNombre());
-
-function lineaGanador(lunes, pr) {
-  const r = quienGana(lunes);
-  const premio = `«${esc(pr.texto)}»`;
-  if (r.g === 'empate') return t('Empate a {x} puntos: el premio, {p}, os lo repartís.', { x: r.yo, p: premio });
-  return t('{a} gana con {x} puntos contra {y}: se lleva {p}.', {
-    a: nombreDe(r.g), x: Math.max(r.yo, r.pareja), y: Math.min(r.yo, r.pareja), p: premio,
-  });
-}
-
-function htmlPremio(iso) {
-  if (!hayNosotros()) return '';
-  const lunes = lunesDe(iso);
-  const pr = premios()[lunes];
-  const cerrada = semanaCerrada(lunes);
-  let cuerpo = '';
-  if (cerrada && pr) {
-    cuerpo = `<p class="premio__ganador">🏆 ${lineaGanador(lunes, pr)}</p>
-      <p class="nota-pie">${t('El lunes empieza otra semana y otro premio.')}</p>`;
-  } else if (pr && !editandoPremio) {
-    const r = quienGana(lunes);
-    const va = r.yo === r.pareja ? t('De momento vais empatados ({x} a {y}).', { x: r.yo, y: r.pareja })
-      : t('De momento va ganando {a} ({x} a {y}).', { a: nombreDe(r.g), x: Math.max(r.yo, r.pareja), y: Math.min(r.yo, r.pareja) });
-    cuerpo = `<p class="premio__texto">«${esc(pr.texto)}»</p>
-      <p class="texto-suave">${t('Lo puso {a}. Gana quien tenga más puntos el domingo a las 21:00.', { a: autor(pr) })}</p>
-      <p class="premio__marcha">${va}</p>
-      ${cerrada ? '' : `<button class="boton boton--suave boton--peque" type="button" data-editar-premio>${icono('lapiz')} ${t('Cambiar el premio')}</button>`}`;
-  } else if (!cerrada) {
-    cuerpo = `<p class="texto-suave">${t('¿Qué os jugáis esta semana? Lo escribe uno de los dos y el domingo por la noche se sabe quién lo gana.')}</p>
-      <form class="premio__form" data-accion="premio">
-        <label class="sr-only" for="premio-texto">${t('El premio')}</label>
-        <input id="premio-texto" name="texto" maxlength="120" value="${pr ? esc(pr.texto) : ''}" placeholder="${t('Ej.: quien pierda prepara la cena del domingo')}" autocomplete="off">
-        <button class="boton" type="submit">${t('Poner en juego')}</button>
-        ${pr ? `<button class="boton boton--suave" type="button" data-cancelar-premio>${t('Cancelar')}</button>` : ''}
-      </form>`;
-  } else {
-    cuerpo = `<p class="texto-suave">${t('Esta semana no había nada en juego. El lunes podéis poner un premio.')}</p>`;
-  }
-  // Semanas anteriores con premio (hasta 8)
-  const pasadas = Object.keys(premios()).filter((l) => l < lunes).sort().reverse().slice(0, 8);
-  const antes = pasadas.length ? `
-      <details class="premio__antes">
-        <summary>${t('Premios anteriores')}</summary>
-        <ul>${pasadas.map((l) => `<li><span class="lista-sub">${t('Semana del {f}', { f: fechaCorta(desdeISO(l)) })}</span> ${lineaGanador(l, premios()[l])}</li>`).join('')}</ul>
-      </details>` : '';
-  return `
-    <section class="tarjeta tarjeta--premio" aria-labelledby="titulo-premio">
-      <h2 class="tarjeta__titulo" id="titulo-premio">🏆 ${t('Premio de la semana')}</h2>
-      ${cuerpo}
-      ${antes}
-    </section>`;
-}
-
 // ---------- Historial ----------
 
 function htmlHistorial(iso) {
@@ -945,7 +876,6 @@ function html() {
       </div>
       <div class="juegos__lado">
         ${htmlValidar()}
-        ${htmlPremio(iso)}
         ${htmlMarcador(iso)}
         ${htmlHistorial(iso)}
         ${htmlMonigote()}
@@ -963,7 +893,6 @@ export default {
     borradorCuenta = '';
     avisoCuenta = '';
     avisoCorral = '';
-    editandoPremio = false;
     ponerAlDia();
 
     let reloj = null;
@@ -1043,17 +972,6 @@ export default {
       const f = e.target;
       const iso = hoyISO();
       const reto = retoLogica(iso);
-      if (f.dataset.accion === 'premio') {
-        e.preventDefault();
-        const texto = f.texto.value.trim();
-        if (!texto) return;
-        const lunes = lunesDe(iso);
-        const antes = premios()[lunes];
-        guardarPremio(lunes, { texto, por: antes?.texto === texto ? antes.por : yoSoy(), creado: new Date().toISOString() });
-        editandoPremio = false;
-        pintar('#titulo-premio');
-        return;
-      }
       if (f.dataset.accion === 'acertijo') {
         e.preventDefault();
         const i = Number(f.dataset.i);
@@ -1140,11 +1058,6 @@ export default {
       const iso = hoyISO();
       const reto = retoLogica(iso);
 
-      if (b('[data-editar-premio]') || b('[data-cancelar-premio]')) {
-        editandoPremio = !!b('[data-editar-premio]');
-        pintar(editandoPremio ? '#premio-texto' : '#titulo-premio');
-        return;
-      }
       if (b('[data-pista]') || b('[data-rendirse]')) {
         const i = partida(iso)?.acertijos?.findIndex((a) => !acertijoAcabado(a)) ?? 0;
         const rendirse = !!b('[data-rendirse]');
