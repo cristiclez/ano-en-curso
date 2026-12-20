@@ -3,7 +3,7 @@
 //  como un bloque de su tamaño. Si dos cosas coinciden, se
 //  ponen una al lado de la otra: se pueden solapar, ella decide.
 //
-//  htmlDiaPorHoras(bloques, { ahora, iso })
+//  htmlDiaPorHoras(bloques, { ahora, iso, desde })  desde: minutos en los que empieza (hoy: una hora antes de ahora)
 //  htmlSemanaPorHoras(dias)  dias: [{ iso, cabecera (html), bloques, ahora }]
 //    bloques: [{ inicio, fin (minutos), texto, tipo, mover?, hecha? }]
 //      tipo: 'tarea' | 'propuesta' | 'bloque' | 'cita' | 'plan' | 'pareja' | 'google'
@@ -35,8 +35,12 @@ function enColumnas(bloques) {
   return orden.map((b) => ({ ...b, cols: b.grupo.columnas.length }));
 }
 
-// De 7:00 a 22:00, o más si hay algo antes o después.
-function rango(bloques) {
+// De 7:00 a 22:00, o más si hay algo antes o después. Con «empieza», desde esa hora
+// (lo que acaba antes no se ve; lo que empieza antes se corta arriba).
+function rango(bloques, empieza = null) {
+  if (empieza !== null) {
+    return { desde: empieza, hasta: Math.max(22 * 60, empieza + 4 * 60, ...bloques.map((b) => Math.ceil(b.fin / 60) * 60)) };
+  }
   return {
     desde: Math.min(7 * 60, ...bloques.map((b) => Math.floor(b.inicio / 60) * 60)),
     hasta: Math.max(22 * 60, ...bloques.map((b) => Math.ceil(b.fin / 60) * 60)),
@@ -70,9 +74,10 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     </div>`;
 }
 
-export function htmlDiaPorHoras(bloques, { ahora = null, iso = null } = {}) {
-  const validos = bloques.filter((b) => b.fin > b.inicio);
-  return columna(validos, { ...rango(validos), ahora, iso });
+export function htmlDiaPorHoras(bloques, { ahora = null, iso = null, desde = null } = {}) {
+  const validos = bloques.filter((b) => b.fin > b.inicio && (desde === null || b.fin > desde))
+    .map((b) => (desde !== null && b.inicio < desde ? { ...b, inicio: desde, mover: null } : b)); // cortado: no se arrastra
+  return columna(validos, { ...rango(validos, desde), ahora, iso });
 }
 
 // La semana entera: una columna por día, con las horas a la izquierda.

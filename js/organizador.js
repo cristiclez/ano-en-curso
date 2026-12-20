@@ -64,6 +64,7 @@ export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasada
         (fijasPorDia[iso] ||= []).push({ inicio: aMin(t.hora), fin: aMin(t.hora) + duracionDe(t) });
         return;
       }
+      if (iso < desde && t.repetidaId) return; // las que se repiten no se arrastran: vuelven solas
       candidatas.push({ t, origen: iso, orden });
     });
   });

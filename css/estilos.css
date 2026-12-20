@@ -2479,3 +2479,22 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .historial__tabla tbody th { white-space: nowrap; }
 .historial__juego { font-family: var(--sans) !important; font-size: 13px !important; text-align: left !important; color: var(--tinta-suave); }
 .historial__gana { color: var(--granate); font-weight: 600; }
+
+/* Planner más limpio (20-12-2026) */
+.tarjeta--dia { margin-top: 20px; }
+.tarjeta--dia .tarjeta__cabecera { align-items: baseline; }
+.tarjeta--plegable { margin-top: 20px; }
+.plegable summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+.plegable summary::-webkit-details-marker { display: none; }
+.plegable summary::after { content: '▾'; font-size: 20px; color: var(--tinta-suave); transition: transform .2s; }
+.plegable[open] summary::after { transform: rotate(180deg); }
+.plegable summary .tarjeta__titulo { margin: 0; display: flex; align-items: center; gap: 8px; }
+.plegable[open] .lista-repetidas { margin-top: 14px; }
+.atrasadas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; background: var(--amarillo); border-radius: 12px; font-size: 14px; color: rgb(var(--sobre-pastel)); }
+.atrasadas p { margin: 0; flex: 1 1 240px; }
+.atrasadas small { opacity: .75; }
+.propuesta-dia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0 4px; font-size: 14px; color: var(--tinta-suave); }
+.propuesta-dia p { margin: 0; }
+.propuesta-dia .boton { display: inline-flex; align-items: center; gap: 6px; }
+.propuesta-dia .icono { width: 15px; height: 15px; }
+.ver-antes { display: block; margin: 0 0 6px; font-size: 13px; }

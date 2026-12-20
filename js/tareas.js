@@ -1,6 +1,6 @@
 // Lista de tareas de un día, compartida por Inicio y el Planner.
 // Uso:
-//   htmlTareas(tareas, { vacio, placeholder, detalles, ocupados })  → HTML
+//   htmlTareas(tareas, { vacio, placeholder, detalles, ocupados, formulario })  → HTML (formulario: false = sin «añadir»)
 //     detalles: true  → botón para editar duración, importancia, límite y hora,
 //                       y el formulario de añadir pide duración e importancia
 //     ocupados: [{ nombre, inicio, fin }] → se intercalan en la agenda (minutos)
@@ -173,7 +173,9 @@ const filaOcupada = (o) => `
     <span class="ocupado__nombre">${esc(o.nombre)}</span>
   </li>`;
 
-export function htmlTareas(tareas, { vacio, placeholder = tr('Añade una tarea'), detalles = false, ocupados = [], dia = hoyISO() }) {
+export function htmlTareas(tareas, {
+  vacio, placeholder = tr('Añade una tarea'), detalles = false, ocupados = [], dia = hoyISO(), formulario = true,
+}) {
   // Agenda: lo que tiene hora (tareas y ocupaciones) por orden; luego lo que no tiene hora.
   const conHora = tareas.filter((t) => t.hora);
   const sinHora = tareas.filter((t) => !t.hora);
@@ -200,6 +202,7 @@ export function htmlTareas(tareas, { vacio, placeholder = tr('Añade una tarea')
         <option value="baja">${tr('Baja')}</option>
       </select>` : '';
 
+  if (!formulario) return lista;
   return `
     ${lista}
     <form class="nueva-tarea ${detalles ? 'nueva-tarea--detalles' : ''}" data-accion="tarea">
