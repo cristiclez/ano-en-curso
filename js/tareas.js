@@ -16,7 +16,28 @@ import {
   DURACIONES, IMPORTANCIAS, duracionDe, importanciaDe, aMin, deMin, durTexto,
 } from './horario.js';
 import { reglaDe, describir, guardarRepeticion } from './repetidas.js';
-import { tr } from './i18n.js';
+import { tr, tn } from './i18n.js';
+
+// Tareas sin hacer de días anteriores (de los últimos 60 días; las que se repiten no, porque vuelven solas).
+export function atrasadas(d) {
+  const hoy = hoyISO();
+  const desde = aISO(sumarDias(new Date(), -60));
+  return Object.entries(d.tareas || {})
+    .filter(([iso]) => iso < hoy && iso >= desde)
+    .flatMap(([iso, lista]) => lista.filter((x) => !x.hecha && !x.repetidaId).map((t) => ({ t, iso })))
+    .sort((a, b) => a.iso.localeCompare(b.iso));
+}
+
+export function htmlAtrasadas(d) {
+  const lista = atrasadas(d);
+  if (!lista.length) return '';
+  const nombres = lista.slice(0, 3).map(({ t, iso }) => `${esc(t.texto)} <small>(${fechaCorta(iso)})</small>`).join(' · ');
+  return `
+    <div class="atrasadas" role="note">
+      <p>⏳ ${tn(lista.length, 'Tienes {n} tarea de días anteriores:', 'Tienes {n} tareas de días anteriores:')} ${nombres}${lista.length > 3 ? ` ${tr('y {n} más', { n: lista.length - 3 })}` : ''}</p>
+      <button class="boton boton--suave boton--mini" type="button" data-pasar-atrasadas>${tr('Pasar a hoy')}</button>
+    </div>`;
+}
 
 let editando = null; // id de la tarea que se está editando
 
@@ -257,6 +278,22 @@ function dividir(d, dia, id, tamano) {
 export function conectarTareas(lienzo, fecha, pintar) {
   const alCampo = '.nueva-tarea .campo';
   editando = null;
+
+  // «Pasar a hoy» del aviso de atrasadas: sin hora, al final de hoy.
+  lienzo.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-pasar-atrasadas]')) return;
+    const hoy = hoyISO();
+    cambiar((d) => {
+      atrasadas(d).forEach(({ t, iso }) => {
+        d.tareas[iso] = (d.tareas[iso] || []).filter((x) => x.id !== t.id);
+        if (!d.tareas[iso].length) delete d.tareas[iso];
+        delete t.hora;
+        delete t.fija;
+        (d.tareas[hoy] ||= []).push(t);
+      });
+    });
+    pintar();
+  });
 
   lienzo.addEventListener('submit', (e) => {
     const accion = e.target.dataset.accion;

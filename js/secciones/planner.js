@@ -8,7 +8,7 @@ import {
   aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS, fechaCorta, nombreDia as nombreDeDia,
 } from '../fechas.js';
 import { tr, tn } from '../i18n.js';
-import { htmlTareas, conectarTareas, abrirEditor } from '../tareas.js';
+import { htmlTareas, htmlAtrasadas, conectarTareas, abrirEditor } from '../tareas.js';
 import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
 import { icono } from '../iconos.js';
 import {
@@ -228,26 +228,6 @@ function resumenDia(d, ts, plan, desdeMin, libres) {
     </div>`;
 }
 
-// Tareas sin hacer de días anteriores (de los últimos 60 días; las que se repiten no, porque vuelven solas).
-function atrasadas(d) {
-  const hoy = hoyISO();
-  const desde = aISO(sumarDias(new Date(), -60));
-  return Object.entries(d.tareas || {})
-    .filter(([iso]) => iso < hoy && iso >= desde)
-    .flatMap(([iso, lista]) => lista.filter((x) => !x.hecha && !x.repetidaId).map((t) => ({ t, iso })))
-    .sort((a, b) => a.iso.localeCompare(b.iso));
-}
-
-function avisoAtrasadas(d) {
-  const lista = atrasadas(d);
-  if (!lista.length) return '';
-  const nombres = lista.slice(0, 3).map(({ t, iso }) => `${esc(t.texto)} <small>(${diaCorto(iso)})</small>`).join(' · ');
-  return `
-    <div class="atrasadas" role="note">
-      <p>⏳ ${tn(lista.length, 'Tienes {n} tarea de días anteriores:', 'Tienes {n} tareas de días anteriores:')} ${nombres}${lista.length > 3 ? ` ${tr('y {n} más', { n: lista.length - 3 })}` : ''}</p>
-      <button class="boton boton--suave boton--mini" type="button" data-pasar-atrasadas>${tr('Pasar a hoy')}</button>
-    </div>`;
-}
 
 // Lo que tiene hora en un día, como bloques de la agenda. Las tareas y los eventos
 // (citas sueltas) se pueden tocar, arrastrar y estirar (js/agenda.js).
@@ -410,7 +390,7 @@ function html() {
       ${resumenDia(d, ts, plan, desdeMin, libres)}
       ${lineaPareja}
       ${lineaGoogle()}
-      ${esHoy ? avisoAtrasadas(d) : ''}
+      ${esHoy ? htmlAtrasadas(d) : ''}
       ${botonesVista()}
       ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, ahoraMin) : htmlTareas(ts, {
         vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
@@ -462,20 +442,6 @@ export default {
           const ts = d.tareas[elegido] || [];
           const colocadas = propuestaDelDia(d, ts, planDelDia(d, elegido));
           aplicarPropuesta(d, { colocadas, noCaben: [] }, deMin);
-        });
-        pintar('#titulo-dia');
-        return;
-      }
-      if (e.target.closest('[data-pasar-atrasadas]')) {
-        const hoy = hoyISO();
-        cambiar((d) => {
-          atrasadas(d).forEach(({ t, iso }) => {
-            d.tareas[iso] = (d.tareas[iso] || []).filter((x) => x.id !== t.id);
-            if (!d.tareas[iso].length) delete d.tareas[iso];
-            delete t.hora;
-            delete t.fija;
-            (d.tareas[hoy] ||= []).push(t);
-          });
         });
         pintar('#titulo-dia');
         return;

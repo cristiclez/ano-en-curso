@@ -14,7 +14,7 @@ import { datos } from './store.js';
 
 // Grupos de la barra lateral, en orden. (Se traducen al mostrarlos.)
 // «Mi {anio}» lleva el año del plan (js/anio.js).
-export const GRUPOS = ['Cada día', 'Mi {anio}', 'Mi avance', 'Cuenta'];
+export const GRUPOS = ['Cada día', 'Mi {anio}', 'Mi avance', 'Preparar'];
 
 // mostrar: si existe, la sección solo sale en el menú cuando devuelve true.
 const seccion = (id, nombre, icono, grupo, mostrar = null) => ({
@@ -25,7 +25,6 @@ export const SECCIONES = [
   seccion('inicio', 'Inicio', 'casa', 'Cada día'),
   seccion('planner', 'Planner diario', 'calendario', 'Cada día'),
   seccion('calendario', 'Mi calendario', 'mes', 'Cada día'),
-  seccion('horario', 'Mi horario', 'reloj', 'Cada día'),
   seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
   seccion('juegos', 'Juegos', 'dado', 'Cada día'),
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),
@@ -34,5 +33,6 @@ export const SECCIONES = [
   seccion('bingo', 'Bingo de metas', 'cuadricula', 'Mi {anio}'),
   seccion('progreso', 'Progreso', 'grafica', 'Mi avance'),
   seccion('revision', 'Revisión semanal', 'cuaderno', 'Mi avance'),
-  seccion('ajustes', 'Ajustes', 'ajustes', 'Cuenta'),
+  seccion('horario', 'Mi horario', 'reloj', 'Preparar'),
+  seccion('ajustes', 'Ajustes', 'ajustes', 'Preparar'),
 ];

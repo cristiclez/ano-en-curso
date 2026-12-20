@@ -2498,3 +2498,31 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .propuesta-dia .boton { display: inline-flex; align-items: center; gap: 6px; }
 .propuesta-dia .icono { width: 15px; height: 15px; }
 .ver-antes { display: block; margin: 0 0 6px; font-size: 13px; }
+
+/* Inicio de un vistazo (20-12-2026) */
+.tu-dia__planner { display: inline-flex; margin-top: 12px; }
+.tarjeta .atrasadas { margin-top: 4px; }
+.tocas { display: grid; gap: 8px; margin-top: 12px; }
+.toca { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 12px; background: var(--fondo-suave, var(--blanco)); color: inherit; text-decoration: none; transition: border-color .15s; }
+.toca:hover { border-color: var(--granate); }
+.toca__emoji { font-size: 24px; line-height: 1; }
+.toca__textos { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 1px; }
+.toca__que { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-tenue); }
+.toca__textos strong { font-weight: 600; }
+.toca__textos small { color: var(--tinta-suave); font-size: 13px; }
+.toca__estado { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--granate); white-space: nowrap; }
+.toca__estado .icono { width: 14px; height: 14px; }
+
+/* Mi calendario: resumen del día y ♥ en los planes (20-12-2026) */
+.marca-dia--plan { background: none !important; width: auto; height: auto; border-radius: 0; color: var(--granate); font-size: 10px; line-height: 8px; }
+.marca-dia--plan::before { content: '♥'; }
+.resumen-horas { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.resumen-horas__item { display: grid; grid-template-columns: 92px 14px 1fr; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; border-left: 3px solid var(--linea-fuerte); background: var(--blanco); }
+.resumen-horas__hora { font-variant-numeric: tabular-nums; color: var(--tinta-suave); font-size: 13px; }
+.resumen-horas__marca { color: var(--granate); text-align: center; }
+.resumen-horas__item--cita { border-left-color: var(--lila-fuerte); }
+.resumen-horas__item--plan { border-left-color: var(--granate); }
+.resumen-horas__item--google { border-left-color: var(--azul-fuerte); }
+.resumen-horas__item--tarea { border-left-color: var(--amarillo-fuerte); }
+.resumen-horas__item--bloque { color: var(--tinta-suave); background: transparent; }
+#dia-cal .boton[data-abrir-planner] { margin-top: 12px; }

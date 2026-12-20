@@ -1,9 +1,13 @@
-// INICIO · resumen del día: cifras, tareas de hoy,
-// hábitos de hoy y objetivos en marcha.
+// INICIO · el día de un vistazo: «Tu día» (citas, eventos, planes y tareas por horas, y las
+// atrasadas), hábitos de hoy, «Hoy toca» (juego y frase), notas y objetivos en marcha.
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
-import { htmlTareas, conectarTareas } from '../tareas.js';
+import { htmlTareas, htmlAtrasadas, conectarTareas } from '../tareas.js';
+import { planDelDia } from '../horario.js';
+import { nombrePareja } from '../pareja.js';
+import { JUEGOS, juegoDelDia, partida, puntosDe } from '../juegos.js';
+import { miFraseDeHoy, textoDe, significadoDe, loQueAprendo } from '../frases.js';
 import { asegurarRepetidas } from '../repetidas.js';
 import { semanaARevisar } from './revision.js';
 import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
@@ -15,7 +19,6 @@ import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
 import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from '../notas.js';
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import { listasParaTachar } from '../metas.js';
-import { nombrePareja } from '../pareja.js';
 import { TONOS } from '../ui.js';
 
 // Pósits: cuál se está editando, el color del nuevo y el último error.
@@ -25,17 +28,17 @@ let errorNota = '';
 
 // ---------- Piezas ----------
 
-// Antes de que empiece el año del plan, la cuenta atrás; durante el año, «Día N/365» (o 366).
+// Junto a la fecha: antes de que empiece el año del plan, la cuenta atrás; durante el año, «Día N de 365».
 function cuentaAtras(hoy = new Date()) {
   const anio = anioPlan();
   if (anio > hoy.getFullYear()) {
     const faltan = diasEntre(hoy, new Date(anio, 0, 1));
-    return { etiqueta: t('Para {anio}', { anio }), valor: `${faltan}<small> ${tn(faltan, 'día', 'días')}</small>` };
+    return tn(faltan, 'Falta {n} día para {anio}', 'Faltan {n} días para {anio}', { anio });
   }
   const y = hoy.getFullYear();
   const dia = diasEntre(new Date(y, 0, 1), hoy) + 1;
   const total = diasEntre(new Date(y, 0, 1), new Date(y + 1, 0, 1));
-  return { etiqueta: t('Día del año'), valor: `${dia}<small>/${total}</small>` };
+  return t('Día {n} de {total}', { n: dia, total });
 }
 
 // Desde el 1 de diciembre: invitación a preparar el año siguiente.
@@ -50,14 +53,6 @@ function avisoAnioNuevo(d) {
         : t('Se acerca {anio}: ¿lo preparas? Elige qué objetivos te llevas y estrena un bingo nuevo.', { anio: siguiente })}</p>
       <a class="boton boton--suave" href="#/objetivos">${t('Preparar {anio}', { anio: siguiente })} ${icono('flecha')}</a>
     </section>`;
-}
-
-function cifra(color, etiqueta, valor) {
-  return `
-    <div class="cifra" style="background: var(--${color})">
-      <p class="cifra__etiqueta">${etiqueta}</p>
-      <p class="cifra__valor">${valor}</p>
-    </div>`;
 }
 
 function habito(h, hecho) {
@@ -116,6 +111,36 @@ function avisoBingo(d) {
     <section class="tarjeta aviso-revision aviso-bingo">
       <p>🎯 ${tn(n, 'Tienes una casilla del bingo <em>lista para tachar</em>.', 'Tienes {n} casillas del bingo <em>listas para tachar</em>.')}</p>
       <a class="boton boton--suave" href="#/bingo">${t('Tacharlas')} ${icono('flecha')}</a>
+    </section>`;
+}
+
+// El juego de hoy y, con pareja, la frase del día.
+function hoyToca(hoy) {
+  const id = juegoDelDia(hoy);
+  const j = JUEGOS[id];
+  const p = puntosDe(partida(hoy));
+  const juego = `
+    <a class="toca" href="#/juegos">
+      <span class="toca__emoji" aria-hidden="true">${j.emoji}</span>
+      <span class="toca__textos"><span class="toca__que">${t('Juego de hoy')}</span><strong>${j.nombre}</strong></span>
+      <span class="toca__estado">${p.terminado ? `✓ ${tn(p.total, '{n} punto', '{n} puntos')}` : partida(hoy) ? t('A medias') : t('Jugar')} ${icono('flecha')}</span>
+    </a>`;
+  let frase = '';
+  const f = hayNosotros() ? miFraseDeHoy() : null;
+  if (f?.f) {
+    const lengua = loQueAprendo();
+    frase = `
+      <a class="toca" href="#/nosotros">
+        <span class="toca__emoji" aria-hidden="true">${lengua === 'el' ? '🇬🇷' : '🇪🇸'}</span>
+        <span class="toca__textos"><span class="toca__que">${t('Tu frase de hoy')}</span><strong lang="${lengua}">${esc(textoDe(f.f, lengua))}</strong>
+          <small>${esc(significadoDe(f.f, lengua))}</small></span>
+        <span class="toca__estado">${f.sabida ? '✓' : ''} ${icono('flecha')}</span>
+      </a>`;
+  }
+  return `
+    <section class="tarjeta" aria-labelledby="titulo-toca">
+      <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
+      <div class="tocas">${juego}${frase}</div>
     </section>`;
 }
 
@@ -188,19 +213,17 @@ function html() {
   const d = datos();
   const hoy = hoyISO();
   const tareas = d.tareas[hoy] || [];
-  const hechas = tareas.filter((t) => t.hecha).length;
-  const habitosHechos = d.habitos.filter((h) => d.registrosHabitos[h.id]?.[hoy]).length;
+  const hechas = tareas.filter((x) => x.hecha).length;
   const objetivos = objetivosDelPlan(d);
   const enMarcha = objetivos.filter((o) => progresoObjetivo(o) < 100);
-  const media = objetivos.length
-    ? Math.round(objetivos.reduce((s, o) => s + progresoObjetivo(o), 0) / objetivos.length)
-    : 0;
   const nombre = (d.perfil.nombre || '').trim().replace(/\*/g, '');
-  const cuenta = cuentaAtras();
+  const plan = planDelDia(d, hoy);
+  // Los avisos, de uno en uno: el primero que toque.
+  const aviso = avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
 
   return `
     ${cabecera({
-      etiqueta: fechaLarga(),
+      etiqueta: `${fechaLarga()} · ${cuentaAtras()}`,
       titulo: nombre ? `${saludo()}, *${esc(nombre)}*` : `${saludo()}, *${t('qué bien verte')}*`,
       traducir: false,
     })}
@@ -212,29 +235,23 @@ function html() {
         <button class="boton" type="submit">${t('Guardar')}</button>
       </form>`}
 
-    ${avisoAnioNuevo(d)}
-    ${avisoRevision(d)}
-    ${avisoBingo(d)}
-
-    <section class="cifras" aria-label="${t('Resumen')}">
-      ${cifra('amarillo', t('Tareas de hoy'), `${hechas}<small>/${tareas.length}</small>`)}
-      ${cifra('rosa', t('Hábitos de hoy'), `${habitosHechos}<small>/${d.habitos.length}</small>`)}
-      ${cifra('azul', t('Avance de objetivos'), `${media}<small>%</small>`)}
-      ${cifra('verde', cuenta.etiqueta, cuenta.valor)}
-    </section>
+    ${aviso}
 
     <div class="inicio-rejilla">
       <div class="columna">
-        <section class="tarjeta">
-          ${cabeceraTarjeta(t('Tareas de hoy'), 'planner', t('Ver planner'))}
+        <section class="tarjeta" aria-labelledby="titulo-tu-dia">
+          <div class="tarjeta__cabecera">
+            <h2 class="tarjeta__titulo" id="titulo-tu-dia">${t('Tu día')}</h2>
+            <span class="contador">${tareas.length ? tn(hechas, '{n} hecha', '{n} hechas') + ` / ${tareas.length}` : ''}</span>
+          </div>
+          ${htmlAtrasadas(d)}
           ${htmlTareas(tareas, {
-            vacio: t('Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?'),
+            vacio: plan.ocupados.length || plan.google.length ? '' : t('Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?'),
             placeholder: t('Añade una tarea para hoy'),
+            ocupados: [...plan.ocupados, ...plan.google].sort((a, b) => a.inicio - b.inicio),
           })}
+          <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Organizarlo en el Planner')} ${icono('flecha')}</a>
         </section>
-
-        ${htmlNotas(d)}
-
       </div>
 
       <div class="columna">
@@ -244,6 +261,10 @@ function html() {
             ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(h, !!d.registrosHabitos[h.id]?.[hoy])).join('')}</ul>`
             : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
         </section>
+
+        ${hoyToca(hoy)}
+
+        ${htmlNotas(d)}
 
         <section class="tarjeta">
           ${cabeceraTarjeta(t('Objetivos en marcha'), 'objetivos', t('Ver objetivos'))}
