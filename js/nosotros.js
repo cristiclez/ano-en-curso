@@ -72,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -82,6 +82,7 @@ function actual() {
   cache.fichas ||= {};
   cache.acuerdos ||= {};
   cache.notas ||= {};
+  cache.listas ||= {};
   return cache;
 }
 
@@ -200,6 +201,11 @@ export const notasCompartidas = () => actual().notas;
 export const guardarNotaCompartida = (nota) => escribir('notas', nota.id, nota);
 export const borrarNotaCompartida = (id) => escribir('notas', id, null);
 
+// Listas compartidas (js/listas.js): cada elemento es una entrada, para que no se pisen.
+export const listasCompartidas = () => actual().listas;
+export const guardarElementoCompartido = (e) => escribir('listas', e.id, e);
+export const borrarElementoCompartido = (id) => escribir('listas', id, null);
+
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
 function subirFicha() {
@@ -229,7 +235,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {},
+      notas: doc?.notas || {}, listas: doc?.listas || {},
     };
     subirFicha();
     guardarCache();

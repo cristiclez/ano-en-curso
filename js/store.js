@@ -32,6 +32,7 @@
 //    juegos:            { monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
 //    dinero:            { gastos, huchas, sueldos, ingresos }              (ver js/dinero.js)
 //    notas:             [ { id, texto, color, fijada, creado, editado } ]  pósits privados (los compartidos, en js/nosotros.js)
+//    listas:            [ { id, lista, texto, nota, hecho, ref?, creado } ]  listas privadas (las compartidas, en js/nosotros.js; ver js/listas.js)
 //    google:            copia de los eventos de Google Calendar (ver js/google.js); sin ella, no está conectada
 //    modificado:        marca de tiempo (ms) del último cambio; la usa
 //                       js/sync.js para saber qué copia es más nueva.
@@ -56,6 +57,7 @@ const vacio = () => ({
   juegos: { partidas: {} },
   dinero: { gastos: [], huchas: [] },
   notas: [],
+  listas: [],
   bingo: { version: 3, tamano: 3, casillas: Array(9).fill(null) },
   horario: {
     jornadas: [0, 1, 2, 3, 4, 5, 6].map((i) => (i < 5 ? { inicio: '08:00', fin: '21:00' } : { inicio: '10:00', fin: '20:00' })),

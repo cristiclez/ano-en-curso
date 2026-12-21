@@ -24,6 +24,7 @@ const DIBUJOS = {
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   varita: '<path d="M4.5 19.5 15 9"/><path d="M15 4v2.5M15 11.5V14M10.5 9H13M17 9h2.5M12 6l1.2 1.2M16.8 10.8 18 12M18 6l-1.2 1.2"/>',
   cuaderno: '<path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5M9.5 10l1.8 1.8L15 8.2M9.5 15.5h5"/>',
+  lista: '<path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.4"/>',
   lapiz:'<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
   // Áreas de vida
   maletin: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5v-2A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
