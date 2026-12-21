@@ -3,7 +3,7 @@
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
-import { htmlTareas, htmlAtrasadas, conectarTareas } from '../tareas.js';
+import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas } from '../tareas.js';
 import { planDelDia } from '../horario.js';
 import { nombrePareja } from '../pareja.js';
 import { JUEGOS, juegoDelDia, partida, puntosDe } from '../juegos.js';
@@ -219,7 +219,7 @@ function html() {
   const nombre = (d.perfil.nombre || '').trim().replace(/\*/g, '');
   const plan = planDelDia(d, hoy);
   // Los avisos, de uno en uno: el primero que toque.
-  const aviso = avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
+  const aviso = htmlCerrarDia(d) || avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
 
   return `
     ${cabecera({

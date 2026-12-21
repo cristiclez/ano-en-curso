@@ -44,10 +44,11 @@ const redondear = (min) => Math.ceil(min / 15) * 15;
 /**
  * desde, hasta: 'AAAA-MM-DD'. ahora: Date (para no colocar nada en el pasado).
  * incluirAtrasadas: también las pendientes de días anteriores a «desde».
+ * incluirSinDia: también las tareas sin día («cuando haya hueco»; las de «algún día» no). Su origen es 'sin-dia'.
  * Devuelve { colocadas: [{ id, texto, origen, dia, inicio, fin }],
  *            noCaben: [{ id, texto, origen, motivo }], libresPorDia: { iso: minutos } }
  */
-export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasadas = false }) {
+export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasadas = false, incluirSinDia = false }) {
   const hoy = aISO(ahora);
   const dias = [];
   for (let iso = desde; iso <= hasta; iso = aISO(sumarDias(desdeISO(iso), 1))) dias.push(iso);
@@ -68,6 +69,9 @@ export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasada
       candidatas.push({ t, origen: iso, orden });
     });
   });
+  if (incluirSinDia) {
+    (d.sinDia || []).forEach((t, orden) => { if (!t.hecha && !t.algunDia) candidatas.push({ t, origen: 'sin-dia', orden }); });
+  }
 
   // Huecos libres de cada día (hoy, solo desde ahora)
   const descanso = d.horario.descanso ?? 10;
@@ -126,6 +130,11 @@ export function organizar(d, { desde, hasta, ahora = new Date(), incluirAtrasada
 // A las que no caben se les quita la hora automática (dejan de estar en la agenda).
 export function aplicarPropuesta(d, { colocadas, noCaben }, deMin) {
   const sacar = (origen, id) => {
+    if (origen === 'sin-dia') {
+      const t = (d.sinDia || []).find((x) => x.id === id);
+      d.sinDia = (d.sinDia || []).filter((x) => x.id !== id);
+      return t;
+    }
     const lista = d.tareas[origen] || [];
     const t = lista.find((x) => x.id === id);
     d.tareas[origen] = lista.filter((x) => x.id !== id);

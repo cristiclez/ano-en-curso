@@ -3,12 +3,12 @@
 // agenda por horas, la semana por horas o la lista) y, plegadas, las que se repiten.
 
 import { cabecera, barraSemana, esc } from '../ui.js';
-import { datos, cambiar } from '../store.js';
+import { datos, cambiar, nuevoId } from '../store.js';
 import {
   aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS, fechaCorta, nombreDia as nombreDeDia,
 } from '../fechas.js';
 import { tr, tn } from '../i18n.js';
-import { htmlTareas, htmlAtrasadas, conectarTareas, abrirEditor } from '../tareas.js';
+import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas, abrirEditor } from '../tareas.js';
 import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
 import { icono } from '../iconos.js';
 import {
@@ -50,7 +50,7 @@ function periodo() {
   const hoy = hoyISO();
   if (domingo < hoy) return null; // semana pasada
   const desde = lunes > hoy ? lunes : hoy;
-  return { desde, hasta: domingo, incluirAtrasadas: desde === hoy };
+  return { desde, hasta: domingo, incluirAtrasadas: desde === hoy, incluirSinDia: true };
 }
 
 const diaCorto = (iso) => fechaCorta(desdeISO(iso));
@@ -59,7 +59,7 @@ const nombreDia = (iso) => {
   const n = nombreRelativo(iso);
   return `${n[0].toUpperCase()}${n.slice(1)} ${desdeISO(iso).getDate()}`;
 };
-const desdeTexto = (iso) => (iso === hoyISO() ? tr('hoy') : nombreRelativo(iso).toLowerCase());
+const desdeTexto = (iso) => (iso === 'sin-dia' ? tr('sin día') : iso === hoyISO() ? tr('hoy') : nombreRelativo(iso).toLowerCase());
 
 function htmlPropuesta() {
   if (!propuesta) return '';
@@ -88,7 +88,7 @@ function htmlPropuesta() {
         ${noCaben.map((n) => `
           <li>
             <span class="propuesta__texto"><strong>${esc(n.texto)}</strong> · ${n.motivo}</span>
-            ${n.larga ? `<button class="boton boton--suave boton--mini" type="button" data-partir="${n.id}" data-origen="${n.origen}">${tr('Dividir')}</button>` : ''}
+            ${n.larga && n.origen !== 'sin-dia' ? `<button class="boton boton--suave boton--mini" type="button" data-partir="${n.id}" data-origen="${n.origen}">${tr('Dividir')}</button>` : ''}
           </li>`).join('')}
       </ul>
       <p class="nota-pie">${tr('Se quedan en su día, sin hora. Puedes acortarlas, quitar algo o hacer hueco en <a href="#/horario">Mi horario</a>.')}</p>
@@ -158,6 +158,42 @@ function selectorSemana(dias) {
       </div>
       ${mensaje ? `<p class="aviso aviso--ok" role="status">${esc(mensaje)}</p>` : ''}
       ${intencion ? `<p class="intencion-semana">${tr('Tu intención para esta semana:')} <em>«${esc(intencion)}»</em></p>` : ''}
+    </section>`;
+}
+
+// Tareas sin día: «cuando haya hueco» (el organizador las coloca) y, plegadas, «algún día».
+function htmlSinDia(d) {
+  const todas = (d.sinDia || []).filter((x) => !x.hecha);
+  const hueco = todas.filter((x) => !x.algunDia);
+  const algun = todas.filter((x) => x.algunDia);
+  const a = nombreRelativo(elegido);
+  const destino = [tr('Hoy'), tr('Mañana'), tr('Ayer')].includes(a) ? a : diaCorto(elegido);
+  const fila = (x) => `
+    <li class="sin-dia__item">
+      <span class="sin-dia__texto">${esc(x.texto)} <small>${durTexto(duracionDe(x))}</small></span>
+      <span class="sin-dia__botones">
+        ${elegido >= hoyISO() ? `<button class="boton-mini" type="button" data-sindia-al-dia="${x.id}" title="${tr('Pasarla al día que estás viendo')}">→ ${esc(destino)}</button>` : ''}
+        <button class="boton-mini" type="button" data-sindia-algun="${x.id}">${x.algunDia ? tr('Cuando haya hueco') : tr('Algún día')}</button>
+        <button class="boton-icono boton-icono--visible" type="button" data-sindia-borrar="${x.id}" aria-label="${tr('Borrar «{x}»', { x: esc(x.texto) })}" title="${tr('Borrar')}">${icono('cerrar')}</button>
+      </span>
+    </li>`;
+  return `
+    <section class="tarjeta sin-dia" aria-labelledby="titulo-sin-dia">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-sin-dia">${tr('Sin día')}</h2>
+        ${hueco.length ? `<span class="contador">${hueco.length}</span>` : ''}
+      </div>
+      <p class="nota-pie">${tr('Lo que quieres hacer pero no sabes cuándo. «Organizar mi semana» lo coloca en tus huecos libres.')}</p>
+      <form class="lista__nuevo" data-accion="sin-dia">
+        <input class="campo" name="texto" maxlength="140" placeholder="${tr('Apunta algo sin día')}" aria-label="${tr('Apunta algo sin día')}" autocomplete="off" required>
+        <button class="boton" type="submit" aria-label="${tr('Añadir')}">${icono('mas')}</button>
+      </form>
+      ${hueco.length ? `<ul class="sin-dia__lista">${hueco.map(fila).join('')}</ul>` : ''}
+      <details class="plegable sin-dia__algun" ${algun.length ? '' : 'hidden'}>
+        <summary><span>☾ ${tr('Algún día')} <span class="contador">${algun.length}</span></span></summary>
+        <p class="nota-pie">${tr('Ideas sin prisa. El organizador no las toca.')}</p>
+        <ul class="sin-dia__lista">${algun.map(fila).join('')}</ul>
+      </details>
     </section>`;
 }
 
@@ -376,6 +412,7 @@ function html() {
       ${selectorSemana(dias)}
       ${htmlPropuesta()}
       ${htmlSemana(d, dias)}
+      ${htmlSinDia(d)}
       ${tarjetaRepetidas()}`;
   }
 
@@ -390,6 +427,7 @@ function html() {
       ${resumenDia(d, ts, plan, desdeMin, libres)}
       ${lineaPareja}
       ${lineaGoogle()}
+      ${esHoy ? htmlCerrarDia(d) : ''}
       ${esHoy ? htmlAtrasadas(d) : ''}
       ${botonesVista()}
       ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, ahoraMin) : htmlTareas(ts, {
@@ -400,6 +438,7 @@ function html() {
         dia: elegido,
       })}
     </section>
+    ${htmlSinDia(d)}
     ${tarjetaRepetidas()}`;
 }
 
@@ -417,6 +456,15 @@ export default {
     conectarAgenda(lienzo);
     if (editorPendiente) { abrirEditor(editorPendiente); editorPendiente = null; }
     conectarLineaGoogle(lienzo, pintar);
+
+    lienzo.addEventListener('submit', (e) => {
+      if (e.target.dataset.accion !== 'sin-dia') return;
+      e.preventDefault();
+      const texto = e.target.texto.value.trim();
+      if (!texto) return;
+      cambiar((d) => { (d.sinDia ||= []).push({ id: nuevoId(), texto, hecha: false, creado: Date.now() }); });
+      pintar('.sin-dia [name="texto"]');
+    });
 
     lienzo.addEventListener('click', (e) => {
       const vista = e.target.closest('[data-vista-dia]');
@@ -466,6 +514,21 @@ export default {
         return;
       }
       const partir = e.target.closest('[data-partir]');
+      const alDia = e.target.closest('[data-sindia-al-dia]');
+      const algun = e.target.closest('[data-sindia-algun]');
+      const borrarSd = e.target.closest('[data-sindia-borrar]');
+      if (alDia || algun || borrarSd) {
+        const id = (alDia || algun || borrarSd).dataset[alDia ? 'sindiaAlDia' : algun ? 'sindiaAlgun' : 'sindiaBorrar'];
+        cambiar((d) => {
+          const t = (d.sinDia || []).find((x) => x.id === id);
+          if (!t) return;
+          if (algun) { if (t.algunDia) delete t.algunDia; else t.algunDia = true; return; }
+          d.sinDia = d.sinDia.filter((x) => x.id !== id);
+          if (alDia) { delete t.algunDia; (d.tareas[elegido] ||= []).push(t); }
+        });
+        pintar(alDia ? '#titulo-dia' : '#titulo-sin-dia');
+        return;
+      }
       if (partir) {
         // Abre el editor de esa tarea en su día, con «Dividir en partes» a mano.
         elegido = partir.dataset.origen;

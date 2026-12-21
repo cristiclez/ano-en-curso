@@ -39,6 +39,55 @@ export function htmlAtrasadas(d) {
     </div>`;
 }
 
+// ---------- Cerrar el día ----------
+// Desde las 19:00, si quedan tareas de hoy sin hacer: ¿qué hacemos con ellas?
+const CLAVE_CERRADO = 'ano-en-curso:dia-cerrado';
+
+export function htmlCerrarDia(d, ahora = new Date()) {
+  const hoy = hoyISO();
+  if (ahora.getHours() < 19 || localStorage.getItem(CLAVE_CERRADO) === hoy) return '';
+  const todas = d.tareas[hoy] || [];
+  const quedan = todas.filter((x) => !x.hecha && !x.repetidaId);
+  if (!quedan.length) return '';
+  const hechas = todas.filter((x) => x.hecha).length;
+  const repes = todas.filter((x) => !x.hecha && x.repetidaId).length;
+  return `
+    <section class="tarjeta cerrar-dia" aria-labelledby="titulo-cerrar-dia">
+      <h2 class="tarjeta__titulo" id="titulo-cerrar-dia">🌙 ${tr('Cerrar el día')}</h2>
+      <p class="cerrar-dia__texto">${tr('Has hecho {h} de {n}. ¿Qué hacemos con lo que queda?', { h: hechas, n: todas.length })}</p>
+      <ul class="cerrar-dia__lista">
+        ${quedan.map((x) => `
+          <li>
+            <span class="cerrar-dia__nombre">${esc(x.texto)}</span>
+            <span class="cerrar-dia__botones">
+              <button class="boton-mini" type="button" data-cerrar-manana="${x.id}">${tr('Mañana')}</button>
+              <button class="boton-mini" type="button" data-cerrar-sindia="${x.id}">${tr('Sin día')}</button>
+              <button class="boton-icono boton-icono--visible" type="button" data-cerrar-borrar="${x.id}" aria-label="${tr('Borrar «{x}»', { x: esc(x.texto) })}" title="${tr('Borrar')}">${icono('cerrar')}</button>
+            </span>
+          </li>`).join('')}
+      </ul>
+      ${repes ? `<p class="nota-pie">${tn(repes, 'Además queda {n} que se repite: esa vuelve sola.', 'Además quedan {n} que se repiten: esas vuelven solas.')}</p>` : ''}
+      <div class="cerrar-dia__pie">
+        ${quedan.length > 1 ? `<button class="boton boton--mini" type="button" data-cerrar-todo>${tr('Todo a mañana')}</button>` : ''}
+        <button class="boton boton--suave boton--mini" type="button" data-cerrar-listo>${tr('Así está bien por hoy')}</button>
+      </div>
+    </section>`;
+}
+
+// Saca una tarea de hoy y la pone mañana o sin día (sin hora).
+function moverDeHoy(d, id, destino) {
+  const hoy = hoyISO();
+  const lista = d.tareas[hoy] || [];
+  const t = lista.find((x) => x.id === id);
+  if (!t) return;
+  d.tareas[hoy] = lista.filter((x) => x.id !== id);
+  if (!d.tareas[hoy].length) delete d.tareas[hoy];
+  delete t.hora;
+  delete t.fija;
+  if (destino === 'sin-dia') (d.sinDia ||= []).push(t);
+  else (d.tareas[aISO(sumarDias(new Date(), 1))] ||= []).push(t);
+}
+
 let editando = null; // id de la tarea que se está editando
 
 // Abre el editor de una tarea (lo usa el Planner desde «No caben»).
@@ -68,6 +117,7 @@ function chips(t) {
     const l = textoLimite(t.limite);
     partes.push(`<span class="chip ${l.urgente && !t.hecha ? 'chip--urgente' : ''}">⏰ ${l.texto}</span>`);
   }
+  if (t.pasos?.length) partes.push(`<span class="chip">☑ ${t.pasos.filter((x) => x.hecho).length}/${t.pasos.length}</span>`);
   if (t.fija && t.hora) partes.push(`<span class="chip" title="${tr('Hora puesta a mano: el organizador no la mueve')}">📌 ${tr('fija')}</span>`);
   const regla = reglaDe(t);
   if (regla) partes.push(`<span class="chip chip--repite" title="${tr('Se repite')}">↻ ${describir(regla)}</span>`);
@@ -154,6 +204,8 @@ function editor(t, dia) {
           </label>
         </div>
         <p class="nota-pie">${tr('Con hora fija, «Organizar mi semana» la deja donde está. Sin ella, la coloca en tu mejor hueco libre.')}</p>
+        <label class="campo-etiqueta" for="et-pasos">${tr('Pasos')} <span class="opcional">${tr('(uno por línea, opcional)')}</span></label>
+        <textarea class="campo" id="et-pasos" name="pasos" rows="3" maxlength="1500" placeholder="${tr('Por ejemplo: comprar billetes, hacer la maleta…')}">${esc((t.pasos || []).map((x) => x.texto).join('\n'))}</textarea>
         ${bloqueRepetir(t, dia)}
         ${bloqueDividir(t)}
         <div class="tarea-editor__botones">
@@ -185,6 +237,13 @@ function item(t, { detalles, dia }) {
       ${detalles ? `<button class="boton-icono" type="button" data-editar-tarea="${t.id}" aria-label="${tr('Editar «{x}»', { x: esc(t.texto) })}" title="${tr('Duración, importancia, fecha límite y hora')}">${icono('lapiz')}</button>` : ''}
       ${t.hecha ? '' : `<button class="boton-icono" type="button" data-mover="${t.id}" aria-label="${tr('Pasar «{x}» al día siguiente', { x: esc(t.texto) })}" title="${tr('Pasar al día siguiente')}">${icono('flecha')}</button>`}
       <button class="boton-icono" type="button" data-borrar="${t.id}" aria-label="${tr('Borrar «{x}»', { x: esc(t.texto) })}" title="${tr('Borrar')}">${icono('cerrar')}</button>
+      ${t.pasos?.length ? `
+        <ul class="tarea__pasos">
+          ${t.pasos.map((x) => `
+            <li><label class="paso-mini ${x.hecho ? 'paso-mini--hecho' : ''}">
+              <input type="checkbox" data-paso="${t.id}:${x.id}" ${x.hecho ? 'checked' : ''}> ${esc(x.texto)}
+            </label></li>`).join('')}
+        </ul>` : ''}
     </li>`;
 }
 
@@ -279,6 +338,25 @@ export function conectarTareas(lienzo, fecha, pintar) {
   const alCampo = '.nueva-tarea .campo';
   editando = null;
 
+  // «Cerrar el día»
+  lienzo.addEventListener('click', (e) => {
+    const b = (sel) => e.target.closest(sel);
+    const hoy = hoyISO();
+    if (b('[data-cerrar-manana]')) cambiar((d) => moverDeHoy(d, b('[data-cerrar-manana]').dataset.cerrarManana, 'manana'));
+    else if (b('[data-cerrar-sindia]')) cambiar((d) => moverDeHoy(d, b('[data-cerrar-sindia]').dataset.cerrarSindia, 'sin-dia'));
+    else if (b('[data-cerrar-borrar]')) {
+      const id = b('[data-cerrar-borrar]').dataset.cerrarBorrar;
+      cambiar((d) => {
+        d.tareas[hoy] = (d.tareas[hoy] || []).filter((x) => x.id !== id);
+        if (!d.tareas[hoy].length) delete d.tareas[hoy];
+      });
+    } else if (b('[data-cerrar-todo]')) {
+      cambiar((d) => (d.tareas[hoy] || []).filter((x) => !x.hecha && !x.repetidaId).forEach((x) => moverDeHoy(d, x.id, 'manana')));
+    } else if (b('[data-cerrar-listo]')) localStorage.setItem(CLAVE_CERRADO, hoy);
+    else return;
+    pintar();
+  });
+
   // «Pasar a hoy» del aviso de atrasadas: sin hora, al final de hoy.
   lienzo.addEventListener('click', (e) => {
     if (!e.target.closest('[data-pasar-atrasadas]')) return;
@@ -319,6 +397,10 @@ export function conectarTareas(lienzo, fecha, pintar) {
           delete t.hora;
           delete t.fija;
         }
+        const antes = t.pasos || [];
+        const pasos = f.pasos.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 30)
+          .map((texto) => antes.find((x) => x.texto === texto) || { id: nuevoId(), texto, hecho: false });
+        if (pasos.length) t.pasos = pasos; else delete t.pasos;
         guardarRepeticion(d, t, dia, leerRepeticion(f, dia));
       });
       editando = null;
@@ -344,6 +426,26 @@ export function conectarTareas(lienzo, fecha, pintar) {
   lienzo.addEventListener('change', (e) => {
     if (e.target.name === 'repetir') {
       e.target.closest('.repetir').dataset.modo = e.target.value;
+      return;
+    }
+    if (e.target.dataset.paso) {
+      const [idT, idP] = e.target.dataset.paso.split(':');
+      const dia = fecha();
+      cambiar((d) => {
+        const t = (d.tareas[dia] || []).find((x) => x.id === idT);
+        const paso = t?.pasos?.find((x) => x.id === idP);
+        if (!paso) return;
+        paso.hecho = e.target.checked;
+        // Con todos los pasos hechos, la tarea queda hecha (y al desmarcar uno, vuelve a pendiente).
+        const todos = t.pasos.every((x) => x.hecho);
+        if (todos !== !!t.hecha) {
+          t.hecha = todos;
+          const o = t.pasoId && d.objetivos.find((x) => x.id === t.objetivoId);
+          const pasoObj = o?.pasos?.find((x) => x.id === t.pasoId);
+          if (pasoObj) pasoObj.hecho = t.hecha;
+        }
+      });
+      pintar(`[data-paso="${idT}:${idP}"]`);
       return;
     }
     const id = e.target.dataset.tarea;

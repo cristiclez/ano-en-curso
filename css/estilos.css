@@ -2567,3 +2567,28 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .idea__botones { display: flex; flex-wrap: wrap; gap: 6px; }
 .idea__botones .boton { display: inline-flex; align-items: center; gap: 4px; }
 .idea__botones .icono { width: 14px; height: 14px; }
+
+/* Sin día, pasos y cerrar el día (21-12-2026) */
+.sin-dia { margin-top: 20px; }
+.sin-dia__lista { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.sin-dia__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border: 1px dashed var(--linea-fuerte); border-radius: 12px; background: var(--blanco); }
+.sin-dia__texto { min-width: 0; overflow-wrap: anywhere; }
+.sin-dia__texto small { color: var(--tinta-tenue); margin-left: 4px; }
+.sin-dia__botones { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.sin-dia__algun { margin-top: 10px; }
+.sin-dia__algun summary { font-size: 14px; color: var(--tinta-suave); }
+.sin-dia__algun[open] .sin-dia__lista { margin-top: 8px; }
+.tarea { flex-wrap: wrap; }
+.tarea__pasos { flex-basis: 100%; list-style: none; margin: 2px 0 0 40px; padding: 0; display: grid; gap: 2px; }
+.tarea--con-hora .tarea__pasos { margin-left: 104px; }
+.paso-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--tinta-suave); cursor: pointer; }
+.paso-mini input { accent-color: var(--granate); width: 15px; height: 15px; }
+.paso-mini--hecho { text-decoration: line-through; color: var(--tinta-tenue); }
+@media (max-width: 560px) { .tarea--con-hora .tarea__pasos { margin-left: 40px; } }
+.cerrar-dia { margin: 0 0 14px; border-top: 3px solid var(--lila-fuerte); background: linear-gradient(var(--lila), var(--lila)) padding-box; background: color-mix(in srgb, var(--lila) 45%, var(--papel, var(--blanco))); }
+.tarjeta--dia .cerrar-dia { box-shadow: none; }
+.cerrar-dia__texto { margin: 4px 0 10px; }
+.cerrar-dia__lista { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.cerrar-dia__lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--blanco); }
+.cerrar-dia__botones { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.cerrar-dia__pie { display: flex; flex-wrap: wrap; gap: 8px; }

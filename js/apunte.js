@@ -95,7 +95,8 @@ function guardar(e) {
         }
       } else {
         x = { id: nuevoId(), hecha: false };
-        (d.tareas[e.iso] ||= []).push(x);
+        if (e.iso) (d.tareas[e.iso] ||= []).push(x);
+        else { (d.sinDia ||= []).push(x); e.hora = null; } // sin día: sin hora
         nuevaClave = `t:${x.id}`;
       }
       x.texto = e.texto;
@@ -128,6 +129,7 @@ let dialogo = null;
 let e = null; // lo que se está apuntando
 
 const diaTexto = (iso) => {
+  if (!iso) return t('Sin día');
   const hoy = hoyISO();
   if (iso === hoy) return t('Hoy');
   if (iso === aISO(sumarDias(desdeISO(hoy), 1))) return t('Mañana');
@@ -167,6 +169,7 @@ function htmlDialogo() {
         <div class="apunte__opciones">
           <button class="filtro" type="button" data-apunte-dia="${hoyISO()}" aria-pressed="${e.iso === hoyISO()}">${t('Hoy')}</button>
           <button class="filtro" type="button" data-apunte-dia="${manana}" aria-pressed="${e.iso === manana}">${t('Mañana')}</button>
+          ${e.tipo === 'tarea' && !e.clave ? `<button class="filtro" type="button" data-apunte-dia="" aria-pressed="${!e.iso}" title="${t('Para cuando haya hueco: sale en el Planner, en «Sin día»')}">${t('Sin día')}</button>` : ''}
           <input class="campo campo--fecha" type="date" name="dia" value="${e.iso}" aria-label="${t('Día')}">
         </div>
       </div>
@@ -249,6 +252,7 @@ function crearDialogo() {
     if (b('[data-apunte-tipo]')) {
       e.tipo = b('[data-apunte-tipo]').dataset.apunteTipo;
       localStorage.setItem(CLAVE_TIPO, e.tipo);
+      if (e.tipo === 'evento' && !e.iso) e.iso = diaSugerido(); // un evento siempre tiene día
       if (!e.tocado.dur && !e.base.dur) e.dur = e.tipo === 'tarea' ? 30 : 60;
       pintar(`[data-apunte-tipo="${e.tipo}"]`);
     } else if (b('[data-apunte-dia]')) {
@@ -297,7 +301,7 @@ function avisoGuardado(x) {
   aviso.querySelector('button').addEventListener('click', () => {
     aviso.remove();
     import('./secciones/planner.js').then((p) => {
-      p.abrirDia(x.iso);
+      p.abrirDia(x.iso || hoyISO());
       if (location.hash !== '#/planner') location.hash = '#/planner'; else avisarCambio();
     });
   });

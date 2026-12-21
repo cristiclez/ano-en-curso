@@ -32,6 +32,7 @@
 //    juegos:            { monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
 //    dinero:            { gastos, huchas, sueldos, ingresos }              (ver js/dinero.js)
 //    notas:             [ { id, texto, color, fijada, creado, editado } ]  pósits privados (los compartidos, en js/nosotros.js)
+//    sinDia:            [ tarea sin día, con algunDia?: true ]  «cuando haya hueco» y «algún día» (Planner)
 //    listas:            [ { id, lista, texto, nota, hecho, ref?, creado } ]  listas privadas (las compartidas, en js/nosotros.js; ver js/listas.js)
 //    google:            copia de los eventos de Google Calendar (ver js/google.js); sin ella, no está conectada
 //    modificado:        marca de tiempo (ms) del último cambio; la usa
@@ -46,6 +47,7 @@ const CLAVE = 'ano-en-curso:v1';
 const vacio = () => ({
   perfil: { nombre: '' },
   tareas: {},
+  sinDia: [],
   repetidas: [],
   revisiones: {},
   habitos: [],
