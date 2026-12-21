@@ -72,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -83,6 +83,7 @@ function actual() {
   cache.acuerdos ||= {};
   cache.notas ||= {};
   cache.listas ||= {};
+  cache.gastos ||= {};
   return cache;
 }
 
@@ -206,6 +207,11 @@ export const listasCompartidas = () => actual().listas;
 export const guardarElementoCompartido = (e) => escribir('listas', e.id, e);
 export const borrarElementoCompartido = (id) => escribir('listas', id, null);
 
+// Gastos a medias (js/dinero.js): { id, tipo: 'gasto' | 'saldo', fecha, importe (céntimos), categoria?, nota?, por: uid que paga }
+export const gastosCompartidos = () => actual().gastos;
+export const guardarGastoCompartido = (g) => escribir('gastos', g.id, g);
+export const borrarGastoCompartido = (id) => escribir('gastos', id, null);
+
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
 function subirFicha() {
@@ -235,7 +241,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {}, listas: doc?.listas || {},
+      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {},
     };
     subirFicha();
     guardarCache();

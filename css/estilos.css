@@ -2592,3 +2592,24 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .cerrar-dia__lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--blanco); }
 .cerrar-dia__botones { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .cerrar-dia__pie { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Dinero: fijos, límites y a medias (21-12-2026) */
+.apuntar__opciones { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 2px; font-size: 14px; }
+.aviso-gasto__limite { display: inline-block; margin-top: 4px; color: var(--tinta-suave); }
+.aviso-gasto__limite--pasa { color: var(--granate); font-weight: 600; }
+.fila-barra__valor small { color: var(--tinta-tenue); font-weight: 400; }
+.fila-barra--pasa .fila-barra__valor { color: var(--granate); font-weight: 600; }
+.gasto__hueco { width: 32px; flex: none; }
+.limites { margin-top: 16px; }
+.limites__form { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; margin-top: 8px; align-items: center; }
+.limites__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.limites__fila .campo { width: 110px; flex: none; }
+.limites__form .boton { justify-self: start; }
+.nuevo-fijo { margin-top: 14px; display: grid; gap: 8px; }
+.nuevo-fijo .boton { justify-self: start; }
+.nuevo-fijo__dia { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--tinta-suave); white-space: nowrap; }
+.medias__saldo { font-family: var(--serif); font-size: 22px; margin: 6px 0 10px; padding: 10px 14px; border-radius: 12px; text-align: center; }
+.medias__saldo--te-deben { background: var(--verde); }
+.medias__saldo--debes { background: var(--rosa); }
+.medias__saldo--paz { background: var(--campo); color: var(--tinta-suave); }
+.medias .gastos__lista { margin-top: 10px; }

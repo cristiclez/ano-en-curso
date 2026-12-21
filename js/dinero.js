@@ -7,12 +7,19 @@
 //    sueldos: [ { desde: 'AAAA-MM', importe (céntimos) } ]   el sueldo fijo de cada mes: vale el último con desde ≤ mes
 //                                                          (cambiarlo no toca los meses anteriores; 0 = sin sueldo),
 //    ingresos: [ { id, fecha, importe (céntimos), nota } ]   ingresos sueltos (extras, regalos, ventas…)
+//    fijos: [ { id, nombre, importe, categoria, dia (1-31), desde: 'AAAA-MM', hasta?: 'AAAA-MM' } ]
+//           gastos que se repiten cada mes: no se copian, se cuentan solos el día que tocan (los futuros, «próximos»)
+//    limites: { categoria: céntimos }   lo que quiere gastar como mucho al mes en esa categoría
 //  }
+//  Gastos a medias con la pareja: mapa `gastos` del documento común (js/nosotros.js). A cada uno le cuenta su mitad
+//  en sus gastos del mes; si el importe es impar, el céntimo de más es de quien paga.
 //  Se guarda en céntimos (números enteros) para que las sumas no fallen.
 // =========================================================
 
 import { datos } from './store.js';
 import { t, locale } from './i18n.js';
+import { hoyISO } from './fechas.js';
+import { gastosCompartidos, yoSoy, hayNosotros } from './nosotros.js';
 
 // Categorías de gasto, en el orden en que salen los botones.
 export const CATEGORIAS = [
@@ -51,8 +58,58 @@ export const euros = (centimos, { sinDecimales = false } = {}) => new Intl.Numbe
 // 'AAAA-MM' de una fecha.
 export const mesDe = (iso) => iso.slice(0, 7);
 
+// Los gastos de un mes: los apuntados, los fijos que ya han tocado y mi mitad de los de a medias.
 export function gastosDelMes(mes, d = datos()) {
-  return dineroDe(d).gastos.filter((g) => mesDe(g.fecha) === mes);
+  return [
+    ...dineroDe(d).gastos.filter((g) => mesDe(g.fecha) === mes),
+    ...fijosDelMes(mes, d).filter((g) => g.fecha <= hoyISO()),
+    ...mitadesDelMes(mes),
+  ];
+}
+
+// ---------- Gastos fijos de cada mes ----------
+
+const diasDelMes = (mes) => { const [a, m] = mes.split('-').map(Number); return new Date(a, m, 0).getDate(); };
+export const fijoActivo = (f, mes) => f.desde <= mes && (!f.hasta || mes <= f.hasta);
+
+// Cada fijo de ese mes como un gasto (el día 31 cae el último día en los meses cortos).
+export function fijosDelMes(mes, d = datos()) {
+  return (dineroDe(d).fijos || []).filter((f) => fijoActivo(f, mes)).map((f) => ({
+    id: `f:${f.id}`, fijoId: f.id, fecha: `${mes}-${String(Math.min(f.dia, diasDelMes(mes))).padStart(2, '0')}`,
+    importe: f.importe, categoria: f.categoria, nota: f.nombre, fijo: true,
+  }));
+}
+// Los fijos de este mes que aún no han llegado.
+export const proximosFijos = (d = datos()) => fijosDelMes(mesDe(hoyISO()), d).filter((g) => g.fecha > hoyISO()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+// ---------- Límites ----------
+
+export const limiteDe = (cat, d = datos()) => dineroDe(d).limites?.[cat] || 0;
+export const gastadoEnCategoria = (cat, mes, d = datos()) => suma(gastosDelMes(mes, d).filter((g) => g.categoria === cat));
+
+// ---------- A medias con la pareja ----------
+
+const mitadDeQuienNoPaga = (importe) => Math.floor(importe / 2);
+export const miMitad = (g) => (g.por === yoSoy() ? g.importe - mitadDeQuienNoPaga(g.importe) : mitadDeQuienNoPaga(g.importe));
+
+export function aMedias() {
+  if (!hayNosotros()) return [];
+  return Object.values(gastosCompartidos()).filter((g) => g && g.importe > 0).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
+}
+function mitadesDelMes(mes) {
+  return aMedias().filter((g) => g.tipo === 'gasto' && mesDe(g.fecha) === mes).map((g) => ({
+    id: `m:${g.id}`, compartidoId: g.id, fecha: g.fecha, importe: miMitad(g), total: g.importe,
+    categoria: g.categoria, nota: g.nota, compartido: true, pagoYo: g.por === yoSoy(),
+  }));
+}
+// > 0: la pareja me debe; < 0: le debo yo.
+export function saldoConPareja() {
+  const yo = yoSoy();
+  return aMedias().reduce((s, g) => {
+    if (g.tipo === 'saldo') return s + (g.por === yo ? g.importe : -g.importe);
+    const suya = mitadDeQuienNoPaga(g.importe);
+    return s + (g.por === yo ? suya : -suya);
+  }, 0);
 }
 
 export const suma = (lista) => lista.reduce((s, x) => s + x.importe, 0);
