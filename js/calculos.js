@@ -6,24 +6,27 @@ import { progresoSegunTipo } from './metas.js';
 
 // Racha actual de un hábito: días seguidos marcados hasta hoy.
 // Si hoy aún no está marcado, cuenta hasta ayer (el día no ha terminado).
-export function racha(registro = {}, hoy = new Date()) {
-  let dia = registro[aISO(hoy)] ? hoy : sumarDias(hoy, -1);
+// Los días de descanso no rompen la racha, pero tampoco suman.
+export function racha(registro = {}, hoy = new Date(), descansos = {}) {
+  const vale = (f) => registro[aISO(f)] || descansos[aISO(f)];
+  let dia = vale(hoy) ? hoy : sumarDias(hoy, -1);
   let dias = 0;
-  while (registro[aISO(dia)]) {
-    dias += 1;
+  while (vale(dia)) {
+    if (registro[aISO(dia)]) dias += 1;
     dia = sumarDias(dia, -1);
   }
   return dias;
 }
 
 // La racha más larga de todo el historial.
-export function mejorRacha(registro = {}) {
-  const fechas = Object.keys(registro).filter((f) => registro[f]).sort();
+export function mejorRacha(registro = {}, descansos = {}) {
+  const fechas = [...new Set([...Object.keys(registro).filter((f) => registro[f]), ...Object.keys(descansos).filter((f) => descansos[f])])].sort();
   let mejor = 0;
   let actual = 0;
   let anterior = null;
   for (const f of fechas) {
-    actual = anterior && diasEntre(desdeISO(anterior), desdeISO(f)) === 1 ? actual + 1 : 1;
+    const suma = registro[f] ? 1 : 0;
+    actual = anterior && diasEntre(desdeISO(anterior), desdeISO(f)) === 1 ? actual + suma : suma;
     mejor = Math.max(mejor, actual);
     anterior = f;
   }
@@ -68,13 +71,13 @@ export function mejorRachaSemanas(registro = {}, meta = 7, hoy = new Date()) {
 
 // La racha de un hábito en su unidad: días si es de cada día, semanas si no.
 // Devuelve { n, semanas: true|false }.
-export function rachaHabito(h, registro = {}, hoy = new Date()) {
+export function rachaHabito(h, registro = {}, hoy = new Date(), descansos = {}) {
   const meta = h.metaSemanal || 7;
-  return meta >= 7 ? { n: racha(registro, hoy), semanas: false } : { n: rachaSemanas(registro, meta, hoy), semanas: true };
+  return meta >= 7 ? { n: racha(registro, hoy, descansos), semanas: false } : { n: rachaSemanas(registro, meta, hoy), semanas: true };
 }
-export function mejorRachaHabito(h, registro = {}, hoy = new Date()) {
+export function mejorRachaHabito(h, registro = {}, hoy = new Date(), descansos = {}) {
   const meta = h.metaSemanal || 7;
-  return meta >= 7 ? { n: mejorRacha(registro), semanas: false } : { n: mejorRachaSemanas(registro, meta, hoy), semanas: true };
+  return meta >= 7 ? { n: mejorRacha(registro, descansos), semanas: false } : { n: mejorRachaSemanas(registro, meta, hoy), semanas: true };
 }
 
 // Actividad de cada día: tareas hechas + hábitos marcados.

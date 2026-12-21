@@ -9,7 +9,7 @@ import { nombrePareja } from '../pareja.js';
 import { JUEGOS, juegoDelDia, partida, puntosDe } from '../juegos.js';
 import { miFraseDeHoy, textoDe, significadoDe, loQueAprendo } from '../frases.js';
 import { asegurarRepetidas } from '../repetidas.js';
-import { semanaARevisar } from './revision.js';
+import { semanaARevisar, ANIMOS } from './revision.js';
 import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
 import { progresoObjetivo } from '../calculos.js';
 import { area } from '../areas.js';
@@ -20,6 +20,8 @@ import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from 
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import { listasParaTachar } from '../metas.js';
 import { TONOS } from '../ui.js';
+import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
+import { cuadroHabito } from './habitos.js';
 
 // Pósits: cuál se está editando, el color del nuevo y el último error.
 let notaEditando = null;
@@ -55,14 +57,31 @@ function avisoAnioNuevo(d) {
     </section>`;
 }
 
-function habito(h, hecho) {
+function habito(d, h, hoy) {
+  const e = estadoDia(d, h, hoy);
   return `
     <li class="habito-hoy">
       <span class="punto" style="background: var(--${h.color}-fuerte)"></span>
-      <span class="habito-hoy__nombre">${esc(h.nombre)}</span>
-      <button class="cuadro ${hecho ? 'cuadro--hecho' : ''}" type="button" data-habito="${h.id}"
-        aria-pressed="${hecho}" aria-label="${t('{x}: hecho hoy', { x: esc(h.nombre) })}">${icono('check')}</button>
+      <span class="habito-hoy__nombre">${esc(h.nombre)}${conCantidad(h) ? ` <small class="habito-hoy__n">${e.n}/${e.meta}${h.cantidad.unidad ? ` ${esc(h.cantidad.unidad)}` : ''}</small>` : ''}</span>
+      ${cuadroHabito(d, h, hoy, t('{x}: hecho hoy', { x: esc(h.nombre) }))}
     </li>`;
+}
+
+// «¿Cómo estás hoy?»: cinco caritas, se guarda en d.animos[hoy] (mapa en Progreso).
+function htmlAnimo(d, hoy) {
+  const elegido = d.animos?.[hoy];
+  return `
+    <section class="tarjeta animo-hoy" aria-labelledby="titulo-animo-hoy">
+      <h2 class="tarjeta__titulo" id="titulo-animo-hoy">${t('¿Cómo estás hoy?')}</h2>
+      <div class="animos" role="group" aria-labelledby="titulo-animo-hoy">
+        ${ANIMOS.map((a) => `
+          <button class="animo ${elegido === a.n ? 'animo--elegido' : ''}" type="button" data-animo-hoy="${a.n}" aria-pressed="${elegido === a.n}">
+            <span class="animo__cara" aria-hidden="true">${a.cara}</span>
+            <span class="animo__nombre">${a.nombre}</span>
+          </button>`).join('')}
+      </div>
+      ${elegido ? `<p class="nota-pie">${t('Apuntado. En <a href="#/progreso">Progreso</a> ves el mapa de tus días.')}</p>` : ''}
+    </section>`;
 }
 
 function objetivo(o) {
@@ -255,10 +274,12 @@ function html() {
       </div>
 
       <div class="columna">
+        ${htmlAnimo(d, hoy)}
+
         <section class="tarjeta">
           ${cabeceraTarjeta(t('Hábitos de hoy'), 'habitos', t('Ver hábitos'))}
           ${d.habitos.length
-            ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(h, !!d.registrosHabitos[h.id]?.[hoy])).join('')}</ul>`
+            ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(d, h, hoy)).join('')}</ul>`
             : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
         </section>
 
@@ -369,15 +390,23 @@ export default {
         pintar();
         return;
       }
-      const boton = e.target.closest('[data-habito]');
+      const boton = e.target.closest('[data-marcar]');
       if (boton) {
-        const id = boton.dataset.habito;
+        const id = boton.dataset.marcar;
         cambiar((d) => {
-          const registro = (d.registrosHabitos[id] ||= {});
-          if (registro[hoy]) delete registro[hoy];
-          else registro[hoy] = true;
+          const h = d.habitos.find((x) => x.id === id);
+          if (h) tocarHabito(d, h, hoy);
         });
-        pintar(`[data-habito="${id}"]`);
+        pintar(`[data-marcar="${id}"]`);
+      }
+      const animo = e.target.closest('[data-animo-hoy]');
+      if (animo) {
+        const n = Number(animo.dataset.animoHoy);
+        cambiar((d) => {
+          d.animos ||= {};
+          if (d.animos[hoy] === n) delete d.animos[hoy]; else d.animos[hoy] = n;
+        });
+        pintar(`[data-animo-hoy="${n}"]`);
       }
     });
 

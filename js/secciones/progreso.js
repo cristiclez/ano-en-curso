@@ -13,12 +13,14 @@ import { gastosDelMes, mesDe, porCategoria, euros, suma, dineroDe, totalAhorrado
 
 import { anioPlan, objetivosDe } from '../anio.js';
 import { monigoteSVG, miMonigote } from '../juegos.js';
+import { ANIMOS } from './revision.js';
 
 const DOCE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const mesCorto = (i) => nombreMes(i, 'short').replace('.', '');
 const mesLargo = (i) => nombreMes(i, 'long');
 
 let anio = null; // año que se está viendo
+let vistaMapa = 'actividad'; // 'actividad' | 'animo'
 
 function detalleDia(a) {
   if (!a) return tr('sin actividad');
@@ -30,7 +32,8 @@ function detalleDia(a) {
 
 // ---------- Mapa de 365 días ----------
 
-function mapa(actividad, hoy) {
+function mapa(actividad, hoy, animos = {}) {
+  const conAnimo = vistaMapa === 'animo';
   const primero = new Date(anio, 0, 1);
   const desfase = (primero.getDay() + 6) % 7; // 0 = lunes
   const totalDias = diasEntre(primero, new Date(anio + 1, 0, 1));
@@ -48,10 +51,11 @@ function mapa(actividad, hoy) {
     }
     const a = actividad[iso];
     const futuro = iso > hoy;
-    const clases = ['mapa__dia', `mapa__dia--n${nivelActividad(a?.total)}`];
+    const an = ANIMOS.find((x) => x.n === animos[iso]);
+    const clases = ['mapa__dia', conAnimo ? `mapa__dia--a${an ? an.n : 0}` : `mapa__dia--n${nivelActividad(a?.total)}`];
     if (futuro) clases.push('mapa__dia--futuro');
     if (iso === hoy) clases.push('mapa__dia--hoy');
-    const tip = `${fechaLarga(f)}: ${futuro ? tr('aún no ha llegado') : detalleDia(a)}`;
+    const tip = `${fechaLarga(f)}: ${futuro ? tr('aún no ha llegado') : conAnimo ? (an ? `${an.cara} ${an.nombre}` : tr('sin apuntar')) : detalleDia(a)}`;
     celdas.push(`<span class="${clases.join(' ')}" style="grid-column: ${col}; grid-row: ${fila}" data-tip="${esc(tip)}"></span>`);
   }
 
@@ -65,11 +69,15 @@ function mapa(actividad, hoy) {
         ${etiquetasMes.join('')}${diasSemana}${celdas.join('')}
       </div>
     </div>
+    ${conAnimo ? `
+    <div class="mapa-leyenda mapa-leyenda--animo" aria-hidden="true">
+      ${ANIMOS.map((x) => `<span class="mapa-leyenda__animo"><span class="mapa__dia mapa__dia--a${x.n}"></span>${x.cara}</span>`).join('')}
+    </div>` : `
     <div class="mapa-leyenda" aria-hidden="true">
       <span>${tr('Menos')}</span>
       ${[0, 1, 2, 3, 4].map((n) => `<span class="mapa__dia mapa__dia--n${n}"></span>`).join('')}
       <span>${tr('Más')}</span>
-    </div>`;
+    </div>`}`;
 }
 
 // ---------- Actividad por mes ----------
@@ -229,8 +237,15 @@ function html() {
           ? `<div class="filtros" role="group" aria-label="${tr('Elegir año')}">${anios.map((a) => `<button class="filtro" type="button" data-anio="${a}" aria-pressed="${a === anio}">${a}</button>`).join('')}</div>`
           : `<span class="contador">${tr('un cuadrito por día')}</span>`}
       </div>
-      ${mapa(actividad, hoy)}
-      ${anio === ANIO_PLAN && hoy < `${ANIO_PLAN}-01-01`
+      <div class="filtros mapa-vista" role="group" aria-label="${tr('Qué ver en el mapa')}">
+        <button class="filtro" type="button" data-vista-mapa="actividad" aria-pressed="${vistaMapa === 'actividad'}">✓ ${tr('Lo que hago')}</button>
+        <button class="filtro" type="button" data-vista-mapa="animo" aria-pressed="${vistaMapa === 'animo'}">🙂 ${tr('Cómo me siento')}</button>
+      </div>
+      ${mapa(actividad, hoy, d.animos || {})}
+      ${vistaMapa === 'animo' ? `<p class="nota-pie">${Object.keys(d.animos || {}).length
+        ? tr('Cada día con la carita que elegiste en Inicio. Pasa el dedo o el ratón por un día para verla.')
+        : tr('Elige cada día una carita en Inicio («¿Cómo estás hoy?») y aquí verás tus semanas buenas y las difíciles.')}</p>`
+      : anio === ANIO_PLAN && hoy < `${ANIO_PLAN}-01-01`
         ? `<p class="nota-pie">${tr('Tu mapa empieza a llenarse el 1 de enero. Cada tarea hecha y cada hábito marcado oscurecen su día.')}</p>`
         : `<p class="nota-pie">${tr('Cada tarea hecha y cada hábito marcado oscurecen su día. Pasa el dedo o el ratón por un día para ver el detalle.')}</p>`}
     </section>
@@ -284,6 +299,12 @@ export default {
     window.addEventListener('scroll', ocultarTip, { passive: true });
 
     lienzo.addEventListener('click', (e) => {
+      const v = e.target.closest('[data-vista-mapa]');
+      if (v) {
+        vistaMapa = v.dataset.vistaMapa;
+        pintar(`[data-vista-mapa="${vistaMapa}"]`);
+        return;
+      }
       const b = e.target.closest('[data-anio]');
       if (b) {
         anio = Number(b.dataset.anio);

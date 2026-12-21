@@ -6,6 +6,7 @@ import { aISO, hoyISO, desdeISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTO
 import { rachaHabito, mejorRachaHabito } from '../calculos.js';
 import { icono } from '../iconos.js';
 import { tr, tn } from '../i18n.js';
+import { estadoDia, tocarHabito, conCantidad, admiteDescanso, borrarRastro } from '../habitos.js';
 
 // Se recuerdan mientras la app siga abierta.
 let lunesVisto = aISO(inicioSemana(new Date()));
@@ -33,7 +34,13 @@ function camposHabito(h = {}, colorPorDefecto = 'rosa') {
     <select class="campo campo--corto" name="meta" aria-label="${tr('Veces por semana')}">
       ${[1, 2, 3, 4, 5, 6, 7].map((n) => `
         <option value="${n}" ${n === meta ? 'selected' : ''}>${n === 7 ? tr('Cada día') : tn(n, '{n} vez / semana', '{n} veces / semana')}</option>`).join('')}
-    </select>`;
+    </select>
+    <span class="habito-form__cantidad">
+      <input class="campo campo--mini" type="number" name="cantidad" min="2" max="99" inputmode="numeric" value="${conCantidad(h) ? h.cantidad.meta : ''}"
+        placeholder="${tr('Cuántas')}" aria-label="${tr('Cuántas veces al día (opcional)')}">
+      <input class="campo campo--unidad" name="unidad" maxlength="20" autocomplete="off" value="${esc(h.cantidad?.unidad || '')}"
+        placeholder="${tr('vasos, páginas…')}" aria-label="${tr('De qué (opcional)')}">
+    </span>`;
 }
 
 function filaCabecera(dias, hoy) {
@@ -46,7 +53,8 @@ function filaCabecera(dias, hoy) {
     </div>`;
 }
 
-function filaHabito(h, dias, hoy, registros) {
+function filaHabito(h, dias, hoy, registros, d) {
+  const descansos = d.descansosHabitos?.[h.id] || {};
   if (editando === h.id) {
     return `
       <li class="habitos-fila habitos-fila--editando">
@@ -57,7 +65,7 @@ function filaHabito(h, dias, hoy, registros) {
           <button class="boton-texto" type="button" data-eliminar="${h.id}">${tr('Eliminar')}</button>
         </form>
         <p class="habito-form__nota">${(() => {
-          const m = mejorRachaHabito(h, registros);
+          const m = mejorRachaHabito(h, registros, new Date(), descansos);
           return m.semanas
             ? tn(m.n, 'Mejor racha: {n} semana cumpliendo la meta', 'Mejor racha: {n} semanas cumpliendo la meta')
             : tn(m.n, 'Mejor racha: {n} día', 'Mejor racha: {n} días');
@@ -67,15 +75,12 @@ function filaHabito(h, dias, hoy, registros) {
 
   const meta = h.metaSemanal || 7;
   const enSemana = dias.filter((f) => registros[aISO(f)]).length;
-  const { n: r, semanas } = rachaHabito(h, registros);
+  const { n: r, semanas } = rachaHabito(h, registros, new Date(), descansos);
 
   const casillas = dias.map((f) => {
     const iso = aISO(f);
-    const hecho = !!registros[iso];
     const futuro = iso > hoy;
-    return `
-      <button class="cuadro ${hecho ? 'cuadro--hecho' : ''}" type="button" data-marcar="${h.id}" data-fecha="${iso}"
-        aria-pressed="${hecho}" aria-label="${esc(h.nombre)}, ${fechaLarga(f)}" ${futuro ? 'disabled' : ''}>${icono('check')}</button>`;
+    return cuadroHabito(d, h, iso, `${esc(h.nombre)}, ${fechaLarga(f)}`, futuro);
   }).join('');
 
   return `
@@ -86,7 +91,7 @@ function filaHabito(h, dias, hoy, registros) {
           ${esc(h.nombre)} ${icono('lapiz')}
         </button>
         <span class="habito-meta ${enSemana >= meta ? 'habito-meta--ok' : ''}">
-          ${enSemana >= meta ? '✓ ' : ''}${tr('{x} esta semana', { x: `${enSemana}/${meta}` })}
+          ${enSemana >= meta ? '✓ ' : ''}${tr('{x} esta semana', { x: `${enSemana}/${meta}` })}${conCantidad(h) ? ` · ${tr('{n} {unidad} al día', { n: h.cantidad.meta, unidad: esc(h.cantidad.unidad || tr('veces')) })}` : ''}
         </span>
       </div>
       ${casillas}
@@ -96,6 +101,18 @@ function filaHabito(h, dias, hoy, registros) {
         ${icono('llama')} ${semanas ? tr('{n} sem', { n: r }) : tr('{n} d', { n: r })}
       </span>
     </li>`;
+}
+
+// El cuadro de un día: ✓ hecho, ☾ descanso, o cuántas lleva (con un relleno que sube).
+export function cuadroHabito(d, h, iso, etiqueta, desactivado = false) {
+  const e = estadoDia(d, h, iso);
+  const parcial = conCantidad(h) && !e.hecho && e.n > 0;
+  const estado = e.hecho ? tr('hecho') : e.descanso ? tr('día de descanso') : conCantidad(h) ? tr('{n} de {meta}', { n: e.n, meta: e.meta }) : tr('sin hacer');
+  return `
+    <button class="cuadro ${e.hecho ? 'cuadro--hecho' : ''} ${e.descanso ? 'cuadro--descanso' : ''} ${parcial ? 'cuadro--parcial' : ''}" type="button"
+      data-marcar="${h.id}" data-fecha="${iso}" aria-pressed="${e.hecho}" aria-label="${etiqueta}: ${estado}"
+      ${parcial ? `style="--relleno: ${Math.round((e.n / e.meta) * 100)}%"` : ''} ${desactivado ? 'disabled' : ''}>${
+      e.descanso ? '<span class="cuadro__luna" aria-hidden="true">☾</span>' : parcial ? `<span class="cuadro__n" aria-hidden="true">${e.n}</span>` : icono('check')}</button>`;
 }
 
 // ---------- Página completa ----------
@@ -115,12 +132,14 @@ function html() {
     ? `
       ${filaCabecera(dias, hoy)}
       <ul class="habitos-lista">
-        ${d.habitos.map((h) => filaHabito(h, dias, hoy, d.registrosHabitos[h.id] || {})).join('')}
+        ${d.habitos.map((h) => filaHabito(h, dias, hoy, d.registrosHabitos[h.id] || {}, d)).join('')}
       </ul>
       <div class="habitos-pie">
         <em>${tr('Mejor pequeño y constante que grande y de vez en cuando.')}</em>
         <span>${tn(marcasSemana, '{n} marca esta semana', '{n} marcas esta semana')}</span>
-      </div>`
+      </div>
+      ${d.habitos.some(admiteDescanso) ? `<p class="nota-pie habitos-ayuda">${tr('¿Un día no puedes? Toca dos veces su cuadro y queda como día de descanso (☾): no rompe la racha. Uno por semana.')}</p>` : ''}
+      ${d.habitos.some(conCantidad) ? `<p class="nota-pie habitos-ayuda">${tr('En los hábitos con cantidad, cada toque suma uno. Al llegar a la meta se marca solo.')}</p>` : ''}`
     : `
       <p class="vacio">${tr('Aún no tienes hábitos. Empieza por uno tan pequeño que puedas cumplirlo hasta en un mal día.')}</p>
       <div class="sugerencias">
@@ -154,12 +173,18 @@ function html() {
 // ---------- Interacción ----------
 
 function leerFormulario(form) {
+  const n = Math.min(99, Math.round(Number(form.cantidad.value) || 0));
   return {
     nombre: form.nombre.value.trim(),
     color: form.color.value || 'rosa',
     metaSemanal: Number(form.meta.value) || 7,
+    cantidad: n > 1 ? { meta: n, unidad: form.unidad.value.trim() } : null,
   };
 }
+const aplicar = (h, v) => {
+  Object.assign(h, v);
+  if (!v.cantidad) delete h.cantidad;
+};
 
 export default {
   render(lienzo) {
@@ -175,12 +200,25 @@ export default {
       if (!valores.nombre) return;
 
       if (form.dataset.accion === 'nuevo-habito') {
-        cambiar((d) => { d.habitos.push({ id: nuevoId(), ...valores }); });
+        cambiar((d) => { const h = { id: nuevoId() }; aplicar(h, valores); d.habitos.push(h); });
         pintar('.nuevo-habito [name="nombre"]');
       }
       if (form.dataset.accion === 'guardar-habito') {
         const id = form.dataset.id;
-        cambiar((d) => { Object.assign(d.habitos.find((h) => h.id === id), valores); });
+        cambiar((d) => {
+          const h = d.habitos.find((x) => x.id === id);
+          const antes = h.cantidad?.meta || 0;
+          aplicar(h, valores);
+          // Si cambia la cantidad, los días se vuelven a mirar con la meta nueva.
+          if ((h.cantidad?.meta || 0) !== antes) {
+            const reg = (d.registrosHabitos[id] ||= {});
+            Object.entries(d.cantidadesHabitos?.[id] || {}).forEach(([iso, n]) => {
+              if (!h.cantidad) { if (n > 0) reg[iso] = true; } else if (n >= h.cantidad.meta) reg[iso] = true; else delete reg[iso];
+            });
+            if (!h.cantidad) delete d.cantidadesHabitos?.[id];
+            if (h.cantidad) delete d.descansosHabitos?.[id];
+          }
+        });
         editando = null;
         pintar(`[data-editar="${id}"]`);
       }
@@ -193,9 +231,8 @@ export default {
       if ((b = el('[data-marcar]'))) {
         const { marcar: id, fecha } = b.dataset;
         cambiar((d) => {
-          const registro = (d.registrosHabitos[id] ||= {});
-          if (registro[fecha]) delete registro[fecha];
-          else registro[fecha] = true;
+          const h = d.habitos.find((x) => x.id === id);
+          if (h) tocarHabito(d, h, fecha);
         });
         pintar(`[data-marcar="${id}"][data-fecha="${fecha}"]`);
       } else if ((b = el('[data-semana]'))) {
@@ -218,7 +255,7 @@ export default {
         if (!confirm(tr('¿Eliminar «{x}» y todo su historial? No se puede deshacer.', { x: h.nombre }))) return;
         cambiar((d) => {
           d.habitos = d.habitos.filter((x) => x.id !== id);
-          delete d.registrosHabitos[id];
+          borrarRastro(d, id);
         });
         editando = null;
         pintar();

@@ -2613,3 +2613,31 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .medias__saldo--debes { background: var(--rosa); }
 .medias__saldo--paz { background: var(--campo); color: var(--tinta-suave); }
 .medias .gastos__lista { margin-top: 10px; }
+
+/* Hábitos con cantidad, descanso y ánimo (21-12-2026) */
+.cuadro--parcial { background: linear-gradient(to top, var(--granate-suave) var(--relleno, 0%), transparent var(--relleno, 0%)); border-color: var(--granate); }
+.cuadro__n { font-size: 13px; font-weight: 600; color: var(--granate); line-height: 1; }
+.cuadro--descanso { background: var(--lila); border-color: var(--lila-fuerte); border-style: dashed; }
+.cuadro__luna { font-size: 15px; line-height: 1; color: var(--tinta-suave); }
+.habito-form__cantidad { display: inline-flex; gap: 6px; align-items: center; }
+.campo--unidad { width: 150px; }
+.habitos-ayuda { margin: 6px 0 0; }
+.habito-hoy__n { color: var(--tinta-suave); font-size: 12.5px; margin-left: 4px; }
+.animo-hoy .animo { padding-block: 8px; }
+.animo-hoy .nota-pie { margin: 8px 0 0; }
+.mapa-vista { margin: 0 0 12px; }
+:root {
+  --animo-1: #6F9CC4; --animo-2: #BCD8E8; --animo-3: #E3D9CC; --animo-4: #C9DDA3; --animo-5: #86AE50;
+}
+:root[data-tema="oscuro"] {
+  --animo-1: #4F82AE; --animo-2: #2F4A5C; --animo-3: #4A4044; --animo-4: #4C5E34; --animo-5: #86AE50;
+}
+.mapa__dia--a0 { background: var(--nivel-0); }
+.mapa__dia--a1 { background: var(--animo-1); }
+.mapa__dia--a2 { background: var(--animo-2); }
+.mapa__dia--a3 { background: var(--animo-3); }
+.mapa__dia--a4 { background: var(--animo-4); }
+.mapa__dia--a5 { background: var(--animo-5); }
+.mapa-leyenda--animo { gap: 12px; }
+.mapa-leyenda__animo { display: inline-flex; align-items: center; gap: 4px; }
+.mapa__dia--futuro.mapa__dia--a0 { background: transparent; }

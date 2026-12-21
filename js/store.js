@@ -23,7 +23,10 @@
 //                                          quitar?: [idBloque] (festivo: qué ocupaciones fijas no cuentan; sin lista, ninguna) } ],
 //                         descanso: minutos entre tareas }
 //    habitos:           [ { id, nombre, color, metaSemanal } ]
-//    registrosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }
+//    registrosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }   (hábito con cantidad: true solo al llegar a la meta)
+//    cantidadesHabitos: { idHabito: { 'AAAA-MM-DD': n } }      cuántas lleva ese día (hábitos con h.cantidad = { meta, unidad })
+//    descansosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }   días de descanso (☾): no rompen la racha (js/habitos.js)
+//    animos:            { 'AAAA-MM-DD': 1-5 }                  cómo estoy hoy (Inicio; mapa en Progreso)
 //    objetivos:         [ { id, titulo, area, tipo, …, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ] (ver js/metas.js)
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
@@ -52,6 +55,9 @@ const vacio = () => ({
   revisiones: {},
   habitos: [],
   registrosHabitos: {},
+  cantidadesHabitos: {},
+  descansosHabitos: {},
+  animos: {},
   objetivos: [],
   intenciones: {},
   areas: {},
