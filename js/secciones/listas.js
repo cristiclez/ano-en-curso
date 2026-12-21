@@ -18,6 +18,9 @@ let filtros = { tipo: '', tono: '', lengua: '' };
 let salto = 0;
 let error = '';
 
+// Para el buscador: abre esa lista.
+export function abrirLista(id) { elegida = id; }
+
 const errorDe = (e) => (e === 'sin-nube' ? t('Para las listas compartidas hace falta conexión.') : e ? t('No se ha podido guardar. Prueba otra vez.') : '');
 
 const BANDERA = { es: '🇪🇸', el: '🇬🇷' };

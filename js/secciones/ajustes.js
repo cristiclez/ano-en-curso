@@ -14,7 +14,7 @@ import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
 
-const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas', 'google', 'listas', 'sinDia', 'cantidadesHabitos', 'descansosHabitos', 'animos'];
+const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas', 'google', 'listas', 'sinDia', 'cantidadesHabitos', 'descansosHabitos', 'animos', 'rutinas', 'rutinasHechas', 'focos'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
 let errorCuenta = '';
 let ocupada = false; // mientras se habla con Firebase

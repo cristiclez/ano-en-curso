@@ -27,6 +27,9 @@
 //    cantidadesHabitos: { idHabito: { 'AAAA-MM-DD': n } }      cuántas lleva ese día (hábitos con h.cantidad = { meta, unidad })
 //    descansosHabitos:  { idHabito: { 'AAAA-MM-DD': true } }   días de descanso (☾): no rompen la racha (js/habitos.js)
 //    animos:            { 'AAAA-MM-DD': 1-5 }                  cómo estoy hoy (Inicio; mapa en Progreso)
+//    rutinas:           [ { id, nombre, emoji, pasos: [{ id, texto }] } ]   (js/rutinas.js)
+//    rutinasHechas:     { 'AAAA-MM-DD': { idRutina: [idPaso] } }
+//    focos:             { 'AAAA-MM-DD': minutos }   minutos de concentración terminados (js/foco.js)
 //    objetivos:         [ { id, titulo, area, tipo, …, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ] (ver js/metas.js)
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
@@ -58,6 +61,9 @@ const vacio = () => ({
   cantidadesHabitos: {},
   descansosHabitos: {},
   animos: {},
+  rutinas: [],
+  rutinasHechas: {},
+  focos: {},
   objetivos: [],
   intenciones: {},
   areas: {},

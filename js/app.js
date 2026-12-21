@@ -9,6 +9,8 @@ import { aplicarTema } from './tema.js';
 import { t, idioma } from './i18n.js';
 import { anioPlan } from './anio.js';
 import { abrirApunte, sugerirDia } from './apunte.js';
+import { abrirFoco, iniciarFoco } from './foco.js';
+import { abrirBuscar } from './buscar.js';
 
 aplicarTema(); // claro u oscuro; y sigue al dispositivo si está en Automático
 
@@ -29,6 +31,34 @@ botonMas.addEventListener('click', () => {
   abrirApunte({ avisar: !['planner', 'calendario'].includes(seccionActual()) });
 });
 document.body.append(botonMas);
+
+// Modo concentración (js/foco.js): cualquier botón [data-abrir-foco] lo abre; si había un rato en marcha, sigue.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-abrir-foco]');
+  if (b) abrirFoco({ tareaId: b.dataset.abrirFoco || '' });
+});
+iniciarFoco();
+
+// Buscador (js/buscar.js): botón en la barra lateral y en la barra del móvil; Ctrl+K o «/».
+function botonBuscar(clase) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `boton-buscar ${clase}`;
+  b.innerHTML = `${icono('buscar')}<span class="boton-buscar__texto"></span>`;
+  b.addEventListener('click', () => abrirBuscar());
+  return b;
+}
+const buscarLateral = botonBuscar('boton-buscar--lateral');
+document.querySelector('.lateral__cabecera').append(buscarLateral);
+const buscarMovil = botonBuscar('boton-buscar--movil');
+document.querySelector('.barra-movil').append(buscarMovil);
+document.addEventListener('keydown', (e) => {
+  const escribiendo = e.target.closest?.('input, textarea, select, [contenteditable]');
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo && !document.querySelector('dialog[open]'))) {
+    e.preventDefault();
+    abrirBuscar();
+  }
+});
 const seccionActual = () => location.hash.replace(/^#\/?/, '') || 'inicio';
 
 // Rellena los huecos <span data-icono="..."> del HTML.
@@ -47,6 +77,8 @@ function pintarTextosFijos() {
   botonMenu.setAttribute('aria-label', t('Abrir menú'));
   botonMas.setAttribute('aria-label', t('Apuntar algo'));
   botonMas.title = t('Apuntar algo');
+  [buscarLateral, buscarMovil].forEach((b) => b.setAttribute('aria-label', t('Buscar')));
+  buscarLateral.querySelector('.boton-buscar__texto').textContent = t('Buscar');
   menu.setAttribute('aria-label', t('Secciones'));
 }
 

@@ -428,6 +428,7 @@ function html() {
       ${lineaPareja}
       ${lineaGoogle()}
       ${esHoy ? htmlCerrarDia(d) : ''}
+      ${esHoy && ts.some((x) => !x.hecha) ? `<p class="dia-info"><button class="boton-mini" type="button" data-abrir-foco>⏱ ${tr('Concentrarme')}</button></p>` : ''}
       ${esHoy ? htmlAtrasadas(d) : ''}
       ${botonesVista()}
       ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, ahoraMin) : htmlTareas(ts, {

@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v36';
+const VERSION = 'v37';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [
@@ -43,6 +43,9 @@ const ARCHIVOS = [
   'js/notas.js',
   'js/listas.js',
   'js/habitos.js',
+  'js/rutinas.js',
+  'js/foco.js',
+  'js/buscar.js',
   'js/pelis-datos.js',
   'js/celebrar.js',
   'js/google.js',

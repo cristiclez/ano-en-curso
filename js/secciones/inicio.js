@@ -21,10 +21,12 @@ import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import { listasParaTachar } from '../metas.js';
 import { TONOS } from '../ui.js';
 import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
+import { htmlRutina, conectarRutinas } from '../rutinas.js';
 import { cuadroHabito } from './habitos.js';
 
 // Pósits: cuál se está editando, el color del nuevo y el último error.
 let notaEditando = null;
+const rutinasAbiertas = new Set();
 let colorNota = 'amarillo';
 let errorNota = '';
 
@@ -269,7 +271,10 @@ function html() {
             placeholder: t('Añade una tarea para hoy'),
             ocupados: [...plan.ocupados, ...plan.google].sort((a, b) => a.inicio - b.inicio),
           })}
-          <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Organizarlo en el Planner')} ${icono('flecha')}</a>
+          <div class="tu-dia__pie">
+            <button class="boton-mini" type="button" data-abrir-foco>⏱ ${t('Concentrarme')}</button>
+            <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Organizarlo en el Planner')} ${icono('flecha')}</a>
+          </div>
         </section>
       </div>
 
@@ -280,7 +285,8 @@ function html() {
           ${cabeceraTarjeta(t('Hábitos de hoy'), 'habitos', t('Ver hábitos'))}
           ${d.habitos.length
             ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(d, h, hoy)).join('')}</ul>`
-            : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
+            : (d.rutinas || []).length ? '' : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
+          ${(d.rutinas || []).length ? `<div class="rutinas__lista rutinas__lista--inicio">${d.rutinas.map((r) => htmlRutina(d, r, hoy, { abierta: rutinasAbiertas.has(r.id) })).join('')}</div>` : ''}
         </section>
 
         ${hoyToca(hoy)}
@@ -313,6 +319,7 @@ export default {
     };
 
     conectarTareas(lienzo, () => hoy, pintar);
+    conectarRutinas(lienzo, () => hoy, pintar, rutinasAbiertas);
 
     const errorDe = (e) => (e === 'sin-nube' ? t('Para las notas compartidas hace falta conexión.') : e ? t('No se ha podido guardar. Prueba otra vez.') : '');
 

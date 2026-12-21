@@ -7,10 +7,13 @@ import { rachaHabito, mejorRachaHabito } from '../calculos.js';
 import { icono } from '../iconos.js';
 import { tr, tn } from '../i18n.js';
 import { estadoDia, tocarHabito, conCantidad, admiteDescanso, borrarRastro } from '../habitos.js';
+import { htmlRutina, conectarRutinas, EMOJIS_RUTINA } from '../rutinas.js';
 
 // Se recuerdan mientras la app siga abierta.
 let lunesVisto = aISO(inicioSemana(new Date()));
 let editando = null; // id del hábito que se está editando
+let rutinaEditando = null; // id de la rutina que se cambia, o 'nueva'
+const rutinasAbiertas = new Set();
 
 const SUGERENCIAS = ['Beber 2 litros de agua', 'Leer 10 páginas', 'Caminar 30 minutos', 'Meditar 5 minutos', 'Acostarme antes de las 23:30'];
 
@@ -115,6 +118,52 @@ export function cuadroHabito(d, h, iso, etiqueta, desactivado = false) {
       e.descanso ? '<span class="cuadro__luna" aria-hidden="true">☾</span>' : parcial ? `<span class="cuadro__n" aria-hidden="true">${e.n}</span>` : icono('check')}</button>`;
 }
 
+// ---------- Rutinas ----------
+
+const sugerenciasRutina = () => [
+  { emoji: '☀️', nombre: tr('Al despertar'), pasos: [tr('Beber un vaso de agua'), tr('Estirar 5 minutos'), tr('Mirar el plan del día')] },
+  { emoji: '🌙', nombre: tr('Antes de dormir'), pasos: [tr('Dejar la ropa preparada'), tr('Leer un rato'), tr('Móvil fuera de la cama')] },
+];
+
+function formRutina(r = {}) {
+  const emoji = r.emoji || EMOJIS_RUTINA[0];
+  return `
+    <form class="rutina-form" data-accion="rutina" data-id="${r.id || ''}">
+      <input class="campo" name="nombre" maxlength="40" required placeholder="${tr('Nombre: Al despertar, Antes de trabajar…')}" aria-label="${tr('Nombre de la rutina')}" autocomplete="off" value="${esc(r.nombre || '')}">
+      <fieldset class="rutina-form__emojis">
+        <legend class="sr-only">${tr('Icono')}</legend>
+        ${EMOJIS_RUTINA.map((e) => `<label class="emoji-opcion"><input type="radio" name="emoji" value="${e}" ${e === emoji ? 'checked' : ''}><span>${e}</span></label>`).join('')}
+      </fieldset>
+      <label class="campo-etiqueta" for="rutina-pasos-${r.id || 'nueva'}">${tr('Pasos, uno por línea')}</label>
+      <textarea class="campo" id="rutina-pasos-${r.id || 'nueva'}" name="pasos" rows="4" maxlength="1500" required>${esc((r.pasos || []).map((p) => p.texto).join('\n'))}</textarea>
+      <div class="rutina-form__botones">
+        <button class="boton" type="submit">${tr('Guardar')}</button>
+        <button class="boton boton--suave" type="button" data-cancelar-rutina>${tr('Cancelar')}</button>
+        ${r.id ? `<button class="boton-texto" type="button" data-borrar-rutina="${r.id}">${tr('Eliminar')}</button>` : ''}
+      </div>
+    </form>`;
+}
+
+function htmlRutinas(d) {
+  const rutinas = d.rutinas || [];
+  const hoy = hoyISO();
+  return `
+    <section class="tarjeta rutinas" aria-labelledby="titulo-rutinas">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-rutinas">${tr('Mis rutinas')}</h2>
+        ${rutinaEditando ? '' : `<button class="boton-mini" type="button" data-nueva-rutina>${icono('mas')} ${tr('Nueva rutina')}</button>`}
+      </div>
+      <p class="nota-pie">${tr('Una lista de pasos que haces seguidos. Se marca cada día y mañana empieza de cero.')}</p>
+      ${rutinas.length ? `<div class="rutinas__lista">${rutinas.map((r) => (rutinaEditando === r.id ? formRutina(r)
+        : htmlRutina(d, r, hoy, { abierta: rutinasAbiertas.has(r.id), editar: true }))).join('')}</div>` : ''}
+      ${rutinaEditando === 'nueva' ? formRutina() : ''}
+      ${!rutinas.length && !rutinaEditando ? `
+        <div class="sugerencias">
+          ${sugerenciasRutina().map((r, i) => `<button class="chip" type="button" data-sugerencia-rutina="${i}">${icono('mas')} ${r.emoji} ${esc(r.nombre)}</button>`).join('')}
+        </div>` : ''}
+    </section>`;
+}
+
 // ---------- Página completa ----------
 
 function html() {
@@ -161,6 +210,8 @@ function html() {
       ${tabla}
     </section>
 
+    ${htmlRutinas(d)}
+
     <section class="tarjeta nuevo-habito">
       <div class="tarjeta__cabecera"><h2 class="tarjeta__titulo">${tr('Nuevo hábito')}</h2></div>
       <form class="habito-form" data-accion="nuevo-habito">
@@ -193,9 +244,30 @@ export default {
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
 
+    conectarRutinas(lienzo, hoyISO, pintar, rutinasAbiertas);
+
     lienzo.addEventListener('submit', (e) => {
       e.preventDefault();
       const form = e.target;
+      if (form.dataset.accion === 'rutina') {
+        const nombre = form.nombre.value.trim();
+        const textos = form.pasos.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 30);
+        if (!nombre || !textos.length) return;
+        const id = form.dataset.id || nuevoId();
+        cambiar((d) => {
+          d.rutinas ||= [];
+          let r = d.rutinas.find((x) => x.id === id);
+          if (!r) { r = { id, pasos: [] }; d.rutinas.push(r); }
+          const antes = r.pasos;
+          r.nombre = nombre;
+          r.emoji = form.emoji.value || EMOJIS_RUTINA[0];
+          r.pasos = textos.map((texto) => antes.find((p) => p.texto === texto) || { id: nuevoId(), texto });
+        });
+        rutinaEditando = null;
+        rutinasAbiertas.add(id);
+        pintar('#titulo-rutinas');
+        return;
+      }
       const valores = leerFormulario(form);
       if (!valores.nombre) return;
 
@@ -259,6 +331,30 @@ export default {
         });
         editando = null;
         pintar();
+      } else if (el('[data-nueva-rutina]')) {
+        rutinaEditando = 'nueva';
+        pintar('.rutina-form [name="nombre"]');
+      } else if ((b = el('[data-editar-rutina]'))) {
+        rutinaEditando = b.dataset.editarRutina;
+        pintar('.rutina-form [name="nombre"]');
+      } else if (el('[data-cancelar-rutina]')) {
+        rutinaEditando = null;
+        pintar('#titulo-rutinas');
+      } else if ((b = el('[data-borrar-rutina]'))) {
+        const id = b.dataset.borrarRutina;
+        const r = (datos().rutinas || []).find((x) => x.id === id);
+        if (!r || !confirm(tr('¿Eliminar la rutina «{x}»?', { x: r.nombre }))) return;
+        cambiar((d) => { d.rutinas = d.rutinas.filter((x) => x.id !== id); });
+        rutinaEditando = null;
+        pintar('#titulo-rutinas');
+      } else if ((b = el('[data-sugerencia-rutina]'))) {
+        const sug = sugerenciasRutina()[Number(b.dataset.sugerenciaRutina)];
+        const id = nuevoId();
+        cambiar((d) => {
+          (d.rutinas ||= []).push({ id, nombre: sug.nombre, emoji: sug.emoji, pasos: sug.pasos.map((texto) => ({ id: nuevoId(), texto })) });
+        });
+        rutinasAbiertas.add(id);
+        pintar('#titulo-rutinas');
       } else if ((b = el('[data-sugerencia]'))) {
         cambiar((d) => {
           d.habitos.push({

@@ -30,6 +30,14 @@ let editando = false;
 let anioVisto = null;      // año de las pastillas (null = el del plan)
 let preparando = false;    // abierta la lista de «Empezar el año siguiente»
 
+// Para el buscador: abre ese objetivo (en su año).
+export function abrirObjetivo(id, anio) {
+  seleccionado = id;
+  filtro = 'todos';
+  editando = false;
+  if (anio) anioVisto = anio;
+}
+
 const anioActual = () => (anioVisto && aniosConAlgo().includes(anioVisto) ? anioVisto : anioPlan());
 
 function opcionesTipo(elegido) {
