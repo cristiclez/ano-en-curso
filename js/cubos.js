@@ -111,7 +111,13 @@ export function escena({ A, giro = 0, centro = [0, 0] }) {
     }
     return salida;
   }
-  return { P, caja, mira, poligono, pintar, ordenar };
+  // Al revés: qué punto del suelo (a la altura z) hay en un punto del dibujo.
+  const enSuelo = (px, py, z) => {
+    const resta = px / A; const suma = ((py + z * A) * 2) / A;
+    const X = (suma + resta) / 2 - centro[0]; const Y = (suma - resta) / 2 - centro[1];
+    return [centro[0] + cos * X + sin * Y, centro[1] - sin * X + cos * Y];
+  };
+  return { P, caja, mira, poligono, pintar, ordenar, enSuelo };
 }
 
 // La caja que envuelve a varias.
@@ -141,26 +147,28 @@ export function quitarTapadas(cajas) {
 export const VUELTA = Math.PI * 2;
 
 // Cualquier elemento con data-girar="algo" gira al arrastrar de lado (con el dedo o el ratón).
-// alGirar(algo, cambio en radianes, true al soltar)
-export function conectarGiro(lienzo, alGirar) {
+// alGirar(algo, cambio en radianes, true al soltar) · alTocar(algo, x, y): si no se ha arrastrado
+export function conectarGiro(lienzo, alGirar, alTocar = () => {}) {
   let g = null;
   lienzo.addEventListener('pointerdown', (e) => {
     const zona = e.target.closest?.('[data-girar]');
     if (!zona || e.button) return;
-    g = { id: e.pointerId, que: zona.dataset.girar, x: e.clientX, movido: false };
-    try { zona.setPointerCapture(e.pointerId); } catch { /* el dedo ya no está */ }
+    // Con data-cerca no se gira: el dedo pasea por el dibujo, que es más grande que su marco.
+    g = { id: e.pointerId, que: zona.dataset.girar, x: e.clientX, movido: false, cerca: 'cerca' in zona.dataset };
+    if (!g.cerca) try { zona.setPointerCapture(e.pointerId); } catch { /* el dedo ya no está */ }
   });
   lienzo.addEventListener('pointermove', (e) => {
     if (!g || e.pointerId !== g.id) return;
     const dx = e.clientX - g.x;
-    if (!g.movido && Math.abs(dx) < 4) return;
+    if (!g.movido && Math.abs(dx) < (e.pointerType === 'touch' ? 9 : 4)) return;
+    if (g.cerca) { g = null; return; }
     g.movido = true; g.x = e.clientX;
     alGirar(g.que, -dx * 0.012, false);
   });
   const fin = (e) => {
     if (!g || e.pointerId !== g.id) return;
     const { que, movido } = g; g = null;
-    if (movido) alGirar(que, 0, true);
+    if (movido) alGirar(que, 0, true); else if (e.type === 'pointerup') alTocar(que, e.clientX, e.clientY);
   };
   lienzo.addEventListener('pointerup', fin);
   lienzo.addEventListener('pointercancel', fin);

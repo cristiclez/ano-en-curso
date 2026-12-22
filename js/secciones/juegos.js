@@ -15,10 +15,13 @@ import {
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
   miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, MONIGOTE_POR_DEFECTO, ponerAlDia,
   escaleraSVG, figurasSVG, escalonDe, ganadorDelDia, OPCIONES_RIO, miRio, guardarRio, sinMovimiento,
+  MAX_COSAS, cosasRio, guardarCosasRio, colocar, colocarSola, puntoEnRio, iconoDeCosa,
   ROPA, COLOR_LIBRE, conjuntos, guardarConjunto, borrarConjunto, MAX_CONJUNTOS,
   acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara, dudasDeMiPareja,
 } from '../juegos.js';
 import { conectarGiro, VUELTA } from '../cubos.js';
+import { COSAS, medidas } from '../rio-cosas.js';
+import { tocarRio, cosaCerca } from '../rio-vivo.js';
 import {
   aciertaAcertijo, puntosAcertijo, PUNTOS_ACERTIJO, INTENTOS_ACERTIJO, nivelRara, PUNTOS_RARA, puntosPorcentaje,
 } from '../retos.js';
@@ -47,6 +50,10 @@ let giros = { rio: 0, monigote: 0 };      // cuánto se ha girado cada dibujo (n
 let vuelta = 0;                          // animación de los botones de girar
 let decorando = false;                   // panel «Decorar el río» abierto
 let avisoRio = '';
+let rioCerca = false;                    // en el móvil: el río ampliado, se pasea con el dedo
+let grupoRio = 'cosas';                  // pestaña de «Decorar el río»: 'cosas' | 'paisaje'
+let enMano = '';                         // cosa del catálogo que se va colocando al tocar el río
+let cosaElegida = -1;                    // cosa ya colocada que se está cambiando (índice)
 let ordenExamen = [];                    // examen: palabras tocadas en la pregunta de ordenar
 let ordenDe = -1;                        // …y de qué pregunta son
 let borradorCuenta = '';                 // la cuenta escondida: lo que se está escribiendo
@@ -628,35 +635,65 @@ function htmlEscalera(iso, info) {
           ${enlazados ? chip(suMonigote(), suNombre(), hoy.pareja ? `${hoy.pareja.puntos}/100` : t('aún no ha jugado')) : ''}
         </div>
       </div>
-      <div class="girar" data-girar="rio">${dibujoRio(iso, { etiqueta })}</div>
+      <div class="girar ${decorando ? 'girar--decorando' : ''} ${rioCerca ? 'girar--cerca' : ''}" data-girar="rio" ${rioCerca ? 'data-cerca tabindex="0"' : ''}>${dibujoRio(iso, { etiqueta })}</div>
       ${botonesGirar('rio')}
-      <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')}</p>
+      <button type="button" class="boton-mini rio-cerca" data-rio-cerca aria-pressed="${rioCerca}">🔍 ${rioCerca ? t('Verlo entero') : t('Acercar')}</button>
+      <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')} ${decorando ? '' : t('Toca lo que quieras: casi todo hace algo.')}</p>
       <button class="boton boton--suave boton--mini" type="button" data-decorar aria-expanded="${decorando}">🏡 ${t('Decorar el río')}</button>
       ${decorando ? htmlDecorar() : ''}
     </section>`;
 }
 
 const dibujoRio = (iso, opciones = {}) => escaleraSVG(
-  figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { giro: giros.rio, ...opciones },
+  figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { giro: giros.rio, elegida: decorando && grupoRio === 'cosas' ? cosaElegida : -1, ...opciones },
 );
 
 const botonesGirar = (que) => `
   <div class="girar__botones">
     <button type="button" class="boton-icono" data-dar-vuelta="${que}" data-lado="-1" aria-label="${t('Girar a la izquierda')}">↺</button>
-    <span>${t('Arrastra para girarlo')}</span>
+    <span>${que === 'rio' && rioCerca ? t('Arrastra para pasear') : t('Arrastra para girarlo')}</span>
     <button type="button" class="boton-icono" data-dar-vuelta="${que}" data-lado="1" aria-label="${t('Girar a la derecha')}">↻</button>
   </div>`;
 
-const ETIQUETAS_RIO = { puente: 'Puente', barca: 'Barca', casa: 'En la orilla', agua: 'En el agua', jardin: 'Entre la hierba', momento: 'Momento del día', estacion: 'Estación' };
+const ETIQUETAS_RIO = { puente: 'Puente', barca: 'Barca', casa: 'En la orilla', agua: 'En el agua', jardin: 'Entre la hierba', arboles: 'Árboles del paisaje', momento: 'Momento del día', estacion: 'Estación' };
 const NOMBRES_RIO = {
   puente: { nada: 'Sin puente', madera: 'De madera', piedra: 'De piedra' },
   barca: { nada: 'Sin barca', remos: 'Con remos', velero: 'Velero' },
   casa: { nada: 'Nada', casita: 'Casita', molino: 'Molino', faro: 'Faro' },
   agua: { nada: 'Nada', patos: 'Patos', nenufares: 'Nenúfares', 'los-dos': 'Patos y nenúfares' },
   jardin: { nada: 'Nada', flores: 'Flores', setas: 'Setas', farolillos: 'Farolillos' },
+  arboles: { si: 'Con árboles', no: 'Sin árboles' },
   momento: { auto: 'Según la hora', dia: 'De día', noche: 'De noche' },
   estacion: { auto: 'La de ahora', invierno: 'Invierno', primavera: 'Primavera', verano: 'Verano', otono: 'Otoño' },
 };
+
+// Catálogo de cosas: se elige una y se toca el río donde va. Tocar una ya puesta la elige para moverla.
+function htmlCosas() {
+  const lista = cosasRio();
+  const elegida = lista[cosaElegida];
+  const nombre = (tipo) => t(COSAS[tipo].nombre);
+  const guia = elegida ? t('{x}: toca otro sitio para moverla.', { x: nombre(elegida.t) })
+    : enMano ? t(COSAS[enMano].donde === 'agua' ? '{x}: toca el agua donde la quieras.' : '{x}: toca la orilla donde la quieras.', { x: nombre(enMano) })
+      : t('Elige algo y toca el río donde lo quieras. Toca una cosa ya puesta para moverla, girarla o quitarla.');
+  const grupo = (donde, titulo) => `
+    <div class="monigote-opcion" role="group" aria-label="${titulo}">
+      <span class="monigote-opcion__nombre">${titulo}</span>
+      <div class="cosas">${Object.keys(COSAS).filter((k) => COSAS[k].donde === donde).map((k) => `
+        <button type="button" class="cosa" data-cosa-mano="${k}" aria-pressed="${enMano === k}">${iconoDeCosa(k)}<span>${nombre(k)}</span></button>`).join('')}</div>
+    </div>`;
+  return `
+    <div class="cosas-guia" role="status">
+      <p>${guia}</p>
+      ${elegida ? `<div class="cosas-guia__botones">
+        <button type="button" class="boton-mini" data-cosa-girar>↻ ${t('Girar')}</button>
+        <button type="button" class="boton-mini" data-cosa-quitar>🗑 ${t('Quitar')}</button>
+        <button type="button" class="boton-mini" data-cosa-soltar>✓ ${t('Listo')}</button></div>` : ''}
+      ${enMano ? `<div class="cosas-guia__botones"><button type="button" class="boton-mini" data-cosa-sola>🎲 ${t('Ponla donde quepa')}</button><button type="button" class="boton-mini" data-cosa-soltar>✓ ${t('Listo')}</button></div>` : ''}
+    </div>
+    ${grupo('tierra', t('Para la orilla'))}
+    ${grupo('agua', t('Para el agua'))}
+    ${lista.length ? `<p class="nota-pie">${t('{n} de {m} cosas puestas.', { n: lista.length, m: MAX_COSAS })} <button type="button" class="enlace-boton" data-cosas-vaciar>${t('Quitarlas todas')}</button></p>` : ''}`;
+}
 
 function htmlDecorar() {
   const rio = miRio();
@@ -664,7 +701,10 @@ function htmlDecorar() {
     <div class="decorar">
       ${hayNosotros() ? `<p class="texto-suave">${t('El río es de los dos: {nombre} lo verá igual que tú.', { nombre: suNombre() })}</p>` : ''}
       ${avisoRio ? `<p class="aviso aviso--error" role="alert">${avisoRio}</p>` : ''}
-      ${Object.entries(OPCIONES_RIO).map(([clave, valores]) => `
+      <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres cambiar')}">
+        ${[['cosas', t('Colocar cosas')], ['paisaje', t('El paisaje')]].map(([id, nombre]) => `<button type="button" class="filtro" data-grupo-rio="${id}" aria-pressed="${grupoRio === id}">${nombre}</button>`).join('')}
+      </div>
+      ${grupoRio === 'cosas' ? htmlCosas() : Object.entries(OPCIONES_RIO).map(([clave, valores]) => `
         <div class="monigote-opcion" role="group" aria-label="${t(ETIQUETAS_RIO[clave])}">
           <span class="monigote-opcion__nombre">${t(ETIQUETAS_RIO[clave])}</span>
           <div class="monigote-opcion__valores">${valores.map((v) => `<button type="button" class="filtro" data-rio="${clave}" data-valor="${v}" aria-pressed="${rio[clave] === v}">${t(NOMBRES_RIO[clave][v])}</button>`).join('')}</div>
@@ -972,15 +1012,21 @@ export default {
     giros = { rio: 0, monigote: 0 };
     decorando = false;
     avisoRio = '';
+    enMano = '';
+    cosaElegida = -1;
     borradorCuenta = '';
     avisoCuenta = '';
     avisoCorral = '';
     ponerAlDia();
 
     let reloj = null;
+    const marcoRio = () => lienzo.querySelector('[data-girar="rio"][data-cerca]');
     const pintar = (enfocar) => {
+      const sitio = marcoRio();
+      const [izquierda, arriba] = [sitio?.scrollLeft, sitio?.scrollTop];
       lienzo.innerHTML = html();
-      if (enfocar) lienzo.querySelector(enfocar)?.focus();
+      if (sitio && marcoRio()) { marcoRio().scrollLeft = izquierda; marcoRio().scrollTop = arriba; }
+      if (enfocar) lienzo.querySelector(enfocar)?.focus({ preventScroll: Boolean(sitio) });
       arrancarReloj();
       moverMonigotes(lienzo);
     };
@@ -1025,7 +1071,40 @@ export default {
       giros[que] = (giros[que] + cambio) % VUELTA;
       cancelAnimationFrame(pendiente);
       if (fin) redibujar(que, false); else pendiente = requestAnimationFrame(() => redibujar(que, true));
+    }, (que, x, y) => {
+      if (que !== 'rio') return;
+      const svg = lienzo.querySelector('[data-girar="rio"] svg');
+      if (decorando && grupoRio === 'cosas') ponerEn(svg, x, y);
+      else if (tocarRio(svg, x, y)) redibujar('rio', false);
     });
+
+    // Decorar con el dedo: colocar, elegir y mover cosas.
+    const AVISOS_SITIO = () => ({ tierra: t('Eso va en la orilla: toca la hierba.'), agua: t('Eso va en el agua: toca el río.'), ocupado: t('Ahí ya hay algo: prueba en otro sitio.') });
+    function guardarCosas(lista, enfocar) {
+      const intento = guardarCosasRio(lista);
+      intento.then((error) => {
+        avisoRio = error ? t('No se ha podido guardar: el río es de los dos y hace falta conexión.') : '';
+        if (error) { cosaElegida = -1; if (lienzo.isConnected && decorando) pintar(); }
+      });
+      avisoRio = '';
+      pintar(enfocar);
+    }
+    function ponerEn(svg, x, y) {
+      const lista = cosasRio();
+      const puesta = (clave) => { const [tipo, k] = clave.split(':'); return lista[Number(k)]?.t === tipo; };
+      // Si va a colocar o mover algo, solo cuenta lo que toque de lleno; si no, vale con tocar cerca.
+      const exacto = enMano || lista[cosaElegida];
+      const tocada = (exacto ? document.elementFromPoint(x, y)?.closest?.('[data-cosa]') : cosaCerca(svg, x, y, puesta))?.dataset.cosa.split(':');
+      const i = tocada && lista[Number(tocada[1])]?.t === tocada[0] ? Number(tocada[1]) : -1;
+      if (i >= 0 && i !== cosaElegida) { cosaElegida = i; enMano = ''; avisoRio = ''; pintar(); return; }
+      const punto = puntoEnRio(svg, x, y);
+      const moviendo = lista[cosaElegida];
+      if (!punto || (!moviendo && !enMano)) return;
+      if (!moviendo && lista.length >= MAX_COSAS) { avisoRio = t('Ya hay {n} cosas, el máximo. Quita alguna para poner otra.', { n: MAX_COSAS }); pintar(); return; }
+      const r = colocar(moviendo || { t: enMano }, punto, lista.filter((_, k) => k !== cosaElegida));
+      if (typeof r === 'string') { avisoRio = AVISOS_SITIO()[r]; pintar(); return; }
+      guardarCosas(moviendo ? lista.map((c, k) => (k === cosaElegida ? r : c)) : [...lista, r]);
+    }
     const darVuelta = (que, lado) => {
       cancelAnimationFrame(vuelta);
       const desde = giros[que];
@@ -1347,10 +1426,59 @@ export default {
       } else if (b('[data-dar-vuelta]')) {
         const x = b('[data-dar-vuelta]').dataset;
         darVuelta(x.darVuelta, Number(x.lado));
+      } else if (b('[data-rio-cerca]')) {
+        rioCerca = !rioCerca;
+        pintar('[data-rio-cerca]');
+        const marco = marcoRio();
+        const yo = marco?.querySelector('[data-cosa^="yo:"]')?.getBoundingClientRect();
+        if (yo) { // se empieza mirando a su monigote
+          const m = marco.getBoundingClientRect();
+          marco.scrollLeft += yo.left + yo.width / 2 - m.left - m.width / 2;
+          marco.scrollTop += yo.top + yo.height / 2 - m.top - m.height / 2;
+        }
       } else if (b('[data-decorar]')) {
         decorando = !decorando;
         avisoRio = '';
+        enMano = '';
+        cosaElegida = -1;
         pintar('[data-decorar]');
+      } else if (b('[data-grupo-rio]')) {
+        grupoRio = b('[data-grupo-rio]').dataset.grupoRio;
+        avisoRio = '';
+        pintar(`[data-grupo-rio="${grupoRio}"]`);
+      } else if (b('[data-cosa-mano]')) {
+        const k = b('[data-cosa-mano]').dataset.cosaMano;
+        enMano = enMano === k ? '' : k;
+        cosaElegida = -1;
+        avisoRio = '';
+        pintar(`[data-cosa-mano="${k}"]`);
+      } else if (b('[data-cosa-soltar]')) {
+        enMano = '';
+        cosaElegida = -1;
+        avisoRio = '';
+        pintar('[data-grupo-rio="cosas"]');
+      } else if (b('[data-cosa-sola]')) {
+        const lista = cosasRio();
+        const r = lista.length < MAX_COSAS ? colocarSola({ t: enMano }, lista) : 'ocupado';
+        if (typeof r === 'string') { avisoRio = t('No queda sitio libre para eso.'); pintar('[data-cosa-sola]'); } else guardarCosas([...lista, r], '[data-cosa-sola]');
+      } else if (b('[data-cosa-girar]')) {
+        const lista = cosasRio();
+        const c = lista[cosaElegida];
+        if (!c) return;
+        const demas = lista.filter((_, k) => k !== cosaElegida);
+        // Alrededor de su centro: si así choca con algo, se prueba con el siguiente cuarto de vuelta.
+        const de = medidas(c);
+        const punto = { x: c.x + de[0] / 2, y: c.y + de[1] / 2, donde: COSAS[c.t].donde };
+        const r = [1, 2, 3].map((n) => colocar({ ...c, g: (c.g + n) % 4 }, punto, demas)).find((x) => typeof x === 'object');
+        if (r) guardarCosas(lista.map((x, k) => (k === cosaElegida ? r : x)), '[data-cosa-girar]');
+      } else if (b('[data-cosa-quitar]')) {
+        const lista = cosasRio().filter((_, k) => k !== cosaElegida);
+        cosaElegida = -1;
+        guardarCosas(lista, '[data-grupo-rio="cosas"]');
+      } else if (b('[data-cosas-vaciar]')) {
+        if (!confirm(t('¿Quitar todas las cosas colocadas en el río?'))) return;
+        cosaElegida = -1;
+        guardarCosas([], '[data-grupo-rio="cosas"]');
       } else if (b('[data-rio]')) {
         const { rio, valor } = b('[data-rio]').dataset;
         const enfocar = `[data-rio="${rio}"][data-valor="${valor}"]`;

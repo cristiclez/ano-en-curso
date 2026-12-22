@@ -1,13 +1,16 @@
 // EL RÍO DE HOY · piedras para cruzarlo, una cada 10 puntos. Se puede girar y decorar.
 // Once piedras (0 = la orilla de este lado; 10 = la otra orilla, dorada, con la bandera).
 // El paisaje cambia con la estación: nieve y pinos, flores, sol y brillos en el agua, hojas que caen.
-//   Decoración: { puente, barca, casa, agua, jardin, momento, estacion } (OPCIONES_RIO). Con pareja va en
+//   Además, cosas sueltas colocadas con el dedo (js/rio-cosas.js): lista de { t: tipo, x, y, g: cuartos de vuelta }, en
+//   acuerdos.rioCosas o en datos().juegos.rioCosas. Lo que pasa al tocarlas, en js/rio-vivo.js.
+//   Decoración: { puente, barca, casa, agua, jardin, arboles, momento, estacion } (OPCIONES_RIO). Con pareja va en
 //   parejas/{id}.acuerdos.rio (la misma para los dos); sin ella, en datos().juegos.rio.
 
 import { datos, cambiar } from './store.js';
 import { hoyISO } from './fechas.js';
-import { hayNosotros, rioComun, guardarRioComun } from './nosotros.js';
+import { hayNosotros, rioComun, guardarRioComun, rioCosasComun, guardarRioCosasComun } from './nosotros.js';
 import { escena, sombra, envolver } from './cubos.js';
+import { COSAS, caja, cubo, medidas, piezasDe, iconoCosa } from './rio-cosas.js';
 import { cubitosMonigote, temporadaDe, sinMovimiento } from './monigote.js';
 
 export const ESCALONES = 10;           // una piedra cada 10 puntos; al otro lado, 100
@@ -21,6 +24,7 @@ export const OPCIONES_RIO = {
   casa: ['nada', 'casita', 'molino', 'faro'],
   agua: ['nada', 'patos', 'nenufares', 'los-dos'],
   jardin: ['nada', 'flores', 'setas', 'farolillos'],
+  arboles: ['si', 'no'],
   momento: ['auto', 'dia', 'noche'],
   estacion: ['auto', 'invierno', 'primavera', 'verano', 'otono'],
 };
@@ -35,6 +39,74 @@ export function guardarRio(clave, valor) {
   cambiar((d) => { (d.juegos ||= {}).rio = rio; });
   return Promise.resolve(null);
 }
+
+// ---------- Cosas colocadas con el dedo ----------
+
+export const MAX_COSAS = 40;
+const sitioValido = (c) => c && Object.hasOwn(COSAS, c.t) && Number.isFinite(c.x) && Number.isFinite(c.y);
+export function cosasRio() {
+  const lista = (hayNosotros() ? rioCosasComun() : datos().juegos?.rioCosas) || [];
+  return (Array.isArray(lista) ? lista : []).filter(sitioValido).slice(0, MAX_COSAS).map((c) => ({ t: c.t, x: c.x, y: c.y, g: (Number(c.g) || 0) % 4 }));
+}
+export function guardarCosasRio(lista) {
+  if (hayNosotros()) return guardarRioCosasComun(lista);
+  cambiar((d) => { (d.juegos ||= {}).rioCosas = lista; });
+  return Promise.resolve(null);
+}
+const seTocan = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const hueco = (c) => { const [w, d] = medidas(c); return [c.x, c.y, w, d]; };
+const ARBOLES = [[-4.4, -3], [-3.6, -9.6], [-4.6, -15.5], [4.2, -6], [4.2, -13]];
+// Lo que ya hay y no se puede pisar: [x, y, ancho, fondo]
+function ocupado(rio) {
+  const o = [];
+  if (rio.arboles === 'si') ARBOLES.forEach(([x, y]) => o.push([x - 0.3, y - 0.3, 1.2, 1.2]));
+  if (rio.casa !== 'nada') o.push([-4.95, -7.55, 2.05, 2.4]);
+  if (rio.barca !== 'nada') o.push([1.1, -8.1, 1.7, 2.2]);
+  if (rio.puente !== 'nada') o.push([AGUA_X[0] - 0.5, -21.1, AGUA_X[1] - AGUA_X[0] + 1, 1.6]);
+  for (let k = 0; k <= ESCALONES; k += 1) { const orilla = k === 0 || k === ESCALONES; const w = orilla ? 3 : 2; const d = orilla ? 2 : 1.5; o.push([piedraX(k) - w / 2, piedraY(k) - d / 2, w, d]); }
+  return o;
+}
+// Deja la cosa centrada en ese punto, dentro de su terreno → la cosa colocada, o 'tierra' | 'agua' | 'ocupado' si no se puede.
+export function colocar(cosa, punto, demas, rio = miRio()) {
+  if (COSAS[cosa.t].donde !== punto.donde) return COSAS[cosa.t].donde;
+  const [w, d] = medidas(cosa);
+  const [x0, x1] = punto.donde === 'agua' ? AGUA_X : punto.x < 0 ? [IZQ, AGUA_X[0]] : [AGUA_X[1], DER];
+  const margen = punto.donde === 'agua' ? 0.1 : 0.05;
+  const encaja = (v, a, b) => Math.round(Math.max(a + margen, Math.min(b - margen, v)) * 100) / 100;
+  const nueva = { t: cosa.t, g: cosa.g || 0, x: encaja(punto.x - w / 2, x0, x1 - w), y: encaja(punto.y - d / 2, Y_FIN, Y_INI - d) };
+  const h = hueco(nueva);
+  return [...ocupado(rio), ...demas.map(hueco)].some((o) => seTocan(h, o)) ? 'ocupado' : nueva;
+}
+// Un sitio libre al azar (para quien no pueda señalar con el dedo).
+export function colocarSola(cosa, demas, rio = miRio()) {
+  const { donde } = COSAS[cosa.t];
+  for (let i = 0; i < 400; i += 1) {
+    const x = donde === 'agua' ? AGUA_X[0] + Math.random() * (AGUA_X[1] - AGUA_X[0]) : Math.random() < 0.6 ? IZQ + Math.random() * 3 : AGUA_X[1] + Math.random() * 2;
+    const r = colocar(cosa, { donde, x, y: Y_FIN + 1 + Math.random() * (Y_INI - Y_FIN - 1) }, demas, rio);
+    if (typeof r === 'object') return r;
+  }
+  return 'ocupado';
+}
+// El punto del río que hay debajo del dedo: { x, y, donde } o null si es fuera.
+export function puntoEnRio(svg, clientX, clientY) {
+  const m = svg.getScreenCTM()?.inverse();
+  if (!m) return null;
+  const p = new DOMPoint(clientX, clientY).matrixTransform(m);
+  const e = nuevaEscena(Number(svg.dataset.giro) || 0);
+  const dentro = (y) => y > Y_FIN && y < Y_INI;
+  let [x, y] = e.enSuelo(p.x, p.y, 1);
+  if (dentro(y) && ((x >= IZQ && x <= AGUA_X[0]) || (x >= AGUA_X[1] && x <= DER))) return { x, y, donde: 'tierra' };
+  [x, y] = e.enSuelo(p.x, p.y, 0);
+  return dentro(y) && x > AGUA_X[0] && x < AGUA_X[1] ? { x, y, donde: 'agua' } : null;
+}
+
+// Luces que se han tocado: al revés de como estarían (de noche, encendidas; de día, apagadas). No se guarda.
+const tocadas = new Set();
+export const alternarLuz = (clave) => { if (!tocadas.delete(clave)) tocadas.add(clave); };
+
+export const temporadaDelRio = (rio = miRio(), fecha = hoyISO()) => (rio.estacion === 'auto' ? temporadaDe(fecha) : rio.estacion);
+export const iconoDeCosa = (tipo) => iconoCosa(tipo, PAISAJES[temporadaDelRio()], temporadaDelRio());
+
 export const esDeNoche = (momento, hora = new Date().getHours()) => momento === 'noche' || (momento === 'auto' && (hora >= 20 || hora < 7));
 
 // ---------- Medidas ----------
@@ -66,9 +138,6 @@ const PAISAJES_OSCUROS = {
 };
 
 // ---------- Piezas: cada una es una lista de cajas ----------
-
-const caja = (x, y, z, w, d, h, c, marcas = [], oculta = null) => ({ x, y, z, w, d, h, c, marcas, oculta });
-const cubo = (x, y, z, s, c, marcas) => caja(x, y, z, s, s, s, c, marcas);
 
 // Una piedra redondeada hecha de baldosas de 0,5 (sin las esquinas).
 function piedra(k, color) {
@@ -237,17 +306,18 @@ export function figurasSVG(figuras, giro = 0) {
     const bx = cx + f.bx - 1.5 * TAM_CUBITO; const by = cy - TAM_CUBITO; const bz = ALTO_PIEDRA + salto;
     const cajas = cubitosMonigote(f.m, { corona: f.corona, mascota: false, expresion: f.escalon >= ESCALONES ? 'risa' : '' })
       .map((v) => ({ ...v, x: bx + v.x * TAM_CUBITO, y: by + v.y * TAM_CUBITO, z: bz + v.z * TAM_CUBITO, w: v.w * TAM_CUBITO, d: v.d * TAM_CUBITO, h: v.h * TAM_CUBITO }));
-    return { x: cx + f.bx, y: cy, cajas };
+    return { x: cx + f.bx, y: cy, cajas, id: `${f.id || 'yo'}:${Math.round(f.escalon)}` };
   });
   const lejos = (q) => q.x * e.mira[0] + q.y * e.mira[1];
-  return piezas.sort((a, b) => lejos(a) - lejos(b)).map((q) => e.ordenar(q.cajas).map(e.pintar).join('')).join('');
+  return piezas.sort((a, b) => lejos(a) - lejos(b)).map((q) => `<g data-cosa="${q.id}">${e.ordenar(q.cajas).map(e.pintar).join('')}</g>`).join('');
 }
 
+// elegida: índice de la cosa colocada que se está cambiando (lleva un cerco).
 // girando: mientras se arrastra no se dibuja lo que se mueve solo (copos, hojas, brillos).
-export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO(), giro = 0, rio = miRio(), girando = false } = {}) {
+export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO(), giro = 0, rio = miRio(), girando = false, colocadas = cosasRio(), elegida = -1 } = {}) {
   const noche = esDeNoche(rio.momento);
   const oscuro = document.documentElement.dataset.tema === 'oscuro' || noche;
-  const estacion = rio.estacion === 'auto' ? temporadaDe(fecha) : rio.estacion;
+  const estacion = temporadaDelRio(rio, fecha);
   const p = (oscuro ? PAISAJES_OSCUROS : PAISAJES)[estacion];
   const e = nuevaEscena(giro);
   const { P } = e;
@@ -257,41 +327,83 @@ export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO(), giro = 0
 
   // Cada cosa se dibuja entera; entre ellas se ordenan por su caja. «lado» dice si puede tapar a los monigotes.
   const cosas = [];
-  const pon = (lado, cajas) => cosas.push({ ...envolver(cajas), lado, cajas });
-  const arboles = [[-4.4, -3], [-3.6, -9.6], [-4.6, -15.5], [4.2, -6], [4.2, -13]];
-  arboles.forEach(([x, y]) => pon(x < 0 ? 'i' : 'd', arbol(x, y, p, estacion)));
+  const libre = (cajas) => { const q = envolver(cajas); return !colocadas.some((c) => seTocan(hueco(c), [q.x, q.y, q.w, q.d])); };
+  const luz = (clave) => noche !== tocadas.has(clave);
+  const pon = (lado, cajas, id, vida = '') => cosas.push({ ...envolver(cajas), lado, cajas, id, vida });
+  // Balanceo suave de lo que flota; «nada» es un paseo corto río arriba y río abajo.
+  const quieto = girando || sinMovimiento();
+  const flota = (n) => (quieto ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;0 2;0 0" dur="${3 + (n % 3) * 0.6}s" repeatCount="indefinite"/>`);
+  const nada = (n, g = 0) => {
+    if (quieto) return '';
+    const v = [[0, 1], [-1, 0], [0, -1], [1, 0]][g];
+    const [a, b] = [P(0, 0, 0), P(v[0] * 0.45, v[1] * 0.45, 0)];
+    const m = `${(b[0] - a[0]).toFixed(1)} ${(b[1] - a[1]).toFixed(1)}`;
+    return `<animateTransform attributeName="transform" type="translate" values="0 0;${m};${m};0 0;0 0" keyTimes="0;.35;.5;.85;1" dur="${7 + (n % 4)}s" repeatCount="indefinite"/>`;
+  };
+  if (rio.arboles === 'si') ARBOLES.forEach(([x, y]) => pon(x < 0 ? 'i' : 'd', arbol(x, y, p, estacion), 'arbol'));
   const flores = { primavera: ['#F3C6D1', '#F7E4A3', '#E4D5E8', '#FFFFFF'], verano: ['#F7E4A3', '#FFFFFF'], otono: ['#D9733A', '#C9822B', '#B5404F'] }[estacion] || [];
   if (flores.length) {
     for (let k = 0; k < 14; k += 1) {
       const x = k % 2 ? -5 + ((k * 0.7) % 2.2) : 3.2 + ((k * 0.5) % 1.4); const y = -1.35 * k + 0.6;
       if (rio.casa !== 'nada' && x < 0 && y < -5 && y > -7.8) continue; // ahí va la casa
-      pon(x < 0 ? 'i' : 'd', [estacion === 'otono' ? caja(x, y, 1, 0.26, 0.26, 0.05, flores[k % 3]) : cubo(x, y, 1, 0.22, flores[k % flores.length])]);
+      const suelta = [estacion === 'otono' ? caja(x, y, 1, 0.26, 0.26, 0.05, flores[k % 3]) : cubo(x, y, 1, 0.22, flores[k % flores.length])];
+      if (libre(suelta)) pon(x < 0 ? 'i' : 'd', suelta, 'flores');
     }
   }
-  pon('t', bandera());
-  if (rio.puente !== 'nada') pon('t', puente(rio.puente));
-  if (rio.barca !== 'nada') pon('d', barca(rio.barca));
-  if (rio.casa !== 'nada') pon('i', casa(rio.casa, noche));
-  if (['patos', 'los-dos'].includes(rio.agua)) patos().forEach((x) => pon('i', x));
-  if (['nenufares', 'los-dos'].includes(rio.agua)) nenufares().forEach((x) => pon('', x));
-  if (rio.jardin !== 'nada') jardin(rio.jardin, noche).forEach((x) => pon(x[0].x < 0 ? 'i' : 'd', x));
+  pon('t', bandera(), 'bandera');
+  if (rio.puente !== 'nada') pon('t', puente(rio.puente), 'puente');
+  if (rio.barca !== 'nada') pon('agua', barca(rio.barca), 'barca', flota(1));
+  if (rio.casa !== 'nada') pon('i', casa(rio.casa, luz('casa')), 'casa');
+  if (['patos', 'los-dos'].includes(rio.agua)) patos().filter(libre).forEach((x, i) => pon('agua', x, 'patos', nada(i)));
+  if (['nenufares', 'los-dos'].includes(rio.agua)) nenufares().filter(libre).forEach((x, i) => pon('agua', x, 'nenufares', flota(i)));
+  if (rio.jardin !== 'nada') jardin(rio.jardin, noche).filter(libre).forEach((x) => pon(x[0].x < 0 ? 'i' : 'd', x, 'jardin'));
+  let cerco = '';
+  colocadas.forEach((c, i) => {
+    const enAgua = COSAS[c.t].donde === 'agua';
+    const vida = !enAgua ? '' : ['pato', 'cisne', 'barquito'].includes(c.t) ? nada(i, c.g) : flota(i);
+    pon(enAgua ? 'agua' : c.x < 0 ? 'i' : 'd', piezasDe(c, enAgua ? 0 : 1, p, estacion, luz(`${c.t}:${i}`)), `${c.t}:${i}`, i === elegida ? '' : vida);
+    if (i === elegida) {
+      const [x, y, w, d] = hueco(c); const z = enAgua ? 0.02 : 1.02; const m = 0.15;
+      cerco = e.poligono([P(x - m, y - m, z), P(x + w + m, y - m, z), P(x + w + m, y + d + m, z), P(x - m, y + d + m, z)], 'rgba(255,255,255,.55)', ' stroke="#C2414F" stroke-width="2.5" stroke-dasharray="5 3"');
+    }
+  });
 
   const tierra = [orilla(IZQ, AGUA_X[0], p), orilla(AGUA_X[1], DER, p)];
   if (e.mira[0] < 0) tierra.reverse();
   const piedras = [];
-  for (let k = 0; k <= ESCALONES; k += 1) piedras.push({ ...envolver(piedra(k, k === ESCALONES ? '#E9C46A' : p.piedra)), cajas: piedra(k, k === ESCALONES ? '#E9C46A' : p.piedra) });
-  if (e.mira[1] < 0) piedras.reverse(); // la más lejana primero
-  else piedras.sort((a, b) => a.y - b.y);
-  const pinta = (lista) => e.ordenar(lista).map((x) => e.ordenar(x.cajas).map(e.pintar).join('')).join('');
+  for (let k = 0; k <= ESCALONES; k += 1) piedras.push({ ...envolver(piedra(k, k === ESCALONES ? '#E9C46A' : p.piedra)), id: `piedra:${k}`, cajas: piedra(k, k === ESCALONES ? '#E9C46A' : p.piedra) });
+  const pinta = (lista) => e.ordenar(lista).map((x) => `${x.vida ? '<g>' : ''}<g data-cosa="${x.id}">${e.ordenar(x.cajas).map(e.pintar).join('')}</g>${x.vida ? `${x.vida}</g>` : ''}`).join('');
   const [mx, my] = e.mira;
   const delante = (c) => (c.lado === 'd' && mx > 0.35) || (c.lado === 'i' && mx < -0.35) || (c.lado === 't' && my < 0);
-  // Primero la orilla de atrás, luego el agua y las piedras, y al final la orilla de delante.
+  const flotan = cosas.filter((x) => x.lado === 'agua');
+  const enTierra = cosas.filter((x) => x.lado !== 'agua');
+  // Primero la orilla de atrás, luego el agua con las piedras y lo que flota, y al final la orilla de delante.
   const suelo = (o) => o.map(e.pintar).join('');
-  const base = agua + suelo(tierra[0]) + piedras.map((x) => e.ordenar(x.cajas).map(e.pintar).join('')).join('') + suelo(tierra[1]);
+  const base = agua + suelo(tierra[0]) + (cerco && COSAS[colocadas[elegida].t].donde === 'agua' ? cerco : '') + pinta([...piedras, ...flotan]) + suelo(tierra[1])
+    + (cerco && COSAS[colocadas[elegida].t].donde !== 'agua' ? cerco : '');
 
   // Lo que se mueve: copos, hojas o pétalos, brillos en el agua y luciérnagas
   let vida = '';
-  if (!girando && !sinMovimiento()) {
+  // De noche (o si las enciendes), un resplandor en cada luz; y humo en la chimenea y la hoguera.
+  let brillo = '';
+  const halo = (x, y, z, r) => { const [a, b] = P(x, y, z); brillo += `<circle cx="${a.toFixed(0)}" cy="${b.toFixed(0)}" r="${r}" fill="#FFD979" opacity=".22" pointer-events="none"/>`; };
+  const humo = (x, y, z, c) => {
+    if (quieto) return;
+    const [a, b] = P(x, y, z);
+    for (let n = 0; n < 3; n += 1) brillo += `<circle cx="${a.toFixed(0)}" cy="${b.toFixed(0)}" r="3" fill="${c}" opacity="0" pointer-events="none"><animateTransform attributeName="transform" type="translate" values="0 0;${n % 2 ? 7 : -5} -26" dur="3s" begin="${n}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.6;0" dur="3s" begin="${n}s" repeatCount="indefinite"/></circle>`;
+  };
+  if (rio.casa !== 'nada' && luz('casa')) {
+    halo(-3.6, -6.4, rio.casa === 'faro' ? 4.9 : 1.8, rio.casa === 'faro' ? 34 : 26);
+    if (rio.casa === 'casita') humo(-4.3, -6.9, 3.9, '#D8D2CC');
+  }
+  colocadas.forEach((c, i) => {
+    if (!['farola', 'hoguera', 'tienda'].includes(c.t) || !luz(`${c.t}:${i}`)) return;
+    const [x, y, w, d] = hueco(c);
+    halo(x + w / 2, y + d / 2, { farola: 2.8, hoguera: 1.4, tienda: 1.5 }[c.t], { farola: 20, hoguera: 26, tienda: 24 }[c.t]);
+    if (c.t === 'hoguera') humo(x + w / 2, y + d / 2, 1.9, '#F2A33A');
+  });
+
+  if (!quieto) {
     const caen = { invierno: ['#FFFFFF', 3], otono: ['#D9733A', 4], primavera: ['#F3C6D1', 5] }[estacion];
     if (caen) {
       for (let n = 0; n < 9; n += 1) {
@@ -319,6 +431,6 @@ export function escaleraSVG(figuras, { etiqueta = '', fecha = hoyISO(), giro = 0
     for (let n = 0; n < 26; n += 1) cielo += `<circle cx="${(ox - rx + ((n * 97) % (2 * rx))).toFixed(0)}" cy="${(oy - alto - 60 + ((n * 53) % 210)).toFixed(0)}" r="${n % 4 ? 1.2 : 2}" fill="#FFF6D8" opacity="${n % 3 ? 0.55 : 0.9}"/>`;
     cielo += `<circle cx="${(ox + rx * 0.72).toFixed(0)}" cy="${(oy - alto - 14).toFixed(0)}" r="20" fill="#FFF1C4"/>`;
   }
-  return `<svg class="escalera rio rio--${estacion}${noche ? ' rio--noche' : ''}" viewBox="${(ox - rx).toFixed(0)} ${(oy - alto - 70).toFixed(0)} ${(2 * rx).toFixed(0)} ${(2 * alto + 76).toFixed(0)}" role="img" aria-label="${etiqueta}">
-    ${cielo}<g stroke="rgba(40,20,25,.10)" stroke-width=".6" stroke-linejoin="round">${base}${pinta(cosas.filter((x) => !delante(x)))}<g data-figuras>${figurasSVG(figuras, giro)}</g>${pinta(cosas.filter(delante))}</g>${vida}</svg>`;
+  return `<svg data-giro="${giro.toFixed(4)}" class="escalera rio rio--${estacion}${noche ? ' rio--noche' : ''}" viewBox="${(ox - rx).toFixed(0)} ${(oy - alto - 70).toFixed(0)} ${(2 * rx).toFixed(0)} ${(2 * alto + 76).toFixed(0)}" role="img" aria-label="${etiqueta}">
+    ${cielo}<g stroke="rgba(40,20,25,.10)" stroke-width=".6" stroke-linejoin="round">${base}${pinta(enTierra.filter((x) => !delante(x)))}<g data-figuras>${figurasSVG(figuras, giro)}</g>${pinta(enTierra.filter(delante))}</g>${brillo}<g pointer-events="none">${vida}</g></svg>`;
 }

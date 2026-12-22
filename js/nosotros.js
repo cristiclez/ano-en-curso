@@ -208,6 +208,8 @@ export const guardarIdiomaComun = (lengua) => escribir('acuerdos', 'idioma', len
 // La decoración del río de Juegos (js/rio.js), igual para los dos.
 export const rioComun = () => actual().acuerdos.rio || null;
 export const guardarRioComun = (rio) => escribir('acuerdos', 'rio', rio);
+export const rioCosasComun = () => actual().acuerdos.rioCosas || null;
+export const guardarRioCosasComun = (lista) => escribir('acuerdos', 'rioCosas', lista);
 // Pósits compartidos (js/notas.js).
 export const notasCompartidas = () => actual().notas;
 export const guardarNotaCompartida = (nota) => (nota.id in actual().notas

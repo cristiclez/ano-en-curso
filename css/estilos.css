@@ -2842,3 +2842,24 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .ficha-tarea__pasos li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ficha-tarea__pasos .paso-mini { flex: 1; padding: 5px 0; overflow-wrap: anywhere; }
 .ficha-tarea__botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linea); }
+
+/* El río vivo: colocar cosas con el dedo (js/rio-cosas.js) y lo que sale al tocarlas (js/rio-vivo.js) */
+.rio [data-cosa] { cursor: pointer; }
+.rio__sale { font-family: var(--serif); font-weight: 600; fill: var(--tinta); paint-order: stroke; stroke: var(--papel); stroke-width: 4px; pointer-events: none; }
+.girar--decorando { position: sticky; top: 8px; z-index: 3; background: var(--papel); border-radius: var(--radio-peque); box-shadow: var(--sombra-peque); cursor: pointer; }
+@media (max-width: 860px) { .girar--decorando { top: 64px; } }
+.cosas { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.cosa { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; font: inherit; font-size: 11.5px; line-height: 1.2; color: var(--tinta-suave); background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--radio-peque); cursor: pointer; overflow-wrap: anywhere; }
+.cosa:hover { border-color: var(--linea-fuerte); }
+.cosa[aria-pressed="true"] { color: var(--granate); background: var(--granate-suave); border-color: var(--granate); }
+.cosa:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.cosas-guia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; background: var(--pista); border-radius: var(--radio-peque); }
+.cosas-guia p { margin: 0; flex: 1 1 200px; }
+.cosas-guia__botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.nota-pie + [data-decorar] { margin-top: 10px; }
+.rio-cerca { display: none; }
+@media (max-width: 860px) {
+  .rio-cerca { display: block; margin: 4px auto 0; }
+  .girar--cerca { max-height: 340px; overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; border-radius: var(--radio-peque); }
+  .girar--cerca .escalera { width: 230%; max-width: none; max-height: none; }
+}
