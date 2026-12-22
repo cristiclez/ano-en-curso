@@ -72,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {}, casa: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -85,6 +85,7 @@ function actual() {
   cache.listas ||= {};
   cache.gastos ||= {};
   cache.gestos ||= {};
+  cache.casa ||= {};
   return cache;
 }
 
@@ -233,6 +234,13 @@ export const guardarGestos = (lista, detalle) => yContarlo(escribir('gestos', yo
 export const gestoVisto = (uid) => Number(actual().acuerdos[`gestos_${uid}`]) || 0;
 export const marcarGestoVisto = (creado) => escribir('acuerdos', `gestos_${yoSoy()}`, creado);
 
+// La casa de los dos (js/casa.js): cada mueble es una entrada, para que no se pisen. Y lo que ha ganado cada uno.
+export const casaComun = () => ({ muebles: actual().casa, estilo: actual().acuerdos.casaEstilo || {} });
+export const guardarMuebleComun = (id, mueble) => escribir('casa', id, mueble);
+export const guardarEstiloComun = (estilo) => escribir('acuerdos', 'casaEstilo', estilo);
+export const monedasGuardadas = (uid) => Number(actual().acuerdos[`monedas_${uid}`]) || 0;
+export const guardarMonedas = (n) => escribir('acuerdos', `monedas_${yoSoy()}`, n);
+
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
 function subirFicha() {
@@ -262,7 +270,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {},
+      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {}, casa: doc?.casa || {},
     };
     subirFicha();
     guardarCache();

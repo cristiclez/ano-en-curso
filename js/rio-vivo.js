@@ -13,7 +13,7 @@ const crear = (tipo, atributos) => { const el = document.createElementNS(NS, tip
 const escala = (svg) => Math.max(1, Math.min(2.4, 1 / (svg.getScreenCTM()?.a || 1)));
 
 // Algo que sale, sube y se desvanece: un emoji o una palabra.
-function soltar(svg, x, y, texto, { dx = 0, dy = -46, espera = 0, tam = 17, dura = 1300 } = {}) {
+export function soltar(svg, x, y, texto, { dx = 0, dy = -46, espera = 0, tam = 17, dura = 1300 } = {}) {
   const f = escala(svg);
   tam *= f; dx *= f; dy *= f;
   const el = crear('text', { x, y, 'font-size': tam, 'text-anchor': 'middle', class: 'rio__sale' });
@@ -23,7 +23,7 @@ function soltar(svg, x, y, texto, { dx = 0, dy = -46, espera = 0, tam = 17, dura
   el.animate([{ transform: 'translate(0,0)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 0 }], { duration: dura, delay: espera, easing: 'ease-out', fill: 'both' })
     .finished.then(() => el.remove(), () => el.remove());
 }
-const lluvia = (svg, x, y, signos) => signos.forEach((s, i) => soltar(svg, x + (i - (signos.length - 1) / 2) * 13 * escala(svg), y, s, { dx: (i % 2 ? 1 : -1) * 10, espera: i * 110 }));
+export const lluvia = (svg, x, y, signos) => signos.forEach((s, i) => soltar(svg, x + (i - (signos.length - 1) / 2) * 13 * escala(svg), y, s, { dx: (i % 2 ? 1 : -1) * 10, espera: i * 110 }));
 
 const MOVIMIENTOS = {
   baila: [[0, 0, 1], [-10, -9, 1], [0, 0, 1], [10, -9, 1], [0, 0, 1], [-10, -9, 1], [0, 0, 1], [10, -9, 1], [0, 0, 1]],
@@ -31,7 +31,7 @@ const MOVIMIENTOS = {
   tiembla: [[0, 0, 1], [4, 0, 1], [-4, 0, 1], [3, 0, 1], [-3, 0, 1], [0, 0, 1]],
   mece: [[0, 0, 1], [7, 0, 1], [-6, 0, 1], [4, 0, 1], [0, 0, 1]],
 };
-function mover(el, cual, dura) {
+export function mover(el, cual, dura) {
   if (sinMovimiento()) return;
   el.getAnimations().forEach((a) => a.cancel());
   el.style.transformBox = 'fill-box';

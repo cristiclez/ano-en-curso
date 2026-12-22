@@ -58,9 +58,10 @@ export const COSAS = {
 // Un cuarto de vuelta por cada g, dentro de lo que ocupa.
 const CARA_GIRADA = { f: 'i', i: 't', t: 'd', d: 'f', a: 'a' };
 export const medidas = ({ t, g = 0 }) => (g % 2 ? [COSAS[t].d, COSAS[t].w] : [COSAS[t].w, COSAS[t].d]);
-export function piezasDe(cosa, z, p, estacion, luz) {
-  let [w, d] = [COSAS[cosa.t].w, COSAS[cosa.t].d];
-  let cajas = COSAS[cosa.t].piezas(p, estacion, luz);
+export const piezasDe = (cosa, z, p, estacion, luz) => girarPiezas(COSAS[cosa.t].piezas(p, estacion, luz), COSAS[cosa.t], cosa, z);
+// Gira las cajas de una cosa g cuartos de vuelta y las lleva a su sitio (también para los muebles, js/casa.js).
+export function girarPiezas(cajas, def, cosa, z) {
+  let { w, d } = def;
   for (let i = 0; i < (cosa.g || 0) % 4; i += 1) {
     const fondo = d;
     cajas = cajas.map((b) => ({ ...b, x: fondo - b.y - b.d, y: b.x, w: b.d, d: b.w, marcas: b.marcas.map((m) => ({ ...m, cara: CARA_GIRADA[m.cara || 'f'] })) }));

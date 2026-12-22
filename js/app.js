@@ -164,7 +164,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
 }
 
 function marcarActiva(id = location.hash.replace(/^#\/?/, '') || 'inicio') {
-  const enMenu = id === 'horario' ? 'planner' : id; // Mi horario vive dentro de Mi agenda
+  const enMenu = { horario: 'planner', casa: 'juegos' }[id] || id; // Mi horario vive dentro de Mi agenda, y la casa en Juegos
   menu.querySelectorAll('.menu__enlace').forEach((a) => {
     if (a.dataset.id === enMenu) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -200,6 +200,7 @@ alCambiar(pintarPie);
 // El monigote celebra los logros (se carga aparte para no retrasar el arranque).
 import('./celebrar.js').then((m) => m.iniciarCelebraciones()).catch((e) => console.warn(e));
 // Avisos en el móvil (js/avisos.js).
+import('./monedas.js').then((m) => m.iniciarMonedas()).catch((e) => console.warn(e));
 import('./gestos.js').then((m) => m.iniciarGestos()).catch((e) => console.warn(e));
 import('./avisos.js').then((m) => m.iniciarAvisos()).catch((e) => console.warn(e));
 alCambiarCuenta(() => pintarPie());

@@ -28,6 +28,7 @@ export const SECCIONES = [
   seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
   seccion('idiomas', 'Idiomas', 'idiomas', 'Cada día'),
   seccion('juegos', 'Juegos', 'dado', 'Cada día'),
+  seccion('casa', 'Nuestra casa', 'casa', 'Cada día', () => false), // se abre desde Juegos
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),
   seccion('listas', 'Listas', 'lista', 'Cada día'),
   seccion('dinero', 'Dinero', 'cartera', 'Mi {anio}'),
