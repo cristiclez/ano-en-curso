@@ -205,6 +205,9 @@ export const fichaDe = (uid) => actual().fichas[uid] || null;
 export const fichaPareja = () => (par() ? fichaDe(par().otro) : null);
 export const idiomaComun = () => actual().acuerdos.idioma || '';
 export const guardarIdiomaComun = (lengua) => escribir('acuerdos', 'idioma', lengua);
+// La decoración del río de Juegos (js/rio.js), igual para los dos.
+export const rioComun = () => actual().acuerdos.rio || null;
+export const guardarRioComun = (rio) => escribir('acuerdos', 'rio', rio);
 // Pósits compartidos (js/notas.js).
 export const notasCompartidas = () => actual().notas;
 export const guardarNotaCompartida = (nota) => (nota.id in actual().notas

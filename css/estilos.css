@@ -2128,8 +2128,14 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .calculo__cuenta { font-family: var(--serif); font-size: 30px; }
 .calculo__aciertos { font-size: 13px; color: var(--tinta-suave); }
 
-.escalera { display: block; width: 100%; height: 300px; margin: 4px auto 0; }
-@media (max-width: 860px) { .escalera { height: 250px; } }
+.escalera { display: block; width: 100%; height: auto; max-height: 360px; margin: 4px auto 0; }
+.rio--noche { background: #1D2436; border-radius: var(--radio-peque); }
+/* Lo que se gira arrastrando de lado; de arriba abajo, la página se sigue desplazando. */
+.girar { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.girar:active { cursor: grabbing; }
+.girar__botones { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--tinta-suave); }
+.girar__botones .boton-icono { font-size: 18px; line-height: 1; width: 36px; height: 36px; opacity: 1; }
+.decorar { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--linea); }
 .monigote { overflow: visible; flex: none; }
 
 .marcador { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -2141,12 +2147,24 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .marcador__racha { margin: 10px 0 0; font-size: 14px; }
 
 .monigote-vista { display: flex; justify-content: center; padding: 18px 0 6px; margin-bottom: 10px; background: var(--pista); border-radius: var(--radio-peque); }
+/* Mientras se diseña, el monigote se queda a la vista. */
+.monigote-vista--editar { position: sticky; top: 8px; z-index: 3; box-shadow: var(--sombra-peque); }
+@media (max-width: 860px) { .monigote-vista--editar { top: 64px; } .monigote-vista--editar .monigote { height: 170px; width: auto; } }
 .monigote-opcion { display: grid; gap: 6px; margin-bottom: 12px; }
 .monigote-opcion__nombre { font-size: 12px; color: var(--tinta-suave); }
 .monigote-opcion__valores { display: flex; flex-wrap: wrap; gap: 6px; }
 .color-muestra { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--papel); box-shadow: 0 0 0 1px var(--linea-fuerte); cursor: pointer; }
 .color-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--granate); }
 .color-muestra:focus-visible { outline: 2px solid var(--granate); outline-offset: 3px; }
+.color-libre { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--papel); box-shadow: 0 0 0 1px var(--linea-fuerte); background: conic-gradient(#E5484D, #F0B429, #7BC96F, #3AA6B9, #6E6ADE, #D65DB1, #E5484D); cursor: pointer; }
+.color-libre--puesto { box-shadow: 0 0 0 2px var(--granate); }
+.color-libre:focus-within { outline: 2px solid var(--granate); outline-offset: 3px; }
+.color-libre input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.conjuntos { list-style: none; margin: 6px 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.conjuntos li { position: relative; }
+.conjunto { display: grid; place-items: center; width: 68px; height: 78px; padding: 4px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--pista); cursor: pointer; overflow: hidden; }
+.conjunto:hover, .conjunto:focus-visible { border-color: var(--granate); }
+.conjunto__borrar { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linea-fuerte); background: var(--papel); color: var(--tinta-suave); font-size: 15px; line-height: 1; cursor: pointer; }
 .tarjeta--monigote .boton--suave { justify-self: start; }
 /* Examen de la semana */
 .examen__tipo { margin: 0; font-size: 13px; color: var(--tinta-suave); }

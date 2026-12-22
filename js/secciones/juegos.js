@@ -1,7 +1,7 @@
-// Sección «Juegos»: arriba la escalera de hoy (los monigotes suben un escalón
-// cada 10 puntos), debajo la parte del reto que toca, y el marcador y el monigote.
+// Sección «Juegos»: arriba el río de hoy (los monigotes saltan una piedra
+// cada 10 puntos; se gira con el dedo y se decora), debajo la parte del reto que toca, y el marcador y el monigote.
 // Cada día toca un juego: lógica, acertijos, la respuesta menos común o porcentajes.
-// La lógica (retos, puntos, monigotes) está en js/juegos.js y js/retos.js.
+// La lógica está en js/juegos.js y js/retos.js; los dibujos, en js/monigote.js y js/rio.js.
 
 import { cabecera, esc } from '../ui.js';
 import { icono } from '../iconos.js';
@@ -14,9 +14,11 @@ import {
   JUEGOS, juegoDelDia, retoLogica, partida, cambiarPartida, puntosDe, calculoTerminado, SEGUNDOS_CALCULO,
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
   miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, MONIGOTE_POR_DEFECTO, ponerAlDia,
-  escaleraSVG, figurasSVG, escalonDe, ganadorDelDia,
+  escaleraSVG, figurasSVG, escalonDe, ganadorDelDia, OPCIONES_RIO, miRio, guardarRio, sinMovimiento,
+  ROPA, COLOR_LIBRE, conjuntos, guardarConjunto, borrarConjunto, MAX_CONJUNTOS,
   acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara, dudasDeMiPareja,
 } from '../juegos.js';
+import { conectarGiro, VUELTA } from '../cubos.js';
 import {
   aciertaAcertijo, puntosAcertijo, PUNTOS_ACERTIJO, INTENTOS_ACERTIJO, nivelRara, PUNTOS_RARA, puntosPorcentaje,
 } from '../retos.js';
@@ -41,6 +43,10 @@ let borradorMonigote = null;
 let grupoMonigote = 'pelo';               // pestaña abierta del editor del monigote
 let vistos = {};                         // escalón que se ve de cada monigote (para animar la subida)
 let animacion = 0;
+let giros = { rio: 0, monigote: 0 };      // cuánto se ha girado cada dibujo (no se guarda)
+let vuelta = 0;                          // animación de los botones de girar
+let decorando = false;                   // panel «Decorar el río» abierto
+let avisoRio = '';
 let ordenExamen = [];                    // examen: palabras tocadas en la pregunta de ordenar
 let ordenDe = -1;                        // …y de qué pregunta son
 let borradorCuenta = '';                 // la cuenta escondida: lo que se está escribiendo
@@ -622,9 +628,48 @@ function htmlEscalera(iso, info) {
           ${enlazados ? chip(suMonigote(), suNombre(), hoy.pareja ? `${hoy.pareja.puntos}/100` : t('aún no ha jugado')) : ''}
         </div>
       </div>
-      ${escaleraSVG(figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { etiqueta })}
+      <div class="girar" data-girar="rio">${dibujoRio(iso, { etiqueta })}</div>
+      ${botonesGirar('rio')}
       <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')}</p>
+      <button class="boton boton--suave boton--mini" type="button" data-decorar aria-expanded="${decorando}">🏡 ${t('Decorar el río')}</button>
+      ${decorando ? htmlDecorar() : ''}
     </section>`;
+}
+
+const dibujoRio = (iso, opciones = {}) => escaleraSVG(
+  figurasDeHoy(iso).map((f) => ({ ...f, escalon: vistos[f.id] ?? f.escalon })), { giro: giros.rio, ...opciones },
+);
+
+const botonesGirar = (que) => `
+  <div class="girar__botones">
+    <button type="button" class="boton-icono" data-dar-vuelta="${que}" data-lado="-1" aria-label="${t('Girar a la izquierda')}">↺</button>
+    <span>${t('Arrastra para girarlo')}</span>
+    <button type="button" class="boton-icono" data-dar-vuelta="${que}" data-lado="1" aria-label="${t('Girar a la derecha')}">↻</button>
+  </div>`;
+
+const ETIQUETAS_RIO = { puente: 'Puente', barca: 'Barca', casa: 'En la orilla', agua: 'En el agua', jardin: 'Entre la hierba', momento: 'Momento del día', estacion: 'Estación' };
+const NOMBRES_RIO = {
+  puente: { nada: 'Sin puente', madera: 'De madera', piedra: 'De piedra' },
+  barca: { nada: 'Sin barca', remos: 'Con remos', velero: 'Velero' },
+  casa: { nada: 'Nada', casita: 'Casita', molino: 'Molino', faro: 'Faro' },
+  agua: { nada: 'Nada', patos: 'Patos', nenufares: 'Nenúfares', 'los-dos': 'Patos y nenúfares' },
+  jardin: { nada: 'Nada', flores: 'Flores', setas: 'Setas', farolillos: 'Farolillos' },
+  momento: { auto: 'Según la hora', dia: 'De día', noche: 'De noche' },
+  estacion: { auto: 'La de ahora', invierno: 'Invierno', primavera: 'Primavera', verano: 'Verano', otono: 'Otoño' },
+};
+
+function htmlDecorar() {
+  const rio = miRio();
+  return `
+    <div class="decorar">
+      ${hayNosotros() ? `<p class="texto-suave">${t('El río es de los dos: {nombre} lo verá igual que tú.', { nombre: suNombre() })}</p>` : ''}
+      ${avisoRio ? `<p class="aviso aviso--error" role="alert">${avisoRio}</p>` : ''}
+      ${Object.entries(OPCIONES_RIO).map(([clave, valores]) => `
+        <div class="monigote-opcion" role="group" aria-label="${t(ETIQUETAS_RIO[clave])}">
+          <span class="monigote-opcion__nombre">${t(ETIQUETAS_RIO[clave])}</span>
+          <div class="monigote-opcion__valores">${valores.map((v) => `<button type="button" class="filtro" data-rio="${clave}" data-valor="${v}" aria-pressed="${rio[clave] === v}">${t(NOMBRES_RIO[clave][v])}</button>`).join('')}</div>
+        </div>`).join('')}
+    </div>`;
 }
 
 // Mueve los monigotes hasta su escalón, saltando de uno en uno.
@@ -636,16 +681,15 @@ function moverMonigotes(lienzo) {
   figuras.forEach((f) => { vistos[f.id] = f.escalon; });
   cancelAnimationFrame(animacion);
   const pasos = Math.max(0, ...desde.map((f) => Math.abs(f.escalon - f.desde)));
-  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!pasos || quieto) { g.innerHTML = figurasSVG(figuras); return; }
+  if (!pasos || sinMovimiento()) { g.innerHTML = figurasSVG(figuras, giros.rio); return; }
   const duracion = pasos * 480;
   const inicio = performance.now();
   const cuadro = (ahora) => {
     const f = Math.min(1, (ahora - inicio) / duracion);
-    g.innerHTML = figurasSVG(desde.map((x) => ({ ...x, escalon: x.desde + (x.escalon - x.desde) * f })));
+    g.innerHTML = figurasSVG(desde.map((x) => ({ ...x, escalon: x.desde + (x.escalon - x.desde) * f })), giros.rio);
     if (f < 1 && g.isConnected) animacion = requestAnimationFrame(cuadro);
   };
-  g.innerHTML = figurasSVG(desde.map((x) => ({ ...x, escalon: x.desde })));
+  g.innerHTML = figurasSVG(desde.map((x) => ({ ...x, escalon: x.desde })), giros.rio);
   animacion = requestAnimationFrame(cuadro);
 }
 
@@ -791,36 +835,55 @@ const ETIQUETAS_OPCION = {
   piel: 'Piel', color: 'Color de la ropa', pelo: 'Peinado', colorPelo: 'Color de pelo', cara: 'Expresión', ojos: 'Ojos',
   cejas: 'Cejas', mejillas: 'Mejillas', barba: 'Bigote o barba', prenda: 'Prenda', estampado: 'Estampado',
   abajo: 'Pantalón o falda', zapatos: 'Zapatos', accesorio: 'Accesorio', mascota: 'Mascota', temporada: 'Ropa de temporada',
+  colorAbajo: 'Color de abajo', calzado: 'Tipo de calzado', altura: 'Altura', mano: 'En la mano',
 };
 const NOMBRES_OPCION = {
-  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', ninguno: 'Sin pelo' },
+  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', media: 'Media melena', coletas: 'Dos coletas', monitos: 'Dos moñitos', tupe: 'Tupé', afro: 'Afro', ninguno: 'Sin pelo' },
   cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila', risa: 'Risa', enamorada: 'Enamorada', pensando: 'Pensando' },
   temporada: { si: 'Según la estación', no: 'No, gracias' },
   ojos: { redondos: 'Redondos', grandes: 'Grandes', puntitos: 'Puntitos', pestanas: 'Con pestañas' },
   cejas: { nada: 'Sin cejas', finas: 'Finas', gruesas: 'Gruesas' },
   mejillas: { nada: 'Nada', coloretes: 'Coloretes', pecas: 'Pecas', 'las-dos': 'Coloretes y pecas' },
   barba: { nada: 'Nada', bigote: 'Bigote', perilla: 'Perilla', barba: 'Barba' },
-  prenda: { camiseta: 'Camiseta', jersey: 'Jersey', vestido: 'Vestido' },
+  prenda: { camiseta: 'Camiseta', jersey: 'Jersey', vestido: 'Vestido', tirantes: 'De tirantes', chaqueta: 'Chaqueta', peto: 'Peto', sudadera: 'Sudadera' },
   estampado: { liso: 'Liso', rayas: 'Rayas', lunares: 'Lunares' },
-  abajo: { pantalon: 'Pantalón', corto: 'Pantalón corto', falda: 'Falda' },
+  abajo: { pantalon: 'Pantalón', corto: 'Pantalón corto', falda: 'Falda', 'falda-larga': 'Falda larga', campana: 'De campana' },
+  colorAbajo: { igual: 'A juego' },
+  calzado: { zapatos: 'Zapatos', botas: 'Botas', zapatillas: 'Zapatillas' },
+  altura: { bajo: 'Bajito', medio: 'Normal', alto: 'Alto' },
+  mano: { nada: 'Nada', globo: 'Globo', helado: 'Helado', cafe: 'Café', ramo: 'Ramo de flores', libro: 'Libro', paraguas: 'Paraguas' },
   zapatos: { ninguno: 'Sin zapatos' },
-  accesorio: { nada: 'Nada', gafas: 'Gafas', gorro: 'Gorro', pajarita: 'Pajarita', flor: 'Flor', pendientes: 'Pendientes de oro', bufanda: 'Bufanda', 'corona-flores': 'Corona de flores', auriculares: 'Auriculares' },
-  mascota: { nada: 'Ninguna', gato: 'Gato', perro: 'Perro', pollito: 'Pollito', conejo: 'Conejo' },
+  accesorio: { nada: 'Nada', gafas: 'Gafas', gorro: 'Gorro', pajarita: 'Pajarita', flor: 'Flor', pendientes: 'Pendientes de oro', bufanda: 'Bufanda', 'corona-flores': 'Corona de flores', auriculares: 'Auriculares', 'gafas-sol': 'Gafas de sol', lazo: 'Lazo', sombrero: 'Sombrero', mochila: 'Mochila', capa: 'Capa' },
+  mascota: { nada: 'Ninguna', gato: 'Gato', perro: 'Perro', pollito: 'Pollito', conejo: 'Conejo', zorro: 'Zorro', tortuga: 'Tortuga', pinguino: 'Pingüino', dragon: 'Dragón' },
 };
 // Las opciones van en pestañas, para que el editor no sea eterno en el móvil.
 const GRUPOS_MONIGOTE = [
   { id: 'pelo', nombre: 'Pelo', claves: ['pelo', 'colorPelo'] },
-  { id: 'cara', nombre: 'Cara', claves: ['piel', 'cara', 'ojos', 'cejas', 'mejillas', 'barba'] },
-  { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'abajo', 'zapatos'] },
-  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'temporada', 'mascota'] },
+  { id: 'cara', nombre: 'Cuerpo', claves: ['piel', 'altura', 'cara', 'ojos', 'cejas', 'mejillas', 'barba'] },
+  { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'abajo', 'colorAbajo', 'calzado', 'zapatos'] },
+  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'mano', 'mascota', 'temporada'] },
+  { id: 'conjuntos', nombre: 'Conjuntos', claves: [] },
 ];
 // Las opciones de color se pintan como círculos.
 const COLOR_OPCION = {
   piel: (v) => v,
   color: (v) => `var(--${v}-fuerte)`,
   colorPelo: (v) => v,
+  colorAbajo: (v) => (v === 'igual' ? null : v),
   zapatos: (v) => (v === 'ninguno' ? null : v),
 };
+
+const dibujoMonigote = (m, opciones = {}) => monigoteSVG(m, {
+  tam: 210, fijo: true, titulo: t('Mi monigote'), anim: editandoMonigote ? 'parpadea' : 'saluda', giro: giros.monigote, ...opciones,
+});
+
+function htmlConjuntos(conBorrar) {
+  return `<ul class="conjuntos">${conjuntos().map((x, i) => `
+    <li>
+      <button type="button" class="conjunto" data-conjunto="${esc(x.id)}" aria-label="${t('Ponerme el conjunto {n}', { n: i + 1 })}">${monigoteSVG(x.m, { tam: 62, mascota: false })}</button>
+      ${conBorrar ? `<button type="button" class="conjunto__borrar" data-borrar-conjunto="${esc(x.id)}" aria-label="${t('Borrar el conjunto {n}', { n: i + 1 })}">×</button>` : ''}
+    </li>`).join('')}</ul>`;
+}
 
 function htmlMonigote() {
   const m = editandoMonigote ? borradorMonigote : miMonigote();
@@ -828,7 +891,9 @@ function htmlMonigote() {
     return `
       <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
         <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
-        <div class="monigote-vista">${monigoteSVG(m, { tam: 120, titulo: t('Mi monigote'), anim: 'saluda' })}</div>
+        <div class="monigote-vista girar" data-girar="monigote">${dibujoMonigote(m)}</div>
+        ${botonesGirar('monigote')}
+        ${conjuntos().length ? `<p class="monigote-opcion__nombre">${t('Mis conjuntos: toca uno para ponértelo')}</p>${htmlConjuntos(false)}` : ''}
         <button class="boton boton--suave" type="button" data-editar-monigote>${icono('lapiz')} ${t('Diseñar mi monigote')}</button>
       </section>`;
   }
@@ -842,20 +907,33 @@ function htmlMonigote() {
         return fondo
           ? `<button type="button" class="color-muestra" data-monigote="${clave}" data-valor="${v}" ${pulsado} style="background:${fondo}" aria-label="${t(ETIQUETAS_OPCION[clave])} ${OPCIONES_MONIGOTE[clave].indexOf(v) + 1}"></button>`
           : `<button type="button" class="filtro" data-monigote="${clave}" data-valor="${v}" ${pulsado}>${t(NOMBRES_OPCION[clave][v])}</button>`;
-      }).join('')}</div>
+      }).join('')}${COLOR_LIBRE.includes(clave) ? colorLibre(clave) : ''}</div>
     </div>`;
+  // Un círculo más, de arcoíris, para elegir cualquier color.
+  const colorLibre = (clave) => {
+    const v = valorActual(clave);
+    const propio = !OPCIONES_MONIGOTE[clave].includes(v);
+    const valor = propio ? v : ROPA[v] || (v.startsWith('#') ? v : '#7A2638');
+    return `<label class="color-libre ${propio ? 'color-libre--puesto' : ''}" ${propio ? `style="background:${v}"` : ''} title="${t('Otro color')}"><input type="color" data-color-libre="${clave}" value="${valor}" aria-label="${t(ETIQUETAS_OPCION[clave])}: ${t('Otro color')}"></label>`;
+  };
+  const panelConjuntos = () => `
+    <p class="texto-suave">${conjuntos().length ? t('Toca uno para ponértelo.') : t('Guarda aquí los looks que más te gusten y cámbiate con un toque.')}</p>
+    ${conjuntos().length ? htmlConjuntos(true) : ''}
+    ${conjuntos().length < MAX_CONJUNTOS ? `<button type="button" class="boton boton--suave" data-guardar-conjunto>+ ${t('Guardar el look de ahora')}</button>` : `<p class="nota-pie">${t('Tienes {n} conjuntos, el máximo. Borra uno para guardar otro.', { n: MAX_CONJUNTOS })}</p>`}`;
   const grupo = GRUPOS_MONIGOTE.find((g) => g.id === grupoMonigote) || GRUPOS_MONIGOTE[0];
   return `
     <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
       <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
-      <div class="monigote-vista">${monigoteSVG(m, { tam: 130, titulo: t('Mi monigote'), anim: 'parpadea' })}</div>
+      <div class="monigote-vista monigote-vista--editar girar" data-girar="monigote">${dibujoMonigote(m)}</div>
+      ${botonesGirar('monigote')}
       <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres cambiar')}">
         ${GRUPOS_MONIGOTE.map((g) => `<button type="button" class="filtro" data-grupo-monigote="${g.id}" aria-pressed="${g.id === grupo.id}">${t(g.nombre)}</button>`).join('')}
       </div>
-      ${grupo.claves.map(muestras).join('')}
+      ${grupo.id === 'conjuntos' ? panelConjuntos() : grupo.claves.map(muestras).join('')}
       <div class="ajuste-botones">
         <button class="boton" type="button" data-guardar-monigote>${t('Guardar')}</button>
         <button class="boton boton--suave" type="button" data-cancelar-monigote>${t('Cancelar')}</button>
+        <button class="boton boton--suave" type="button" data-monigote-azar>🎲 ${t('Al azar')}</button>
       </div>
     </section>`;
 }
@@ -891,6 +969,9 @@ export default {
     editandoMonigote = false;
     ordenExamen = [];
     vistos = {};
+    giros = { rio: 0, monigote: 0 };
+    decorando = false;
+    avisoRio = '';
     borradorCuenta = '';
     avisoCuenta = '';
     avisoCorral = '';
@@ -929,6 +1010,38 @@ export default {
       pintar();
     });
 
+    // Girar el río y el monigote: con el dedo, con el ratón o con los botones.
+    let pendiente = 0;
+    const redibujar = (que, girando) => {
+      const zona = lienzo.querySelector(`[data-girar="${que}"]`);
+      if (!zona) return;
+      if (que === 'rio') {
+        cancelAnimationFrame(animacion); // si estaban saltando, se quedan ya en su piedra
+        zona.innerHTML = dibujoRio(hoyISO(), { girando, etiqueta: esc(zona.querySelector('svg')?.getAttribute('aria-label') || '') });
+      } else zona.innerHTML = dibujoMonigote(editandoMonigote ? borradorMonigote : miMonigote(), girando ? { anim: '' } : {});
+    };
+    conectarGiro(lienzo, (que, cambio, fin) => {
+      cancelAnimationFrame(vuelta);
+      giros[que] = (giros[que] + cambio) % VUELTA;
+      cancelAnimationFrame(pendiente);
+      if (fin) redibujar(que, false); else pendiente = requestAnimationFrame(() => redibujar(que, true));
+    });
+    const darVuelta = (que, lado) => {
+      cancelAnimationFrame(vuelta);
+      const desde = giros[que];
+      // Se para siempre en un cuarto de vuelta exacto.
+      const hasta = (Math.round(desde / (VUELTA / 4)) + lado) * (VUELTA / 4);
+      if (sinMovimiento()) { giros[que] = hasta % VUELTA; redibujar(que, false); return; }
+      const inicio = performance.now();
+      const cuadro = (ahora) => {
+        const f = Math.max(0, Math.min(1, (ahora - inicio) / 420));
+        giros[que] = f < 1 ? desde + (hasta - desde) * (1 - (1 - f) ** 3) : hasta % VUELTA;
+        redibujar(que, f < 1);
+        if (f < 1 && lienzo.isConnected) vuelta = requestAnimationFrame(cuadro);
+      };
+      vuelta = requestAnimationFrame(cuadro);
+    };
+
     // La cuenta escondida también se escribe con el teclado del ordenador.
     const teclado = (e) => {
       if (!lienzo.isConnected) { document.removeEventListener('keydown', teclado); return; }
@@ -963,7 +1076,15 @@ export default {
     }
 
     // El deslizador de porcentaje: se ve el número mientras se mueve.
+    lienzo.addEventListener('change', (e) => {
+      if (e.target.matches('[data-color-libre]')) pintar(`[data-color-libre="${e.target.dataset.colorLibre}"]`);
+    });
     lienzo.addEventListener('input', (e) => {
+      if (e.target.matches('[data-color-libre]')) {
+        borradorMonigote = { ...borradorMonigote, [e.target.dataset.colorLibre]: e.target.value };
+        redibujar('monigote', false);
+        return;
+      }
       if (e.target.matches('.porcentaje__barra')) {
         lienzo.querySelector('[data-valor-porcentaje]').textContent = `${e.target.value} %`;
       }
@@ -1223,6 +1344,37 @@ export default {
         const x = b('[data-monigote]');
         borradorMonigote = { ...borradorMonigote, [x.dataset.monigote]: x.dataset.valor };
         pintar(`[data-monigote="${x.dataset.monigote}"][data-valor="${x.dataset.valor}"]`);
+      } else if (b('[data-dar-vuelta]')) {
+        const x = b('[data-dar-vuelta]').dataset;
+        darVuelta(x.darVuelta, Number(x.lado));
+      } else if (b('[data-decorar]')) {
+        decorando = !decorando;
+        avisoRio = '';
+        pintar('[data-decorar]');
+      } else if (b('[data-rio]')) {
+        const { rio, valor } = b('[data-rio]').dataset;
+        const enfocar = `[data-rio="${rio}"][data-valor="${valor}"]`;
+        guardarRio(rio, valor).then((error) => {
+          avisoRio = error ? t('No se ha podido guardar: el río es de los dos y hace falta conexión.') : '';
+          if (lienzo.isConnected && decorando) pintar(enfocar);
+        });
+      } else if (b('[data-conjunto]')) {
+        const id = b('[data-conjunto]').dataset.conjunto;
+        const elegido = conjuntos().find((x) => x.id === id);
+        if (!elegido) return;
+        if (editandoMonigote) borradorMonigote = { ...elegido.m }; else guardarMonigote(elegido.m);
+        pintar(`[data-conjunto="${id}"]`);
+      } else if (b('[data-guardar-conjunto]')) {
+        guardarConjunto(borradorMonigote);
+        pintar('[data-guardar-conjunto]');
+      } else if (b('[data-borrar-conjunto]')) {
+        borrarConjunto(b('[data-borrar-conjunto]').dataset.borrarConjunto);
+        pintar('[data-grupo-monigote="conjuntos"]');
+      } else if (b('[data-monigote-azar]')) {
+        // La piel y la altura son suyas: no cambian al azar.
+        const uno = (lista) => lista[Math.floor(Math.random() * lista.length)];
+        borradorMonigote = Object.fromEntries(Object.entries(OPCIONES_MONIGOTE).map(([k, lista]) => [k, ['piel', 'altura', 'barba', 'temporada'].includes(k) ? borradorMonigote[k] : uno(lista)]));
+        pintar('[data-monigote-azar]');
       } else if (b('[data-guardar-monigote]')) {
         guardarMonigote(borradorMonigote);
         editandoMonigote = false;
