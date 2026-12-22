@@ -30,6 +30,7 @@
 //    rutinas:           [ { id, nombre, emoji, pasos: [{ id, texto }] } ]   (js/rutinas.js)
 //    rutinasHechas:     { 'AAAA-MM-DD': { idRutina: [idPaso] } }
 //    focos:             { 'AAAA-MM-DD': minutos }   minutos de concentración terminados (js/foco.js)
+//    repasos:           { 'el:dia-3': { nivel, toca } }   repaso de las frases (js/repaso.js)
 //    objetivos:         [ { id, titulo, area, tipo, …, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ] (ver js/metas.js)
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
@@ -64,6 +65,7 @@ const vacio = () => ({
   rutinas: [],
   rutinasHechas: {},
   focos: {},
+  repasos: {},
   objetivos: [],
   intenciones: {},
   areas: {},

@@ -2723,3 +2723,29 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .buscar__detalle { font-size: 12.5px; color: var(--tinta-suave); }
 .buscar__ayuda { margin: 6px 2px; }
 @media (max-width: 560px) { .buscar { margin-top: 12px; } }
+
+/* Repaso de frases y pregunta del día (22-12-2026) */
+.repaso-aviso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 16px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--granate-suave); font-size: 14px; }
+.repaso-aviso--nada { background: none; padding: 0; color: var(--tinta-suave); font-size: 13px; }
+.repaso { display: grid; gap: 8px; margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--granate); border-radius: 14px; background: var(--blanco); }
+.repaso .nota-pie { margin: 4px 0 0; }
+.repaso .boton--mini { justify-self: start; }
+.repaso__cabeza { display: flex; align-items: center; justify-content: space-between; }
+.repaso__sentido { font-size: 16px; color: var(--tinta); outline: none; }
+.repaso__fin { font-family: var(--serif); font-size: 20px; margin: 0; }
+.repaso__botones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.repaso__boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 9px 6px; border-radius: 14px; }
+.repaso__boton small { font-size: 11.5px; font-weight: 400; opacity: .8; }
+.pregunta { margin-bottom: 18px; }
+.pregunta__texto { font-family: var(--serif); font-size: 23px; line-height: 1.3; color: var(--granate); margin: 8px 0 12px; }
+.pregunta__form { display: flex; flex-wrap: wrap; gap: 8px; }
+.pregunta__form .campo { flex: 1 1 100%; }
+.respuestas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.respuesta { padding: 10px 14px; border-radius: 12px; background: var(--azul); background: color-mix(in srgb, var(--azul) 50%, var(--papel)); }
+.respuesta--mia { background: var(--granate-suave); }
+.respuesta p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.respuesta__quien { font-size: 12px; font-weight: 600; color: var(--tinta-suave); }
+.pregunta .frase-hoy__quien { margin: 8px 0; }
+.preguntas-pasadas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 16px; }
+.preguntas-pasadas__que { margin: 0 0 6px; }
+.preguntas-pasadas__que small { color: var(--tinta-suave); }

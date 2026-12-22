@@ -32,6 +32,8 @@ import {
   hayFraseEl, puedeHablar, hablar, alLlegarVoces, LENGUAS, notaDe, aprendoPorLenguaMaterna,
 } from '../frases.js';
 import { TEMAS_FRASES } from '../frases-datos.js';
+import { paraRepasar, apuntarRepaso, diasSiguiente } from '../repaso.js';
+import { preguntaDelDia, preguntasPasadas, responder, LARGO_RESPUESTA } from '../preguntas.js';
 
 // Franja en la que se buscan huecos para estar juntos y se mide lo ocupado.
 const VENTANA = { inicio: 8 * 60, fin: 23 * 60 };
@@ -50,6 +52,8 @@ let mensaje = null;  // { tipo, texto }
 let borrador = null; // { fecha, inicio, fin } para el formulario de plan
 let eligiendoFrase = false;   // abierta la lista para recomendarle una frase
 let temaFrase = 'dia';
+let repaso = null;            // { cola: [{ id, f, nivel }], total, vista, falladas: Set } mientras repasas
+let respuestaBorrador = null; // lo que escribes en la pregunta del día (null = sin empezar o ya guardada)
 
 const otro = () => esc(nombrePareja() || t('tu pareja'));
 const textoHoras = (p) => `${p.inicio}–${p.fin}`;
@@ -466,6 +470,92 @@ function filaFrase(x, lengua) {
     </li>`;
 }
 
+// ---------- Repaso ----------
+
+function htmlRepaso() {
+  const lengua = loQueAprendo();
+  if (!repaso) {
+    const n = paraRepasar().length;
+    if (!n) return misFrases().length > 1 ? `<p class="repaso-aviso repaso-aviso--nada">✓ ${t('Hoy no te toca repasar ninguna frase.')}</p>` : '';
+    return `
+      <div class="repaso-aviso">
+        <span>🔁 ${tn(n, 'Te toca repasar {n} frase antes de que se te olvide.', 'Te toca repasar {n} frases antes de que se te olviden.')}</span>
+        <button class="boton boton--mini" type="button" data-repasar>${t('Repasar')}</button>
+      </div>`;
+  }
+  const x = repaso.cola[0];
+  if (!x) {
+    return `
+      <div class="repaso" role="status">
+        <p class="repaso__fin">🎉 ${t('¡Repaso hecho!')}</p>
+        <p class="nota-pie">${repaso.falladas.size
+          ? tn(repaso.falladas.size, '{n} frase vuelve mañana; las demás, más adelante.', '{n} frases vuelven mañana; las demás, más adelante.')
+          : t('Las recordabas todas. Volverán más adelante.')}</p>
+        <button class="boton boton--suave boton--mini" type="button" data-repaso-cerrar>${t('Cerrar')}</button>
+      </div>`;
+  }
+  const vuelve = (como) => { const dias = diasSiguiente(x.nivel, como); return tn(dias, 'en {n} día', 'en {n} días'); };
+  const boton = (como, texto) => `<button class="boton boton--suave repaso__boton" type="button" data-repaso="${como}">${texto}${repaso.falladas.has(x.id) ? '' : `<small>${vuelve(como)}</small>`}</button>`;
+  return `
+    <div class="repaso">
+      <div class="repaso__cabeza">
+        <span class="etiqueta-dia">${t('Quedan {n}', { n: repaso.cola.length })}</span>
+        <button class="boton-icono boton-icono--visible" type="button" data-repaso-cerrar aria-label="${t('Dejar el repaso')}">✕</button>
+      </div>
+      <p class="frase-hoy__texto" lang="${LANG[lengua]}">${esc(textoDe(x.f, lengua))}</p>
+      ${lengua === 'el' ? `<p class="frase-hoy__pron">${esc(x.f.pron)}</p>` : ''}
+      ${repaso.vista ? `
+        <p class="frase-hoy__sentido repaso__sentido" tabindex="-1">${esc(significadoDe(x.f, lengua))}</p>
+        ${notaDe(x.f, lengua) ? `<p class="frase-hoy__nota">💡 ${esc(notaDe(x.f, lengua))}</p>` : ''}
+        <p class="nota-pie">${t('¿Te acordabas?')}</p>
+        <div class="repaso__botones">${boton('no', t('No'))}${boton('casi', t('Me ha costado'))}${boton('si', t('Sí'))}</div>`
+      : `<p class="nota-pie">${t('¿Qué significa? Piénsalo y luego míralo.')}</p>
+        <div class="frase-hoy__botones">
+          <button class="boton" type="button" data-repaso-ver>${t('Ver el significado')}</button>
+          ${botonEscuchar(x.f, lengua)}
+        </div>`}
+    </div>`;
+}
+
+// ---------- Pregunta del día ----------
+
+function htmlRespuesta(quien, x, mia) {
+  return `<div class="respuesta ${mia ? 'respuesta--mia' : ''}"><span class="respuesta__quien">${quien}</span><p>${esc(x.texto)}</p></div>`;
+}
+
+function htmlPregunta() {
+  const p = preguntaDelDia();
+  const pasadas = preguntasPasadas().slice(0, 60);
+  const escribiendo = !p.mia || respuestaBorrador !== null;
+  const cuerpo = escribiendo ? `
+      ${p.suyaLista ? `<p class="frase-hoy__quien">💌 ${t('{nombre} ya ha contestado. Contesta tú y podrás leerlo.', { nombre: otro() })}</p>` : ''}
+      <form class="pregunta__form" data-accion="respuesta">
+        <textarea class="campo" name="respuesta" rows="3" maxlength="${LARGO_RESPUESTA}" required aria-label="${t('Tu respuesta')}" placeholder="${t('Tu respuesta')}">${esc(respuestaBorrador ?? '')}</textarea>
+        <button class="boton boton--mini" type="submit">${t('Contestar')}</button>
+        ${p.mia ? `<button class="boton boton--suave boton--mini" type="button" data-respuesta-cancelar>${t('Cancelar')}</button>` : ''}
+      </form>` : `
+      <div class="respuestas">
+        ${htmlRespuesta(t('Tú'), p.mia, true)}
+        ${p.suya ? htmlRespuesta(otro(), p.suya) : ''}
+      </div>
+      ${p.suya ? '' : `<p class="frase-hoy__quien">⏳ ${t('Esperando la respuesta de {nombre}.', { nombre: otro() })} <button class="enlace-boton" type="button" data-respuesta-cambiar>${t('Cambiar la mía')}</button></p>`}`;
+  return `
+    <section class="tarjeta pregunta" aria-labelledby="titulo-pregunta">
+      <h2 class="tarjeta__titulo" id="titulo-pregunta">${t('La pregunta de hoy')}</h2>
+      <p class="pregunta__texto">${esc(p.texto)}</p>
+      ${cuerpo}
+      ${pasadas.length ? `
+        <details class="frases-aprendidas">
+          <summary>${t('Lo que nos hemos contado')} · ${pasadas.length}</summary>
+          <ul class="preguntas-pasadas">${pasadas.map((x) => `
+            <li>
+              <p class="preguntas-pasadas__que"><strong>${esc(x.texto)}</strong> <small>${esc(fechaCorta(desdeISO(x.fecha)))} ${esc(nombreMes(desdeISO(x.fecha).getMonth(), 'short'))}</small></p>
+              <div class="respuestas">${htmlRespuesta(t('Tú'), x.mia, true)}${x.suya ? htmlRespuesta(otro(), x.suya) : `<p class="nota-pie">${t('{nombre} no contestó ese día.', { nombre: otro() })}</p>`}</div>
+            </li>`).join('')}</ul>
+        </details>` : ''}
+    </section>`;
+}
+
 function htmlFrases() {
   const lengua = loQueAprendo();
   const mias = misFrases();
@@ -478,6 +568,7 @@ function htmlFrases() {
         ${htmlSuFrase()}
       </div>
       ${htmlElegirFrase()}
+      ${htmlRepaso()}
       ${mias.length ? `
         <details class="frases-aprendidas">
           <summary>${t('Lo que llevo aprendido')} · ${tn(mias.length, '{n} frase', '{n} frases')}${sabidas ? ` · ✓ ${sabidas}` : ''}</summary>
@@ -506,6 +597,7 @@ function html() {
     ${avisoEnlace}
     ${htmlAviso()}
     ${htmlPropuestas()}
+    ${htmlPregunta()}
     ${htmlFrases()}
     <div class="nosotros">
       <div class="nosotros__calendario">${htmlMes()}</div>
@@ -527,6 +619,7 @@ export default {
     if (!mes) { const h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); }
     if (!elegido) elegido = hoyISO();
     mensaje = null;
+    repaso = null;
 
     const pintar = (enfocar) => {
       lienzo.innerHTML = html();
@@ -584,6 +677,33 @@ export default {
         const x = b('[data-escuchar]').dataset;
         const f = frase(x.escuchar);
         if (f) hablar(textoDe(f, x.lengua), x.lengua);
+      } else if (b('[data-repasar]')) {
+        const cola = paraRepasar();
+        repaso = { cola, vista: false, falladas: new Set() };
+        pintar('[data-repaso-ver]');
+      } else if (b('[data-repaso-ver]')) {
+        repaso.vista = true;
+        pintar('.repaso__sentido');
+      } else if (b('[data-repaso]')) {
+        const como = b('[data-repaso]').dataset.repaso;
+        const x = repaso.cola.shift();
+        // Lo que falla vuelve al final de la tanda; ya está apuntado para mañana y no cambia.
+        if (!repaso.falladas.has(x.id)) {
+          apuntarRepaso(x.id, x.nivel, como);
+          if (como === 'no') repaso.falladas.add(x.id);
+        }
+        if (como === 'no') repaso.cola.push(x);
+        repaso.vista = false;
+        pintar(repaso.cola.length ? '[data-repaso-ver]' : '[data-repaso-cerrar]');
+      } else if (b('[data-repaso-cerrar]')) {
+        repaso = null;
+        pintar('[data-repasar]');
+      } else if (b('[data-respuesta-cambiar]')) {
+        respuestaBorrador = preguntaDelDia().mia?.texto || '';
+        pintar('[name="respuesta"]');
+      } else if (b('[data-respuesta-cancelar]')) {
+        respuestaBorrador = null;
+        pintar('[data-respuesta-cambiar]');
       } else if (b('[data-sabida]')) {
         const iso = b('[data-sabida]').dataset.sabida;
         const ya = b('[data-sabida]').getAttribute('aria-pressed') === 'true';
@@ -612,8 +732,21 @@ export default {
       }
     });
 
+    lienzo.addEventListener('input', (e) => {
+      if (e.target.name === 'respuesta') respuestaBorrador = e.target.value; // por si llega algo de la nube y se redibuja
+    });
+
     lienzo.addEventListener('submit', async (e) => {
       const f = e.target;
+      if (f.dataset.accion === 'respuesta') {
+        e.preventDefault();
+        const texto = f.respuesta.value.trim();
+        if (!texto) return;
+        const error = await responder(texto);
+        if (!error) respuestaBorrador = null;
+        resultado(error, null, error ? '[name="respuesta"]' : '#titulo-pregunta');
+        return;
+      }
       if (f.dataset.accion === 'plan') {
         e.preventDefault();
         const titulo = f.titulo.value.trim();
