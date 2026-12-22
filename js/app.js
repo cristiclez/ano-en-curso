@@ -19,7 +19,6 @@ const menu = document.getElementById('menu');
 const lateral = document.getElementById('lateral');
 const contenido = document.getElementById('contenido');
 const velo = document.getElementById('velo');
-const botonMenu = document.getElementById('abrir-menu');
 const esMovil = window.matchMedia('(max-width: 860px)');
 
 // Botón «+» para apuntar algo desde cualquier sección (js/apunte.js).
@@ -30,7 +29,18 @@ botonMas.innerHTML = '<span aria-hidden="true">+</span>';
 botonMas.addEventListener('click', () => {
   abrirApunte({ avisar: seccionActual() !== 'planner' });
 });
-document.body.append(botonMas);
+
+// En el móvil, cinco botones abajo: Inicio, Agenda, «+», Juegos y Menú. En pantalla ancha solo se ve el «+», flotando.
+const abajo = document.createElement('nav');
+abajo.className = 'abajo';
+const enlaceAbajo = (id, dibujo) => `<a class="abajo__uno" href="#/${id}" data-id="${id}">${icono(dibujo)}<span></span></a>`;
+abajo.innerHTML = `${enlaceAbajo('inicio', 'casa')}${enlaceAbajo('planner', 'calendario')}${enlaceAbajo('juegos', 'dado')}
+  <button class="abajo__uno" type="button" aria-controls="lateral" aria-expanded="false">${icono('menu')}<span></span></button>`;
+abajo.children[1].after(botonMas);
+const botonMenu = abajo.lastElementChild;
+// Tocar la sección en la que ya estás lleva arriba del todo.
+abajo.addEventListener('click', (e) => { if (e.target.closest('a')?.dataset.id === seccionActual()) window.scrollTo({ top: 0, behavior: 'smooth' }); });
+document.body.append(abajo);
 
 // Modo concentración (js/foco.js): cualquier botón [data-abrir-foco] lo abre; si había un rato en marcha, sigue.
 document.addEventListener('click', (e) => {
@@ -74,7 +84,8 @@ function pintarTextosFijos() {
   const anio = anioPlan();
   document.querySelector('.marca__lema').textContent = t('mi {anio}, a mi manera', { anio });
   document.querySelector('.usuario__detalle').textContent = t('Edición {anio}', { anio });
-  botonMenu.setAttribute('aria-label', t('Abrir menú'));
+  abajo.setAttribute('aria-label', t('Accesos rápidos'));
+  [t('Inicio'), t('Agenda'), t('Juegos'), t('Menú')].forEach((texto, i) => { abajo.querySelectorAll('.abajo__uno span')[i].textContent = texto; });
   botonMas.setAttribute('aria-label', t('Apuntar algo'));
   botonMas.title = t('Apuntar algo');
   [buscarLateral, buscarMovil].forEach((b) => b.setAttribute('aria-label', t('Buscar')));
@@ -165,7 +176,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
 
 function marcarActiva(id = location.hash.replace(/^#\/?/, '') || 'inicio') {
   const enMenu = { horario: 'planner', casa: 'juegos' }[id] || id; // Mi horario vive dentro de Mi agenda, y la casa en Juegos
-  menu.querySelectorAll('.menu__enlace').forEach((a) => {
+  [...menu.querySelectorAll('.menu__enlace'), ...abajo.querySelectorAll('a')].forEach((a) => {
     if (a.dataset.id === enMenu) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });

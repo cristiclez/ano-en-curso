@@ -102,5 +102,6 @@ export function htmlMes(d, mes, elegido) {
         <span><span class="marca-dia marca-dia--fecha"></span> ${t('Fecha especial')}</span>` : ''}
         ${d.google ? `<span><span class="marca-dia marca-dia--google"></span> ${t('Google')}</span>` : ''}
       </p>
+      ${hayNosotros() ? `<p class="nota-pie">${t('Este calendario es solo tuyo. Lo de los dos y cuándo estáis libres, en')} <a class="enlace-suave" href="#/nosotros">${t('Nosotros')}</a>.</p>` : ''}
     </section>`;
 }

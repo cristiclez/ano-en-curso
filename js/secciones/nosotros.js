@@ -3,6 +3,7 @@
 // Los datos compartidos viven en js/nosotros.js; el horario del otro, en js/pareja.js.
 
 import { cabecera, esc } from '../ui.js';
+import { htmlGestos } from '../gestos.js';
 import { icono } from '../iconos.js';
 import { datos } from '../store.js';
 import { t, tn, locale } from '../i18n.js';
@@ -194,7 +195,7 @@ function htmlMes() {
         <span><span class="cal__barra cal__barra--pareja cal__barra--muestra"><span style="width:100%"></span></span> ${otro()}</span>
         <span>✈ ${t('Fuera')}</span>
       </p>
-      <p class="nota-pie">${t('Las barritas muestran cuánto está ocupado cada uno entre las 8:00 y las 23:00.')}</p>
+      <p class="nota-pie">${t('Las barritas muestran cuánto está ocupado cada uno entre las 8:00 y las 23:00.')} ${t('Aquí sale lo de los dos; tus tareas y citas, con su nombre, están en')} <a class="enlace-suave" href="#/calendario">${t('Mi agenda')}</a>.</p>
     </section>`;
 }
 
@@ -383,7 +384,7 @@ function html() {
     ${cabecera({ etiqueta: 'Nosotros', titulo: 'Lo nuestro, *a dos*' })}
     ${avisoEnlace}
     ${htmlAviso()}
-    <p class="fila-gestos"><button type="button" class="boton" data-abrir-gestos>🤗 ${t('Mandarle un gesto')}</button></p>
+    ${htmlGestos()}
     ${htmlPropuestas()}
     ${htmlFrases()}
     <div class="nosotros">

@@ -1,5 +1,6 @@
 // GESTOS ENTRE LOS DOS · un abrazo, un beso, un baile… con los dos monigotes.
 // abrirGestos() → ventanita para elegir y mandar uno (cualquier botón [data-abrir-gestos] la abre).
+// htmlGestos() → tarjeta de Nosotros con los últimos, para volver a verlos ([data-ver-gesto]).
 // El que recibes se ve al abrir la app; si llega mientras la usas, sale un aviso abajo que se toca para verlo.
 //
 // En el documento común: gestos[uid de quien manda] = [{ id, tipo, texto, creado }] (los 10 últimos), y
@@ -7,7 +8,7 @@
 
 import { esc } from './ui.js';
 import { nuevoId } from './store.js';
-import { t } from './i18n.js';
+import { t, locale } from './i18n.js';
 import { monigoteSVG, miMonigote, suMonigote, sinMovimiento } from './monigote.js';
 import { nombrePareja } from './pareja.js';
 import { hayNosotros, alCambiarNosotros, gestosDe, guardarGestos, gestoVisto, marcarGestoVisto, yoSoy, otroEs } from './nosotros.js';
@@ -72,11 +73,39 @@ function bailar(raiz, tipo, manda, recibe) {
 // ---------- La ventanita ----------
 
 let dialogo = null;
-let estado = null; // { modo: 'elegir' | 'ver', tipo, texto, aviso, cola: [gestos por ver] }
+let estado = null; // { modo: 'elegir' | 'ver', tipo, texto, aviso, cola: [gestos por ver], mio: lo mandé yo }
 
 const enviados = () => (hayNosotros() ? gestosDe(yoSoy()) : []).filter((x) => gesto(x?.tipo));
 const recibidos = () => (hayNosotros() ? gestosDe(otroEs()) : []).filter((x) => gesto(x?.tipo));
 const sinVer = () => recibidos().filter((x) => x.creado > gestoVisto(yoSoy())).sort((a, b) => a.creado - b.creado);
+
+// Los últimos, mandados y recibidos, del más nuevo al más viejo.
+const ultimos = (n) => [...enviados().map((x) => ({ ...x, mio: true })), ...recibidos()].sort((a, b) => b.creado - a.creado).slice(0, n);
+const cuando = (ms) => new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+
+export function htmlGestos() {
+  const nombre = esc(nombrePareja());
+  const lista = ultimos(20);
+  const fila = (x) => `
+        <li><button type="button" class="gestos-vistos__uno" data-ver-gesto="${esc(x.id)}">
+          <span class="gestos-vistos__emoji" aria-hidden="true">${gesto(x.tipo).emoji}</span>
+          <span class="gestos-vistos__texto"><strong>${x.mio ? t('Tú: {x}', { x: t(gesto(x.tipo).nombre) }) : `${nombre}: ${t(gesto(x.tipo).nombre)}`}</strong>${x.texto ? ` «${esc(x.texto)}»` : ''}
+          <small>${cuando(x.creado)}${x.mio ? ` · ${gestoVisto(otroEs()) >= x.creado ? t('visto ✓') : t('aún no lo ha visto')}` : ''}</small></span>
+          <span class="gestos-vistos__ver">▶ ${t('Ver')}</span>
+        </button></li>`;
+  const ul = (trozo) => `<ul class="gestos-vistos">${trozo.map(fila).join('')}</ul>`;
+  return `
+    <section class="tarjeta tarjeta--gestos" aria-labelledby="titulo-gestos">
+      <h2 class="tarjeta__titulo" id="titulo-gestos">${t('Nuestros gestos')}</h2>
+      ${lista.length ? ul(lista.slice(0, 3)) + (lista.length > 3 ? `<details class="gestos-antes"><summary>${t('Ver los anteriores')}</summary>${ul(lista.slice(3))}</details>` : '')
+    : `<p class="vacio">${t('Aquí se quedan los que os mandéis, para volver a verlos.')}</p>`}
+      <button type="button" class="boton" data-abrir-gestos>🤗 ${t('Mandarle un gesto')}</button>
+    </section>`;
+}
+function verOtraVez(id) {
+  const x = ultimos(20).find((y) => y.id === id);
+  if (x) abrir({ modo: 'ver', cola: [x], mio: x.mio });
+}
 
 const cabeza = (titulo) => `
   <div class="apunte__cabeza">
@@ -106,11 +135,11 @@ function htmlVer() {
   const x = estado.cola[0];
   const g = gesto(x.tipo);
   return `
-    ${cabeza(`${g.emoji} ${t(g.llega, { nombre: esc(nombrePareja()) })}`)}
-    ${escenaGesto(x.tipo, suMonigote(), miMonigote())}
+    ${cabeza(`${g.emoji} ${estado.mio ? t('Tú: {x}', { x: t(g.nombre) }) : t(g.llega, { nombre: esc(nombrePareja()) })}`)}
+    ${estado.mio ? escenaGesto(x.tipo, miMonigote(), suMonigote()) : escenaGesto(x.tipo, suMonigote(), miMonigote())}
     ${x.texto ? `<p class="gesto-texto">«${esc(x.texto)}»</p>` : ''}
     <div class="apunte__botones">
-      <button class="boton" type="button" data-gesto-devolver>${g.emoji} ${t('Devolvérselo')}</button>
+      ${estado.mio ? '' : `<button class="boton" type="button" data-gesto-devolver>${g.emoji} ${t('Devolvérselo')}</button>`}
       <button class="boton boton--suave" type="button" data-gesto-otro>${t('Mandarle otra cosa')}</button>
       ${estado.cola.length > 1 ? `<button class="boton boton--suave" type="button" data-gesto-siguiente>${t('Ver el siguiente')}</button>` : ''}
     </div>`;
@@ -118,7 +147,8 @@ function htmlVer() {
 
 function pintar(enfocar) {
   dialogo.innerHTML = estado.modo === 'ver' ? htmlVer() : htmlElegir();
-  if (estado.modo === 'ver') bailar(dialogo, estado.cola[0].tipo, suMonigote(), miMonigote());
+  if (estado.modo === 'ver' && !estado.mio) bailar(dialogo, estado.cola[0].tipo, suMonigote(), miMonigote());
+  else if (estado.modo === 'ver') bailar(dialogo, estado.cola[0].tipo, miMonigote(), suMonigote());
   else bailar(dialogo, estado.tipo, miMonigote(), suMonigote());
   if (enfocar) dialogo.querySelector(enfocar)?.focus();
 }
@@ -209,7 +239,11 @@ function mirar() {
 }
 
 export function iniciarGestos() {
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-abrir-gestos]')) abrirGestos(); });
+  document.addEventListener('click', (e) => { 
+    if (e.target.closest('[data-abrir-gestos]')) abrirGestos();
+    const ver = e.target.closest('[data-ver-gesto]');
+    if (ver) verOtraVez(ver.dataset.verGesto);
+  });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { entrada = Date.now(); mirar(); } });
   alCambiarNosotros(() => {
     mirar();
