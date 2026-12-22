@@ -33,7 +33,6 @@ import {
 } from '../frases.js';
 import { TEMAS_FRASES } from '../frases-datos.js';
 import { paraRepasar, apuntarRepaso, diasSiguiente } from '../repaso.js';
-import { preguntaDelDia, preguntasPasadas, responder, LARGO_RESPUESTA } from '../preguntas.js';
 
 // Franja en la que se buscan huecos para estar juntos y se mide lo ocupado.
 const VENTANA = { inicio: 8 * 60, fin: 23 * 60 };
@@ -53,7 +52,6 @@ let borrador = null; // { fecha, inicio, fin } para el formulario de plan
 let eligiendoFrase = false;   // abierta la lista para recomendarle una frase
 let temaFrase = 'dia';
 let repaso = null;            // { cola: [{ id, f, nivel }], total, vista, falladas: Set } mientras repasas
-let respuestaBorrador = null; // lo que escribes en la pregunta del día (null = sin empezar o ya guardada)
 
 const otro = () => esc(nombrePareja() || t('tu pareja'));
 const textoHoras = (p) => `${p.inicio}–${p.fin}`;
@@ -278,7 +276,7 @@ function htmlFormularioPlan(iso) {
       </div>
       <input class="campo" name="nota" maxlength="140" placeholder="${t('Una nota, si quieres (dónde, qué llevar…)')}" aria-label="${t('Nota')}">
       <button class="boton" type="submit">${t('Proponer plan')}</button>
-      <p class="nota-pie">${t('{nombre} lo verá como propuesta y podrá aceptarlo. Cuando lo acepte, saldrá en el Planner de los dos.', { nombre: otro() })}</p>
+      <p class="nota-pie">${t('{nombre} lo verá como propuesta y podrá aceptarlo. Cuando lo acepte, saldrá en la agenda de los dos.', { nombre: otro() })}</p>
     </form>`;
 }
 
@@ -517,45 +515,6 @@ function htmlRepaso() {
     </div>`;
 }
 
-// ---------- Pregunta del día ----------
-
-function htmlRespuesta(quien, x, mia) {
-  return `<div class="respuesta ${mia ? 'respuesta--mia' : ''}"><span class="respuesta__quien">${quien}</span><p>${esc(x.texto)}</p></div>`;
-}
-
-function htmlPregunta() {
-  const p = preguntaDelDia();
-  const pasadas = preguntasPasadas().slice(0, 60);
-  const escribiendo = !p.mia || respuestaBorrador !== null;
-  const cuerpo = escribiendo ? `
-      ${p.suyaLista ? `<p class="frase-hoy__quien">💌 ${t('{nombre} ya ha contestado. Contesta tú y podrás leerlo.', { nombre: otro() })}</p>` : ''}
-      <form class="pregunta__form" data-accion="respuesta">
-        <textarea class="campo" name="respuesta" rows="3" maxlength="${LARGO_RESPUESTA}" required aria-label="${t('Tu respuesta')}" placeholder="${t('Tu respuesta')}">${esc(respuestaBorrador ?? '')}</textarea>
-        <button class="boton boton--mini" type="submit">${t('Contestar')}</button>
-        ${p.mia ? `<button class="boton boton--suave boton--mini" type="button" data-respuesta-cancelar>${t('Cancelar')}</button>` : ''}
-      </form>` : `
-      <div class="respuestas">
-        ${htmlRespuesta(t('Tú'), p.mia, true)}
-        ${p.suya ? htmlRespuesta(otro(), p.suya) : ''}
-      </div>
-      ${p.suya ? '' : `<p class="frase-hoy__quien">⏳ ${t('Esperando la respuesta de {nombre}.', { nombre: otro() })} <button class="enlace-boton" type="button" data-respuesta-cambiar>${t('Cambiar la mía')}</button></p>`}`;
-  return `
-    <section class="tarjeta pregunta" aria-labelledby="titulo-pregunta">
-      <h2 class="tarjeta__titulo" id="titulo-pregunta">${t('La pregunta de hoy')}</h2>
-      <p class="pregunta__texto">${esc(p.texto)}</p>
-      ${cuerpo}
-      ${pasadas.length ? `
-        <details class="frases-aprendidas">
-          <summary>${t('Lo que nos hemos contado')} · ${pasadas.length}</summary>
-          <ul class="preguntas-pasadas">${pasadas.map((x) => `
-            <li>
-              <p class="preguntas-pasadas__que"><strong>${esc(x.texto)}</strong> <small>${esc(fechaCorta(desdeISO(x.fecha)))} ${esc(nombreMes(desdeISO(x.fecha).getMonth(), 'short'))}</small></p>
-              <div class="respuestas">${htmlRespuesta(t('Tú'), x.mia, true)}${x.suya ? htmlRespuesta(otro(), x.suya) : `<p class="nota-pie">${t('{nombre} no contestó ese día.', { nombre: otro() })}</p>`}</div>
-            </li>`).join('')}</ul>
-        </details>` : ''}
-    </section>`;
-}
-
 function htmlFrases() {
   const lengua = loQueAprendo();
   const mias = misFrases();
@@ -589,7 +548,7 @@ function html() {
   if (!hayNosotros()) return htmlSinPareja();
   const p = estadoPareja();
   const avisoEnlace = p.fase === 'esperando'
-    ? `<p class="aviso aviso--ok" role="status">${t('Falta que {nombre} abra la app para terminar. En cuanto lo haga, verás su horario en tu Planner.', { nombre: otro() })}</p>`
+    ? `<p class="aviso aviso--ok" role="status">${t('Falta que {nombre} abra la app para terminar. En cuanto lo haga, verás su horario en tu agenda.', { nombre: otro() })}</p>`
     : p.fase === 'sin-acceso'
       ? `<p class="aviso aviso--error" role="status">${t('{nombre} ya no comparte su horario contigo.', { nombre: otro() })}</p>` : '';
   return `
@@ -597,7 +556,6 @@ function html() {
     ${avisoEnlace}
     ${htmlAviso()}
     ${htmlPropuestas()}
-    ${htmlPregunta()}
     ${htmlFrases()}
     <div class="nosotros">
       <div class="nosotros__calendario">${htmlMes()}</div>
@@ -664,7 +622,7 @@ export default {
         borrador = { fecha: elegido, inicio: deMin(inicio), fin: deMin(Math.min(fin, inicio + 120)) };
         pintar('#plan-titulo');
       } else if (b('[data-aceptar-plan]')) {
-        resultado(await aceptarPlan(b('[data-aceptar-plan]').dataset.aceptarPlan), t('¡Plan aceptado! Ya está en el Planner de los dos.'));
+        resultado(await aceptarPlan(b('[data-aceptar-plan]').dataset.aceptarPlan), t('¡Plan aceptado! Ya está en la agenda de los dos.'));
       } else if (b('[data-rechazar-plan]')) {
         resultado(await rechazarPlan(b('[data-rechazar-plan]').dataset.rechazarPlan));
       } else if (b('[data-retirar-plan]') || b('[data-borrar-plan]')) {
@@ -698,12 +656,6 @@ export default {
       } else if (b('[data-repaso-cerrar]')) {
         repaso = null;
         pintar('[data-repasar]');
-      } else if (b('[data-respuesta-cambiar]')) {
-        respuestaBorrador = preguntaDelDia().mia?.texto || '';
-        pintar('[name="respuesta"]');
-      } else if (b('[data-respuesta-cancelar]')) {
-        respuestaBorrador = null;
-        pintar('[data-respuesta-cambiar]');
       } else if (b('[data-sabida]')) {
         const iso = b('[data-sabida]').dataset.sabida;
         const ya = b('[data-sabida]').getAttribute('aria-pressed') === 'true';
@@ -732,21 +684,8 @@ export default {
       }
     });
 
-    lienzo.addEventListener('input', (e) => {
-      if (e.target.name === 'respuesta') respuestaBorrador = e.target.value; // por si llega algo de la nube y se redibuja
-    });
-
     lienzo.addEventListener('submit', async (e) => {
       const f = e.target;
-      if (f.dataset.accion === 'respuesta') {
-        e.preventDefault();
-        const texto = f.respuesta.value.trim();
-        if (!texto) return;
-        const error = await responder(texto);
-        if (!error) respuestaBorrador = null;
-        resultado(error, null, error ? '[name="respuesta"]' : '#titulo-pregunta');
-        return;
-      }
       if (f.dataset.accion === 'plan') {
         e.preventDefault();
         const titulo = f.titulo.value.trim();
@@ -760,7 +699,7 @@ export default {
           elegido = fecha;
           const d = desdeISO(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);
         }
-        resultado(error, t('Plan propuesto. Cuando {nombre} lo acepte, saldrá en vuestros Planners.', { nombre: nombrePareja() || t('tu pareja') }));
+        resultado(error, t('Plan propuesto. Cuando {nombre} lo acepte, saldrá en vuestras agendas.', { nombre: nombrePareja() || t('tu pareja') }));
       } else if (f.dataset.accion === 'fecha') {
         e.preventDefault();
         const titulo = f.titulo.value.trim();

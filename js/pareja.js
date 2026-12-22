@@ -156,7 +156,7 @@ export function hayDatosPareja(iso) {
   return iso >= recibido.desde && iso < fin;
 }
 
-// Sus horas ocupadas de un día, para el Planner: [{ inicio, fin }]
+// Sus horas ocupadas de un día, para la agenda: [{ inicio, fin }]
 export function ocupadoPareja(iso) {
   const p = datos().pareja;
   if (!p?.uid || recibido?.uid !== p.uid) return [];

@@ -1,6 +1,6 @@
 // Tarjeta «Google Calendar» de Ajustes: conectar, apuntar o no las tareas, elegir calendarios,
 // actualizar y desconectar. La lógica está en js/google.js.
-// También da la línea pequeña «Google · actualizado hace…» del Planner y Mi calendario.
+// También da la línea pequeña «Google · actualizado hace…» de Mi agenda.
 
 import { esc } from './ui.js';
 import { datos } from './store.js';
@@ -41,7 +41,7 @@ function contenido() {
   const aviso = mensaje ? `<p class="aviso aviso--${mensaje.tipo}" role="status">${esc(mensaje.texto)}</p>` : '';
   if (!googleConectado(d)) {
     return `
-      <p class="texto-suave">${t('Tus eventos de Google Calendar saldrán en el Planner y en Mi calendario, y tus tareas con hora se apuntarán en Google Calendar. Lo que cambies en un lado se cambia en el otro.')}</p>
+      <p class="texto-suave">${t('Tus eventos de Google Calendar saldrán en Mi agenda, y tus tareas con hora se apuntarán en Google Calendar. Lo que cambies en un lado se cambia en el otro.')}</p>
       ${aviso}
       <button class="boton" type="button" data-conectar-google ${ocupada ? 'disabled' : ''}>📅 ${t(ocupada ? 'Conectando…' : 'Conectar con Google Calendar')}</button>
       <p class="nota-pie">${t('Se abrirá una ventana de Google para que elijas tu cuenta y le des permiso para ver tus calendarios y apuntar tus tareas.')}</p>`;
@@ -135,7 +135,7 @@ export function conectarTarjetaGoogle(lienzo) {
   });
 }
 
-// Línea pequeña para el Planner y Mi calendario: «📅 Google · hace 2 horas · Actualizar».
+// Línea pequeña para Mi agenda: «📅 Google · hace 2 horas · Actualizar».
 export function lineaGoogle() {
   const d = datos();
   if (!googleDisponible() || !googleConectado(d)) return '';

@@ -24,7 +24,7 @@ import { entender } from './texto-rapido.js';
 
 const DURS = [15, 30, 45, 60, 90, 120, 180];
 const CLAVE_TIPO = 'ano-en-curso:tipo-apunte';
-let sugerido = null; // día que se ve en la sección (el Planner lo pone), para el «+»
+let sugerido = null; // día que se ve en la sección (Mi agenda lo pone), para el «+»
 export const sugerirDia = (iso) => { sugerido = iso; };
 export const diaSugerido = () => sugerido || hoyISO();
 
@@ -169,7 +169,7 @@ function htmlDialogo() {
         <div class="apunte__opciones">
           <button class="filtro" type="button" data-apunte-dia="${hoyISO()}" aria-pressed="${e.iso === hoyISO()}">${t('Hoy')}</button>
           <button class="filtro" type="button" data-apunte-dia="${manana}" aria-pressed="${e.iso === manana}">${t('Mañana')}</button>
-          ${e.tipo === 'tarea' && !e.clave ? `<button class="filtro" type="button" data-apunte-dia="" aria-pressed="${!e.iso}" title="${t('Para cuando haya hueco: sale en el Planner, en «Sin día»')}">${t('Sin día')}</button>` : ''}
+          ${e.tipo === 'tarea' && !e.clave ? `<button class="filtro" type="button" data-apunte-dia="" aria-pressed="${!e.iso}" title="${t('Para cuando haya hueco: sale en Mi agenda, en «Sin día»')}">${t('Sin día')}</button>` : ''}
           <input class="campo campo--fecha" type="date" name="dia" value="${e.iso}" aria-label="${t('Día')}">
         </div>
       </div>

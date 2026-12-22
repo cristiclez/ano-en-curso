@@ -1,4 +1,4 @@
-// Lista de tareas de un día, compartida por Inicio y el Planner.
+// Lista de tareas de un día, compartida por Inicio y Mi agenda.
 // Uso:
 //   htmlTareas(tareas, { vacio, placeholder, detalles, ocupados, formulario })  → HTML (formulario: false = sin «añadir»)
 //     detalles: true  → botón para editar duración, importancia, límite y hora,
@@ -90,7 +90,7 @@ function moverDeHoy(d, id, destino) {
 
 let editando = null; // id de la tarea que se está editando
 
-// Abre el editor de una tarea (lo usa el Planner desde «No caben»).
+// Abre el editor de una tarea (lo usa Mi agenda desde «No caben»).
 export function abrirEditor(id) {
   editando = id;
 }
@@ -153,7 +153,7 @@ function bloqueRepetir(t, dia) {
         </select>
       </div>
       <label class="repetir__mes">${tr('El día {campo} de cada mes', { campo: `<input class="campo campo--mini" type="number" name="rdiames" min="1" max="31" value="${diaMes}">` })}</label>
-      <p class="nota-pie repetir__nota">${tr('Aparecerá sola en tu Planner, de este día en adelante. Si la cambias, cambian también las próximas.')}</p>
+      <p class="nota-pie repetir__nota">${tr('Aparecerá sola en tu agenda, de este día en adelante. Si la cambias, cambian también las próximas.')}</p>
     </fieldset>`;
 }
 

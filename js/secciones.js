@@ -21,10 +21,10 @@ const seccion = (id, nombre, icono, grupo, mostrar = null) => ({
   id, icono, grupo, mostrar, get nombre() { return t(nombre); },
 });
 
+// Mi horario se abre desde Mi agenda, no desde el menú.
 export const SECCIONES = [
   seccion('inicio', 'Inicio', 'casa', 'Cada día'),
-  seccion('planner', 'Planner diario', 'calendario', 'Cada día'),
-  seccion('calendario', 'Mi calendario', 'mes', 'Cada día'),
+  seccion('planner', 'Mi agenda', 'calendario', 'Cada día'),
   seccion('nosotros', 'Nosotros', 'corazon', 'Cada día', () => !!datos().pareja?.uid),
   seccion('juegos', 'Juegos', 'dado', 'Cada día'),
   seccion('habitos', 'Hábitos', 'chispa', 'Cada día'),
@@ -34,6 +34,6 @@ export const SECCIONES = [
   seccion('bingo', 'Bingo de metas', 'cuadricula', 'Mi {anio}'),
   seccion('progreso', 'Progreso', 'grafica', 'Mi avance'),
   seccion('revision', 'Revisión semanal', 'cuaderno', 'Mi avance'),
-  seccion('horario', 'Mi horario', 'reloj', 'Preparar'),
+  seccion('horario', 'Mi horario', 'reloj', 'Preparar', () => false),
   seccion('ajustes', 'Ajustes', 'ajustes', 'Preparar'),
 ];

@@ -61,7 +61,7 @@ function cuerpo() {
   }
   if (p.fase === 'libre') {
     return `
-      <p class="texto-suave">${t('Enlaza tu app con la de tu pareja: en tu Planner verás cuándo está ocupado, y él o ella verá cuándo lo estás tú.')}</p>
+      <p class="texto-suave">${t('Enlaza tu app con la de tu pareja: en tu agenda verás cuándo está ocupado, y él o ella verá cuándo lo estás tú.')}</p>
       ${queSeComparte()}
       ${aviso}
       <div class="ajuste-botones">
@@ -84,7 +84,7 @@ function cuerpo() {
   if (p.fase === 'esperando') {
     return `
       ${estadoLinea('pendiente', t('Enlazando con {nombre}…', { nombre: `<strong>${nombre}</strong>` }))}
-      <p class="texto-suave">${t('Falta que {nombre} abra la app para terminar. En cuanto lo haga, verás su horario en tu Planner.', { nombre })}</p>
+      <p class="texto-suave">${t('Falta que {nombre} abra la app para terminar. En cuanto lo haga, verás su horario en tu agenda.', { nombre })}</p>
       ${aviso}
       <div class="ajuste-botones">${quitar}</div>`;
   }
@@ -97,7 +97,7 @@ function cuerpo() {
   }
   return `
     ${estadoLinea('ok', t('Enlazada con {nombre}', { nombre: `<strong>${nombre}</strong>` }))}
-    <p class="texto-suave">${t('En tu Planner verás cuándo está ocupado {nombre}, y {nombre} verá cuándo lo estás tú, durante las próximas seis semanas.', { nombre })}</p>
+    <p class="texto-suave">${t('En tu agenda verás cuándo está ocupado {nombre}, y {nombre} verá cuándo lo estás tú, durante las próximas seis semanas.', { nombre })}</p>
     ${queSeComparte()}
     ${elegirIdiomaComun()}
     ${aviso}

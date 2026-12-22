@@ -28,7 +28,7 @@ botonMas.type = 'button';
 botonMas.className = 'boton-mas';
 botonMas.innerHTML = '<span aria-hidden="true">+</span>';
 botonMas.addEventListener('click', () => {
-  abrirApunte({ avisar: !['planner', 'calendario'].includes(seccionActual()) });
+  abrirApunte({ avisar: seccionActual() !== 'planner' });
 });
 document.body.append(botonMas);
 
@@ -132,6 +132,11 @@ let turno = 0;
 
 async function mostrarSeccion({ mantenerScroll = false } = {}) {
   const id = location.hash.replace(/^#\/?/, '') || 'inicio';
+  if (id === 'calendario') { // la dirección antigua de «Mi calendario»: ahora es la vista Mes de Mi agenda
+    (await import('./secciones/planner.js')).abrirMes();
+    location.replace('#/planner');
+    return;
+  }
   const seccion = SECCIONES.find((s) => s.id === id) || SECCIONES[0];
   const miTurno = ++turno;
 
@@ -159,8 +164,9 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
 }
 
 function marcarActiva(id = location.hash.replace(/^#\/?/, '') || 'inicio') {
+  const enMenu = id === 'horario' ? 'planner' : id; // Mi horario vive dentro de Mi agenda
   menu.querySelectorAll('.menu__enlace').forEach((a) => {
-    if (a.dataset.id === id) a.setAttribute('aria-current', 'page');
+    if (a.dataset.id === enMenu) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
 }

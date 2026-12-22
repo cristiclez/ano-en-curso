@@ -1,6 +1,6 @@
-// PLANNER DIARIO · selector de semana (con «Organizar mi semana»), el día elegido
-// (una línea de tiempo, la barra de cómo está repartido, aviso de atrasadas y la
-// agenda por horas, la semana por horas o la lista) y, plegadas, las que se repiten.
+// MI AGENDA · un solo sitio para los días, con cuatro vistas: Día (por horas), Semana (por horas),
+// Mes (js/mes.js; tocar un día lo abre) y Lista (con el editor completo). En Día y Lista: los hábitos
+// de ese día, el tiempo libre, las atrasadas, las tareas sin día y, plegadas, las que se repiten.
 
 import { cabecera, barraSemana, esc } from '../ui.js';
 import { datos, cambiar, nuevoId } from '../store.js';
@@ -20,6 +20,10 @@ import { conectarAgenda } from '../agenda.js';
 import { sugerirDia } from '../apunte.js';
 import { todoElDiaGoogle } from '../google.js';
 import { lineaGoogle, conectarLineaGoogle } from '../tarjeta-google.js';
+import { htmlMes, primerDia } from '../mes.js';
+import { fechasDelDia, aniosDe } from '../nosotros.js';
+import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
+import { cuadroHabito } from './habitos.js';
 import {
   ocupadoPareja, hayDatosPareja, nombrePareja, estadoPareja, alCambiarPareja,
 } from '../pareja.js';
@@ -27,20 +31,27 @@ import {
 // Día elegido. Se recuerda mientras la app siga abierta.
 let elegido = hoyISO();
 
-// Para abrir el Planner en un día concreto (lo usa «Mi calendario»).
+// Para abrir la agenda en un día concreto (la usa el buscador).
 export function abrirDia(iso) {
   elegido = iso;
+  if (vistaDia === 'mes' || vistaDia === 'semana') vistaDia = 'horas';
+}
+// La dirección antigua de «Mi calendario» (#/calendario) abre el mes.
+export function abrirMes() {
+  vistaDia = 'mes';
+  mes = primerDia(desdeISO(elegido));
 }
 // Para «Más opciones» de la ventanita de apuntar: ese día en lista, con el editor de la tarea abierto.
 export function abrirEnEditor(iso, id) {
   elegido = iso;
   vistaDia = 'lista';
-  editorPendiente = id; // se abre al dibujar el Planner (conectarTareas cierra el editor al empezar)
+  editorPendiente = id; // se abre al dibujar la agenda (conectarTareas cierra el editor al empezar)
 }
 let editorPendiente = null;
 let propuesta = null; // resultado de «Organizar mi semana», a la espera de aceptarlo
 let mensaje = '';
-let vistaDia = 'horas'; // 'horas' (el día por horas), 'semana' (la semana por horas) o 'lista'
+let vistaDia = 'horas'; // 'horas' (el día por horas), 'semana' (la semana por horas), 'mes' o 'lista'
+let mes = primerDia(new Date()); // el mes que se ve en la vista Mes
 let diaEntero = false; // hoy, la agenda empieza una hora antes de ahora; con esto, desde el principio
 
 // Periodo que se organiza: la semana que se ve, desde hoy si es la actual.
@@ -152,8 +163,7 @@ function selectorSemana(dias) {
       <div class="semana__organizar">
         ${p
           ? `<button class="boton" type="button" data-organizar>${icono('varita')} ${tr('Organizar mi semana')}</button>
-             <span class="semana__organizar-texto">${tr(p.desde === hoy ? 'Desde ahora hasta el domingo.' : 'La semana entera.')}
-               <a href="#/horario">${tr('Mi horario')}</a></span>`
+             <span class="semana__organizar-texto">${tr(p.desde === hoy ? 'Desde ahora hasta el domingo.' : 'La semana entera.')}</span>`
           : `<span class="semana__organizar-texto">${tr('Esta semana ya pasó.')}</span>`}
       </div>
       ${mensaje ? `<p class="aviso aviso--ok" role="status">${esc(mensaje)}</p>` : ''}
@@ -282,10 +292,42 @@ function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
 const AYUDA_AGENDA = 'Toca una hora vacía para apuntar algo. Para mover algo, arrástralo (con el dedo, mantenlo pulsado).';
 
 const botonesVista = () => `
-  <div class="filtros vista-dia" role="group" aria-label="${tr('Cómo verlo')}">
-    ${[['horas', 'Día'], ['semana', 'Semana'], ['lista', 'Lista']].map(([id, nombre]) => `
-      <button class="filtro" type="button" data-vista-dia="${id}" aria-pressed="${vistaDia === id}">${tr(nombre)}</button>`).join('')}
+  <div class="agenda-barra">
+    <div class="agenda-vistas" role="group" aria-label="${tr('Cómo verlo')}">
+      ${[['horas', tr('Día')], ['semana', tr('Semana')], ['mes', tr('Mes')], ['lista', tr('Lista')]].map(([id, nombre]) => `
+        <button class="agenda-vista" type="button" data-vista-dia="${id}" aria-pressed="${vistaDia === id}">${nombre}</button>`).join('')}
+    </div>
+    <a class="enlace-suave" href="#/horario" title="${tr('Tus horas de trabajo, clases, viajes y festivos')}">${icono('reloj')} ${tr('Mi horario')}</a>
   </div>`;
+
+// Los hábitos del día que se ve, para marcarlos aquí mismo (los de días futuros no salen).
+function htmlHabitos(d) {
+  if (!d.habitos.length || elegido > hoyISO()) return '';
+  const hechos = d.habitos.filter((h) => estadoDia(d, h, elegido).hecho).length;
+  return `
+    <div class="agenda-habitos">
+      <p class="agenda-habitos__titulo"><span>${tr('Hábitos')} · ${hechos}/${d.habitos.length}</span><a class="enlace-suave" href="#/habitos">${tr('Ver hábitos')}</a></p>
+      <ul class="agenda-habitos__lista">${d.habitos.map((h) => {
+        const e = estadoDia(d, h, elegido);
+        return `
+        <li class="agenda-habitos__item">
+          <span class="punto" style="background: var(--${h.color}-fuerte)"></span>
+          <span class="agenda-habitos__nombre">${esc(h.nombre)}${conCantidad(h) ? ` <small class="habito-hoy__n">${e.n}/${e.meta}${h.cantidad.unidad ? ` ${esc(h.cantidad.unidad)}` : ''}</small>` : ''}</span>
+          ${cuadroHabito(d, h, elegido, esc(h.nombre))}
+        </li>`;
+      }).join('')}</ul>
+    </div>`;
+}
+
+const EMOJI_FECHA = { cumple: '🎂', aniversario: '💞', otra: '⭐' };
+function htmlFechas() {
+  const fechas = fechasDelDia(elegido);
+  if (!fechas.length) return '';
+  return `<ul class="dia-fechas">${fechas.map((f) => {
+    const anios = aniosDe(f, elegido);
+    return `<li>${EMOJI_FECHA[f.tipo] || '⭐'} <strong>${esc(f.titulo)}</strong>${anios > 0 ? ` · ${tn(anios, '{n} año', '{n} años')}` : ''}</li>`;
+  }).join('')}</ul>`;
+}
 
 // La semana entera por horas, un día por columna (en el móvil se desliza de lado).
 function htmlSemana(d, dias) {
@@ -309,7 +351,6 @@ function htmlSemana(d, dias) {
     <section class="tarjeta tarjeta--semana-horas" aria-labelledby="titulo-semana-horas">
       <div class="tarjeta__cabecera">
         <h2 class="tarjeta__titulo" id="titulo-semana-horas">${tr('Tu semana por horas')}</h2>
-        ${botonesVista()}
       </div>
       ${htmlSemanaPorHoras(lista)}
       <p class="nota-pie">${tr(AYUDA_AGENDA)} ${tr('Toca el nombre de un día para verlo entero.')}</p>
@@ -406,9 +447,19 @@ function html() {
       <span class="contador">${tn(ts.length - hechas, '{n} pendiente', '{n} pendientes')} · ${tn(hechas, '{n} hecha', '{n} hechas')}</span>
     </div>`;
 
+  if (vistaDia === 'mes') {
+    return `
+      ${cabecera({ etiqueta: 'Mi agenda', titulo: 'Tu tiempo, *en un solo sitio*' })}
+      ${botonesVista()}
+      ${htmlMes(d, mes, elegido)}
+      <p class="nota-pie">${tr('Toca un día para abrirlo.')}</p>
+      ${lineaGoogle()}`;
+  }
+
   if (vistaDia === 'semana') {
     return `
-      ${cabecera({ etiqueta: 'Planner diario', titulo: 'Lo de hoy, *paso a paso*' })}
+      ${cabecera({ etiqueta: 'Mi agenda', titulo: 'Tu tiempo, *en un solo sitio*' })}
+      ${botonesVista()}
       ${selectorSemana(dias)}
       ${htmlPropuesta()}
       ${htmlSemana(d, dias)}
@@ -417,11 +468,14 @@ function html() {
   }
 
   return `
-    ${cabecera({ etiqueta: 'Planner diario', titulo: 'Lo de hoy, *paso a paso*' })}
+    ${cabecera({ etiqueta: 'Mi agenda', titulo: 'Tu tiempo, *en un solo sitio*' })}
+    ${botonesVista()}
     ${selectorSemana(dias)}
     ${htmlPropuesta()}
     <section class="tarjeta tarjeta--dia" aria-labelledby="titulo-dia">
       ${cabeceraDia}
+      ${htmlFechas()}
+      ${htmlHabitos(d)}
       ${tiempo}
       ${todoElDiaGoogle(d, elegido).length ? `<p class="dia-info">📅 ${todoElDiaGoogle(d, elegido).map(esc).join(' · ')} <small>· ${tr('todo el día')}</small></p>` : ''}
       ${resumenDia(d, ts, plan, desdeMin, libres)}
@@ -430,7 +484,6 @@ function html() {
       ${esHoy ? htmlCerrarDia(d) : ''}
       ${esHoy && ts.some((x) => !x.hecha) ? `<p class="dia-info"><button class="boton-mini" type="button" data-abrir-foco>⏱ ${tr('Concentrarme')}</button></p>` : ''}
       ${esHoy ? htmlAtrasadas(d) : ''}
-      ${botonesVista()}
       ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, ahoraMin) : htmlTareas(ts, {
         vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
         placeholder: tr('Añade una tarea para este día'),
@@ -446,8 +499,10 @@ function html() {
 export default {
   render(lienzo) {
     const pintar = (enfocar) => {
-      // Crea las tareas repetidas que falten hasta el domingo de la semana que se ve.
-      asegurarRepetidas(aISO(sumarDias(inicioSemana(desdeISO(elegido)), 6)));
+      // Crea las tareas repetidas que falten hasta el final de la semana (o del mes) que se ve.
+      const finMes = aISO(new Date(mes.getFullYear(), mes.getMonth() + 1, 0));
+      const hasta = vistaDia === 'mes' ? finMes : aISO(sumarDias(inicioSemana(desdeISO(elegido)), 6));
+      if (hasta >= hoyISO()) asegurarRepetidas(hasta);
       sugerirDia(elegido); // el botón «+» apunta en el día que estás viendo
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
@@ -471,7 +526,30 @@ export default {
       const vista = e.target.closest('[data-vista-dia]');
       if (vista) {
         vistaDia = vista.dataset.vistaDia;
+        if (vistaDia === 'mes') mes = primerDia(desdeISO(elegido));
         pintar(`[data-vista-dia="${vistaDia}"]`);
+        return;
+      }
+      const cuadro = e.target.closest('[data-marcar]');
+      if (cuadro) {
+        const { marcar: id, fecha } = cuadro.dataset;
+        cambiar((d) => {
+          const h = d.habitos.find((x) => x.id === id);
+          if (h) tocarHabito(d, h, fecha);
+        });
+        pintar(`[data-marcar="${id}"]`);
+        return;
+      }
+      const otroMes = e.target.closest('[data-mes]');
+      if (otroMes) {
+        mes = new Date(mes.getFullYear(), mes.getMonth() + Number(otroMes.dataset.mes), 1);
+        pintar(`[data-mes="${otroMes.dataset.mes}"]`);
+        return;
+      }
+      if (e.target.closest('[data-mes-hoy]')) {
+        elegido = hoyISO();
+        mes = primerDia(new Date());
+        pintar('[data-mes="1"]');
         return;
       }
       const verDia = e.target.closest('[data-ver-dia]');
@@ -556,6 +634,10 @@ export default {
       const dia = e.target.closest('button[data-dia]');
       if (dia) {
         elegido = dia.dataset.dia;
+        if (vistaDia === 'mes') { // del mes al día
+          vistaDia = 'horas';
+          window.scrollTo(0, 0);
+        }
         pintar(`[data-dia="${elegido}"]`);
         return;
       }
@@ -576,7 +658,7 @@ export default {
       }
     });
 
-    // Si llega su horario mientras miras el Planner, se actualiza (salvo si estás escribiendo).
+    // Si llega su horario mientras miras la agenda, se actualiza (salvo si estás escribiendo).
     const dejar = alCambiarPareja(() => {
       if (!lienzo.isConnected) { dejar(); return; }
       if (lienzo.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;

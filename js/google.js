@@ -2,7 +2,7 @@
 //  GOOGLE CALENDAR · en los dos sentidos, sin servidor.
 //
 //  De Google a la app: los eventos de los calendarios marcados se
-//  ven en el Planner y en Mi calendario (en azul). No cierran horas:
+//  ven en Mi agenda (en azul). No cierran horas:
 //  se puede poner cosas encima y el organizador no los evita.
 //
 //  De la app a Google: cada tarea con hora y cada evento (cita suelta)

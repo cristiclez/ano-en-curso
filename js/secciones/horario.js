@@ -1,6 +1,6 @@
 // MI HORARIO · la semana tipo (cuándo hago tareas y qué tengo fijo),
 // las citas sueltas y las excepciones (viajes, festivos). Lo usa
-// «Organizar mi semana» del Planner.
+// «Organizar mi semana» de Mi agenda.
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, nuevoId } from '../store.js';
@@ -246,8 +246,9 @@ function excepciones(h) {
 function html() {
   const h = datos().horario;
   return `
+    <a class="enlace-suave enlace-volver" href="#/planner">← ${tr('Mi agenda')}</a>
     ${cabecera({ etiqueta: 'Mi horario', titulo: 'Tu semana *tipo*' })}
-    <p class="intro-seccion">${tr('Con esto, «Organizar mi semana» del <a href="#/planner">Planner</a> sabe cuándo puedes hacer cada cosa.')}</p>
+    <p class="intro-seccion">${tr('Con esto, «Organizar mi semana» de <a href="#/planner">Mi agenda</a> sabe cuándo puedes hacer cada cosa.')}</p>
     ${aviso ? `<p class="aviso aviso--${aviso.tipo}" role="status">${esc(aviso.texto)}</p>` : ''}
     ${semanaTipo(h)}
     <div class="horario-rejilla">

@@ -57,7 +57,7 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     const alto = Math.max(20, y(b.fin) - y(b.inicio) - 2);
     const ancho = 100 / b.cols;
     const etiqueta = `${deMin(b.inicio)}–${deMin(b.fin)} · ${esc(b.texto)}`;
-    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${b.tipo === 'plan' ? '♥ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
+    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
     const estilo = `top:${y(b.inicio) + 1}px;height:${alto}px;left:calc(${b.col * ancho}% + 2px);width:calc(${ancho}% - 4px)`;
     const clases = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
     return b.mover

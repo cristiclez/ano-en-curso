@@ -53,7 +53,7 @@ function contenido() {
     </div>
     ${hora('manana', t('Resumen de la mañana'))}
     ${hora('noche', t('Por la noche, si queda algo por marcar'))}
-    ${hayNosotros() ? `<div class="aviso-fila"><label class="campo-linea"><input type="checkbox" data-aviso-si="pareja" ${a.pareja ? 'checked' : ''}> ${t('Lo que hace {nombre}: planes, notas, frases y respuestas', { nombre: esc(nombrePareja() || t('tu pareja')) })}</label></div>` : ''}
+    ${hayNosotros() ? `<div class="aviso-fila"><label class="campo-linea"><input type="checkbox" data-aviso-si="pareja" ${a.pareja ? 'checked' : ''}> ${t('Lo que hace {nombre}: planes, notas y frases', { nombre: esc(nombrePareja() || t('tu pareja')) })}</label></div>` : ''}
     ${googleConectado() && enviaTareas() && a.antes !== null ? `<p class="nota-pie">${t('Google Calendar también avisa de tus tareas con hora: si te salen dos avisos, quita uno de los dos.')}</p>` : ''}
     <div class="ajuste-botones">
       <button class="boton boton--suave" type="button" data-avisos-probar ${ocupada ? 'disabled' : ''}>${t('Mandarme uno de prueba')}</button>

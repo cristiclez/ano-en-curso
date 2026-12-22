@@ -18,7 +18,6 @@ import { t, tn } from '../i18n.js';
 import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
 import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from '../notas.js';
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
-import { preguntaDelDia } from '../preguntas.js';
 import { paraRepasar } from '../repaso.js';
 import { listasParaTachar } from '../metas.js';
 import { TONOS } from '../ui.js';
@@ -166,18 +165,15 @@ function hoyToca(hoy) {
         <span class="toca__textos"><span class="toca__que">${que}</span><strong>${texto}</strong></span>
         <span class="toca__estado">${estado} ${icono('flecha')}</span>
       </a>`;
-  let pregunta = '';
   let repasar = '';
   if (hayNosotros()) {
-    const p = preguntaDelDia(hoy);
-    pregunta = fila('💬', t('La pregunta de hoy'), esc(p.texto), p.mia ? (p.suya ? `💌 ${t('Leer')}` : '✓') : p.suyaLista ? `💌 ${t('Contestar')}` : t('Contestar'));
     const n = paraRepasar(hoy).length;
     if (n) repasar = fila('🔁', t('Repaso'), tn(n, '{n} frase por repasar', '{n} frases por repasar'), '');
   }
   return `
     <section class="tarjeta" aria-labelledby="titulo-toca">
       <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
-      <div class="tocas">${juego}${pregunta}${frase}${repasar}</div>
+      <div class="tocas">${juego}${frase}${repasar}</div>
     </section>`;
 }
 
@@ -289,7 +285,7 @@ function html() {
           })}
           <div class="tu-dia__pie">
             <button class="boton-mini" type="button" data-abrir-foco>⏱ ${t('Concentrarme')}</button>
-            <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Organizarlo en el Planner')} ${icono('flecha')}</a>
+            <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Ver mi agenda')} ${icono('flecha')}</a>
           </div>
         </section>
       </div>

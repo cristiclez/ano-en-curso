@@ -26,7 +26,7 @@ export const ANIMOS = [
 const CAMPOS = [
   { id: 'mejor', titulo: 'Lo mejor de la semana', pista: 'Algo que salió bien, un momento bonito, algo de lo que estás orgullosa…' },
   { id: 'aprendi', titulo: 'Lo que he aprendido o cambiaría', pista: '¿Qué te ha costado? ¿Qué harías distinto?' },
-  { id: 'siguiente', titulo: 'Mi intención para la semana que viene', pista: 'Una frase. La verás en el Planner toda la semana.' },
+  { id: 'siguiente', titulo: 'Mi intención para la semana que viene', pista: 'Una frase. La verás en Mi agenda toda la semana.' },
 ];
 
 // La semana que toca revisar: la actual de viernes a domingo; si no, la anterior.
