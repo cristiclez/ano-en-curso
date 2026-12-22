@@ -5,6 +5,7 @@
 //                       y el formulario de añadir pide duración e importancia
 //     ocupados: [{ nombre, inicio, fin }] → se intercalan en la agenda (minutos)
 //   conectarTareas(lienzo, () => fechaISO, pintar)                   → eventos
+// La casilla tacha la tarea; tocar su texto abre la ficha (js/ficha.js).
 
 import { esc } from './ui.js';
 import { icono } from './iconos.js';
@@ -17,6 +18,7 @@ import {
 } from './horario.js';
 import { reglaDe, describir, guardarRepeticion } from './repetidas.js';
 import { tr, tn } from './i18n.js';
+import { conectarFichas, datosInfo } from './ficha.js';
 
 // Tareas sin hacer de días anteriores (de los últimos 60 días; las que se repiten no, porque vuelven solas).
 export function atrasadas(d) {
@@ -31,7 +33,7 @@ export function atrasadas(d) {
 export function htmlAtrasadas(d) {
   const lista = atrasadas(d);
   if (!lista.length) return '';
-  const nombres = lista.slice(0, 3).map(({ t, iso }) => `${esc(t.texto)} <small>(${fechaCorta(iso)})</small>`).join(' · ');
+  const nombres = lista.slice(0, 3).map(({ t, iso }) => `<button class="enlace-boton" type="button" data-ficha="t:${t.id}">${esc(t.texto)}</button> <small>(${fechaCorta(iso)})</small>`).join(' · ');
   return `
     <div class="atrasadas" role="note">
       <p>⏳ ${tn(lista.length, 'Tienes {n} tarea de días anteriores:', 'Tienes {n} tareas de días anteriores:')} ${nombres}${lista.length > 3 ? ` ${tr('y {n} más', { n: lista.length - 3 })}` : ''}</p>
@@ -58,7 +60,7 @@ export function htmlCerrarDia(d, ahora = new Date()) {
       <ul class="cerrar-dia__lista">
         ${quedan.map((x) => `
           <li>
-            <span class="cerrar-dia__nombre">${esc(x.texto)}</span>
+            <button class="cerrar-dia__nombre boton-plano" type="button" data-ficha="t:${x.id}">${esc(x.texto)}</button>
             <span class="cerrar-dia__botones">
               <button class="boton-mini" type="button" data-cerrar-manana="${x.id}">${tr('Mañana')}</button>
               <button class="boton-mini" type="button" data-cerrar-sindia="${x.id}">${tr('Sin día')}</button>
@@ -99,7 +101,7 @@ const TAMANOS_PARTE = [30, 60, 90, 120];
 
 const fechaCorta = (iso) => fechaCortaDe(desdeISO(iso));
 
-function textoLimite(iso) {
+export function textoLimite(iso) {
   const hoy = hoyISO();
   if (iso < hoy) return { texto: tr('venció {fecha}', { fecha: fechaCorta(iso) }), urgente: true };
   if (iso === hoy) return { texto: tr('vence hoy'), urgente: true };
@@ -118,6 +120,7 @@ function chips(t) {
     partes.push(`<span class="chip ${l.urgente && !t.hecha ? 'chip--urgente' : ''}">⏰ ${l.texto}</span>`);
   }
   if (t.pasos?.length) partes.push(`<span class="chip">☑ ${t.pasos.filter((x) => x.hecho).length}/${t.pasos.length}</span>`);
+  if (t.nota) partes.push(`<span class="chip" title="${tr('Tiene notas')}">✎ ${tr('notas')}</span>`);
   if (t.fija && t.hora) partes.push(`<span class="chip" title="${tr('Hora puesta a mano: el organizador no la mueve')}">📌 ${tr('fija')}</span>`);
   const regla = reglaDe(t);
   if (regla) partes.push(`<span class="chip chip--repite" title="${tr('Se repite')}">↻ ${describir(regla)}</span>`);
@@ -226,14 +229,14 @@ function item(t, { detalles, dia }) {
     <li class="tarea ${t.hecha ? 'tarea--hecha' : ''} ${t.hora ? 'tarea--con-hora' : ''} tarea--${imp}">
       ${hora}
       <label class="casilla">
-        <input type="checkbox" data-tarea="${t.id}" ${t.hecha ? 'checked' : ''}>
+        <input type="checkbox" data-tarea="${t.id}" ${t.hecha ? 'checked' : ''} aria-label="${tr('Hecha: {x}', { x: esc(t.texto) })}">
         <span class="casilla__marca">${icono('check')}</span>
-        <span class="tarea__textos">
-          <span class="tarea__texto">${esc(t.texto)}</span>
-          ${chips(t)}
-          ${objetivo ? `<span class="tarea__objetivo">${icono('diana')} ${esc(objetivo.titulo)}</span>` : ''}
-        </span>
       </label>
+      <button class="tarea__textos boton-plano" type="button" data-ficha="t:${t.id}" title="${tr('Ver los detalles')}">
+        <span class="tarea__texto">${esc(t.texto)}</span>
+        ${chips(t)}
+        ${objetivo ? `<span class="tarea__objetivo">${icono('diana')} ${esc(objetivo.titulo)}</span>` : ''}
+      </button>
       ${detalles ? `<button class="boton-icono" type="button" data-editar-tarea="${t.id}" aria-label="${tr('Editar «{x}»', { x: esc(t.texto) })}" title="${tr('Duración, importancia, fecha límite y hora')}">${icono('lapiz')}</button>` : ''}
       ${t.hecha ? '' : `<button class="boton-icono" type="button" data-mover="${t.id}" aria-label="${tr('Pasar «{x}» al día siguiente', { x: esc(t.texto) })}" title="${tr('Pasar al día siguiente')}">${icono('flecha')}</button>`}
       <button class="boton-icono" type="button" data-borrar="${t.id}" aria-label="${tr('Borrar «{x}»', { x: esc(t.texto) })}" title="${tr('Borrar')}">${icono('cerrar')}</button>
@@ -247,10 +250,10 @@ function item(t, { detalles, dia }) {
     </li>`;
 }
 
-const filaOcupada = (o) => `
+const filaOcupada = (o, dia) => `
   <li class="ocupado ${o.tipo === 'cita' ? 'ocupado--cita' : ''} ${o.tipo === 'pareja' ? 'ocupado--pareja' : ''} ${o.tipo === 'plan' ? 'ocupado--plan' : ''} ${o.tipo === 'google' ? 'ocupado--google' : ''}">
     <span class="tarea__hora">${deMin(o.inicio)}<small>${deMin(o.fin)}</small></span>
-    <span class="ocupado__nombre">${esc(o.nombre)}</span>
+    <button class="ocupado__nombre boton-plano" type="button" ${o.tipo === 'cita' && o.id ? `data-ficha="c:${o.id}"` : `data-info="${datosInfo(o, dia)}"`}>${esc(o.nombre)}</button>
   </li>`;
 
 export function htmlTareas(tareas, {
@@ -261,7 +264,7 @@ export function htmlTareas(tareas, {
   const sinHora = tareas.filter((t) => !t.hora);
   const agenda = [
     ...conHora.map((t) => ({ inicio: aMin(t.hora), html: item(t, { detalles, dia }) })),
-    ...(conHora.length || ocupados.length ? ocupados.map((o) => ({ inicio: o.inicio, html: filaOcupada(o) })) : []),
+    ...(conHora.length || ocupados.length ? ocupados.map((o) => ({ inicio: o.inicio, html: filaOcupada(o, dia) })) : []),
   ].sort((a, b) => a.inicio - b.inicio);
   const hayAgenda = conHora.length > 0;
 
@@ -325,6 +328,7 @@ function dividir(d, dia, id, tamano) {
       importancia: importanciaDe(t),
     };
     if (t.limite) p.limite = t.limite;
+    if (t.nota) p.nota = t.nota;
     if (t.objetivoId) p.objetivoId = t.objetivoId;
     // El paso del objetivo se marca al terminar la última parte.
     if (t.pasoId && i === n - 1) p.pasoId = t.pasoId;
@@ -337,6 +341,7 @@ function dividir(d, dia, id, tamano) {
 export function conectarTareas(lienzo, fecha, pintar) {
   const alCampo = '.nueva-tarea .campo';
   editando = null;
+  conectarFichas(lienzo);
 
   // «Cerrar el día»
   lienzo.addEventListener('click', (e) => {

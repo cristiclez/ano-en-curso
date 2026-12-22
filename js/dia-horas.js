@@ -9,6 +9,7 @@
 //      tipo: 'tarea' | 'propuesta' | 'bloque' | 'cita' | 'plan' | 'pareja' | 'google'
 //      mover: 't:<id>' (tarea) o 'c:<id>' (evento): se puede tocar para cambiarlo,
 //             arrastrar para moverlo y estirar su borde de abajo (js/agenda.js)
+//      Al tocarlo se abre su ficha (js/ficha.js); lo que no se mueve, también (data-ficha o data-info).
 //    iso: con él, la columna es «tocable»: tocar una hora vacía abre «Apuntar algo»
 //    ahora: minutos de ahora (solo hoy) para la rayita roja
 // =========================================================
@@ -16,6 +17,7 @@
 import { esc } from './ui.js';
 import { deMin } from './horario.js';
 import { tr } from './i18n.js';
+import { datosInfo } from './ficha.js';
 
 export const ALTO_HORA = 52; // px por hora
 
@@ -62,7 +64,7 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     const clases = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
     return b.mover
       ? `<button type="button" class="${clases} horas__bloque--movible" style="${estilo}" data-agenda-mover="${b.mover}" data-inicio="${b.inicio}" data-fin="${b.fin}" title="${etiqueta}">${dentro}<span class="horas__estirar" aria-hidden="true"></span></button>`
-      : `<div class="${clases}" style="${estilo}" title="${etiqueta}">${dentro}</div>`;
+      : `<button type="button" class="${clases}" style="${estilo}" title="${etiqueta}" ${b.ficha ? `data-ficha="${b.ficha}"` : `data-info="${datosInfo(b, iso)}"`}>${dentro}</button>`;
   }).join('');
   const marcaAhora = ahora !== null && ahora >= desde && ahora <= hasta
     ? `<div class="horas__ahora" style="top:${y(ahora)}px" aria-hidden="true"></div>` : '';
@@ -76,7 +78,7 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
 
 export function htmlDiaPorHoras(bloques, { ahora = null, iso = null, desde = null } = {}) {
   const validos = bloques.filter((b) => b.fin > b.inicio && (desde === null || b.fin > desde))
-    .map((b) => (desde !== null && b.inicio < desde ? { ...b, inicio: desde, mover: null } : b)); // cortado: no se arrastra
+    .map((b) => (desde !== null && b.inicio < desde ? { ...b, inicio: desde, mover: null, ficha: b.mover } : b)); // cortado: no se arrastra
   return columna(validos, { ...rango(validos, desde), ahora, iso });
 }
 

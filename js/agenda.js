@@ -2,7 +2,7 @@
 //  LA AGENDA SE TOCA · sobre las columnas de js/dia-horas.js:
 //   - Tocar una hora vacía → «Apuntar algo» a esa hora (js/apunte.js).
 //     Con el ratón, arrastrar en vacío marca de qué hora a qué hora.
-//   - Tocar una tarea o un evento → se abre para cambiarlo.
+//   - Tocar una tarea o un evento → se abre su ficha (js/ficha.js), con todo y para cambiarlo.
 //   - Arrastrarlo → cambia de hora (y de día, en la semana).
 //     Con el dedo: mantener pulsado un momento y luego arrastrar
 //     (si no, la página se desplaza como siempre).
@@ -13,6 +13,7 @@
 
 import { ALTO_HORA } from './dia-horas.js';
 import { abrirApunte, moverAlgo } from './apunte.js';
+import { abrirFicha } from './ficha.js';
 import { deMin } from './horario.js';
 
 const PASO = 15;
@@ -140,7 +141,7 @@ export function conectarAgenda(lienzo) {
     if (lejos > 8) return;
     if (x.bloque) {
       x.bloque.dataset.ignorarClic = '1';
-      abrirApunte({ clave: x.bloque.dataset.agendaMover, hora: x.bloque.classList.contains('horas__bloque--propuesta') ? deMin(x.inicio) : null });
+      abrirFicha(x.bloque.dataset.agendaMover, { propuesta: x.bloque.classList.contains('horas__bloque--propuesta') ? deMin(x.inicio) : null });
     } else {
       abrirApunte({ iso: x.col.dataset.agendaDia, hora: deMin(Math.max(0, Math.min(23 * 60 + 30, x.inicioVacio))) });
     }
@@ -155,7 +156,7 @@ export function conectarAgenda(lienzo) {
     const bloque = ev.target.closest('[data-agenda-mover]');
     if (!bloque) return;
     if (bloque.dataset.ignorarClic) { delete bloque.dataset.ignorarClic; return; }
-    if (ev.detail === 0) abrirApunte({ clave: bloque.dataset.agendaMover });
+    if (ev.detail === 0) abrirFicha(bloque.dataset.agendaMover);
   });
   // El menú del clic derecho / mantener pulsado no debe salir sobre la agenda.
   lienzo.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.horas[data-agenda-dia]')) ev.preventDefault(); });

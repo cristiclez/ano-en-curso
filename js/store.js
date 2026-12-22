@@ -12,12 +12,13 @@
 //                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),
 //                         limite ('AAAA-MM-DD' | ''), hora ('HH:MM', opcional),
 //                         fija (true si ella puso la hora a mano: el organizador no la mueve),
-//                         objetivoId?, pasoId?, repetidaId? (viene de una regla de repetidas) } ] }
+//                         objetivoId?, pasoId?, repetidaId? (viene de una regla de repetidas),
+//                         pasos?: [{ id, texto, hecho }], nota? (texto libre, en la ficha) } ] }
 //    revisiones:        { 'AAAA-MM-DD' (lunes): { animo: 1-5, mejor, aprendi, siguiente } }
 //    repetidas:         [ reglas de las tareas que se repiten ] (forma en js/repetidas.js)
 //    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
 //                         bloques: [ { id, nombre, tipo?: 'trabajo'|'estudio'|'', dias: [0-6], inicio, fin } ]   ocupaciones fijas,
-//                         puntuales: [ { id, nombre, fecha, inicio, fin } ]       citas sueltas,
+//                         puntuales: [ { id, nombre, fecha, inicio, fin, nota? } ]       citas sueltas,
 //                         excepciones: [ { id, nombre, desde, hasta, modo: 'nada'|'libre',
 //                                          horas?: { inicio, fin } (viaje en el que sí hace tareas),
 //                                          quitar?: [idBloque] (festivo: qué ocupaciones fijas no cuentan; sin lista, ninguna) } ],

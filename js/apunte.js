@@ -97,6 +97,7 @@ function guardar(e) {
         x = { id: nuevoId(), hecha: false };
         if (e.iso) (d.tareas[e.iso] ||= []).push(x);
         else { (d.sinDia ||= []).push(x); e.hora = null; } // sin día: sin hora
+        if (antes?.x.nota) x.nota = antes.x.nota;
         nuevaClave = `t:${x.id}`;
       }
       x.texto = e.texto;
@@ -114,7 +115,7 @@ function guardar(e) {
       if (mismoTipo) Object.assign(antes.x, datosEvento);
       else {
         const id = nuevoId();
-        d.horario.puntuales.push({ id, ...datosEvento });
+        d.horario.puntuales.push({ id, ...datosEvento, ...(antes?.x.nota ? { nota: antes.x.nota } : {}) });
         nuevaClave = `c:${id}`;
       }
     }

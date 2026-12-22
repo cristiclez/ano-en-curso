@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v42';
+const VERSION = 'v43';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [
@@ -26,6 +26,7 @@ const ARCHIVOS = [
   'js/firebase-config.js',
   'js/fechas.js',
   'js/tareas.js',
+  'js/ficha.js',
   'js/dia-horas.js',
   'js/agenda.js',
   'js/apunte.js',

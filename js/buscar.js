@@ -28,13 +28,19 @@ function todo() {
   const d = datos();
   const r = [];
   const hoy = hoyISO();
-  const irDia = (iso) => async () => { (await import('./secciones/planner.js')).abrirDia(iso); return '#/planner'; };
+  // Lleva a su día y, encima, abre su ficha.
+  const irDia = (iso, clave) => async () => {
+    (await import('./secciones/planner.js')).abrirDia(iso);
+    const { abrirFicha } = await import('./ficha.js');
+    setTimeout(() => abrirFicha(clave), 150);
+    return '#/planner';
+  };
 
   Object.entries(d.tareas || {}).forEach(([iso, lista]) => lista.forEach((x) => {
-    r.push({ grupo: 'tareas', texto: x.texto, detalle: `${diaTexto(iso)}${x.hora ? ` · ${x.hora}` : ''}${x.hecha ? ' · ✓' : ''}`, orden: Math.abs(desdeISO(iso) - desdeISO(hoy)), ir: irDia(iso), extra: (x.pasos || []).map((p) => p.texto).join(' ') });
+    r.push({ grupo: 'tareas', texto: x.texto, detalle: `${diaTexto(iso)}${x.hora ? ` · ${x.hora}` : ''}${x.hecha ? ' · ✓' : ''}`, orden: Math.abs(desdeISO(iso) - desdeISO(hoy)), ir: irDia(iso, `t:${x.id}`), extra: [x.nota, ...(x.pasos || []).map((p) => p.texto)].join(' ') });
   }));
-  (d.sinDia || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.texto, detalle: x.algunDia ? t('Algún día') : t('Sin día'), orden: 0, ir: irDia(hoy) }));
-  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${diaTexto(x.fecha)} · ${x.inicio}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha) }));
+  (d.sinDia || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.texto, detalle: x.algunDia ? t('Algún día') : t('Sin día'), orden: 0, ir: irDia(hoy, `s:${x.id}`), extra: x.nota }));
+  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${diaTexto(x.fecha)} · ${x.inicio}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha, `c:${x.id}`), extra: x.nota }));
 
   d.objetivos.forEach((o) => {
     const ir = async () => { (await import('./secciones/objetivos.js')).abrirObjetivo(o.id, anioDe(o)); return '#/objetivos'; };

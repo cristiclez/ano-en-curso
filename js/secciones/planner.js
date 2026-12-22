@@ -180,7 +180,7 @@ function htmlSinDia(d) {
   const destino = [tr('Hoy'), tr('Mañana'), tr('Ayer')].includes(a) ? a : diaCorto(elegido);
   const fila = (x) => `
     <li class="sin-dia__item">
-      <span class="sin-dia__texto">${esc(x.texto)} <small>${durTexto(duracionDe(x))}</small></span>
+      <button class="sin-dia__texto boton-plano" type="button" data-ficha="s:${x.id}">${esc(x.texto)} <small>${durTexto(duracionDe(x))}</small></button>
       <span class="sin-dia__botones">
         ${elegido >= hoyISO() ? `<button class="boton-mini" type="button" data-sindia-al-dia="${x.id}" title="${tr('Pasarla al día que estás viendo')}">→ ${esc(destino)}</button>` : ''}
         <button class="boton-mini" type="button" data-sindia-algun="${x.id}">${x.algunDia ? tr('Cuando haya hueco') : tr('Algún día')}</button>
