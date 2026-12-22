@@ -2863,3 +2863,46 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
   .girar--cerca { max-height: 340px; overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; border-radius: var(--radio-peque); }
   .girar--cerca .escalera { width: 230%; max-width: none; max-height: none; }
 }
+
+/* Gestos entre los dos monigotes (js/gestos.js) */
+button.toca { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.fila-gestos { margin: 0 0 16px; }
+.gesto { position: relative; height: 230px; margin: 12px 0; overflow: hidden; border-radius: var(--radio-peque); background: linear-gradient(var(--rosa), var(--amarillo)); }
+.gesto--noche { background: linear-gradient(#1D2436, #3B3560); }
+.gesto__pareja { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; }
+.gesto__uno, .gesto__dos { --hacia: 1; margin: 0 -14px; transform-origin: 50% 90%; }
+.gesto__dos { --hacia: -1; }
+.gesto .monigote { display: block; }
+.gesto__sale { position: absolute; bottom: 45%; font-size: 22px; opacity: 0; animation: gesto-sube 2.6s calc(.5s + var(--i) * .35s) ease-out infinite; }
+.gesto__luna { position: absolute; top: 14px; right: 20px; font-size: 34px; }
+.gesto__pasa { position: absolute; left: 50%; bottom: 82px; font-size: 32px; animation: gesto-pasa 3.2s ease-in-out infinite; }
+.gesto__grande { position: absolute; left: 50%; top: 14px; font-size: 54px; line-height: 1; translate: -50% 0; animation: gesto-late 1s ease-in-out infinite; }
+.gesto--abrazo :is(.gesto__uno, .gesto__dos) { animation: gesto-junta 3.4s ease-in-out infinite; }
+.gesto--beso :is(.gesto__uno, .gesto__dos) { animation: gesto-besa 2.8s ease-in-out infinite; }
+.gesto--baile :is(.gesto__uno, .gesto__dos) { animation: gesto-bota .6s ease-in-out infinite; }
+.gesto--baile .gesto__dos { animation-delay: .3s; }
+.gesto--choca :is(.gesto__uno, .gesto__dos) { animation: gesto-choca 1.5s ease-in-out infinite; }
+.gesto--corazon :is(.gesto__uno, .gesto__dos), .gesto--noches :is(.gesto__uno, .gesto__dos) { animation: gesto-mece 3s ease-in-out infinite; }
+.gesto--animo .gesto__uno { animation: gesto-bota .7s ease-in-out infinite; }
+@keyframes gesto-sube { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-95px) scale(1.1); } }
+@keyframes gesto-junta { 0%, 100% { transform: translateX(calc(var(--hacia) * -14px)); } 30%, 80% { transform: translateX(calc(var(--hacia) * 24px)) rotate(calc(var(--hacia) * 4deg)); } 55% { transform: translateX(calc(var(--hacia) * 24px)) rotate(calc(var(--hacia) * 1deg)); } }
+@keyframes gesto-besa { 0%, 100% { transform: translateX(0); } 40%, 65% { transform: translateX(calc(var(--hacia) * 20px)) rotate(calc(var(--hacia) * 8deg)); } }
+@keyframes gesto-bota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes gesto-choca { 0%, 100% { transform: translateX(calc(var(--hacia) * -10px)); } 45% { transform: translate(calc(var(--hacia) * 15px), -18px); } }
+@keyframes gesto-mece { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes gesto-late { 50% { transform: scale(1.18); } }
+@keyframes gesto-pasa { 0%, 15% { transform: translateX(-52px); opacity: 1; } 55%, 100% { transform: translateX(20px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .gesto * { animation: none !important; }
+  .gesto__sale { opacity: 1; }
+  .gesto--abrazo :is(.gesto__uno, .gesto__dos), .gesto--beso :is(.gesto__uno, .gesto__dos) { transform: translateX(calc(var(--hacia) * 22px)); }
+}
+.gestos-lista { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.gestos-lista__uno { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 2px; font: inherit; font-size: 12px; line-height: 1.2; color: var(--tinta); background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--radio-peque); cursor: pointer; }
+.gestos-lista__uno span { font-size: 24px; }
+.gestos-lista__uno[aria-pressed="true"] { color: var(--granate); background: var(--granate-suave); border-color: var(--granate); }
+.ventana-gestos .campo { width: 100%; }
+.gesto-texto { margin: 0; text-align: center; font-family: var(--serif); font-style: italic; font-size: 19px; overflow-wrap: anywhere; }
+.gesto-aviso { position: fixed; left: 50%; bottom: 22px; z-index: 70; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(92vw, 440px); padding: 8px 16px 8px 10px; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 18px; box-shadow: var(--sombra); cursor: pointer; }
+.gesto-aviso svg { flex: none; }
+.gesto-aviso strong { color: var(--granate); }

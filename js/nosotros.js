@@ -72,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -84,6 +84,7 @@ function actual() {
   cache.notas ||= {};
   cache.listas ||= {};
   cache.gastos ||= {};
+  cache.gestos ||= {};
   return cache;
 }
 
@@ -226,6 +227,12 @@ export const gastosCompartidos = () => actual().gastos;
 export const guardarGastoCompartido = (g) => escribir('gastos', g.id, g);
 export const borrarGastoCompartido = (id) => escribir('gastos', id, null);
 
+// Gestos entre los monigotes (js/gestos.js). Al móvil llega con el mismo aviso que las notas.
+export const gestosDe = (uid) => { const l = actual().gestos[uid]; return Array.isArray(l) ? [...l] : []; };
+export const guardarGestos = (lista, detalle) => yContarlo(escribir('gestos', yoSoy(), lista), 'nota', detalle);
+export const gestoVisto = (uid) => Number(actual().acuerdos[`gestos_${uid}`]) || 0;
+export const marcarGestoVisto = (creado) => escribir('acuerdos', `gestos_${yoSoy()}`, creado);
+
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
 function subirFicha() {
@@ -255,7 +262,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {},
+      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {},
     };
     subirFicha();
     guardarCache();

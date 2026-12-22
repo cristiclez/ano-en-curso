@@ -171,7 +171,12 @@ function hoyToca(hoy) {
   return `
     <section class="tarjeta" aria-labelledby="titulo-toca">
       <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
-      <div class="tocas">${juego}${frase}${repasar}</div>
+      <div class="tocas">${juego}${frase}${repasar}${hayNosotros() ? `
+        <button type="button" class="toca" data-abrir-gestos>
+          <span class="toca__emoji" aria-hidden="true">🤗</span>
+          <span class="toca__textos"><span class="toca__que">${t('Un gesto para {nombre}', { nombre: esc(nombrePareja()) })}</span><strong>${t('Abrazo, beso, baile…')}</strong></span>
+          <span class="toca__estado">${icono('flecha')}</span>
+        </button>` : ''}</div>
     </section>`;
 }
 

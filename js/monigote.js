@@ -402,9 +402,10 @@ export const sinMovimiento = () => typeof matchMedia === 'function' && matchMedi
 // anim: 'nada' | 'parpadea' | 'saluda' (y parpadea) | 'salta' | 'celebra' (salta con los brazos arriba y se ríe).
 // giro: en radianes (0 = de frente; Math.PI = de espaldas).
 // fijo: el mismo encuadre para cualquier giro (para que no cambie de tamaño al girarlo) y para que se note la altura.
+// brazos: { izq, der } grados que levanta el brazo que se ve a cada lado, quieto (para los gestos, js/gestos.js).
 // expresion: cambia la cara solo esta vez ('risa', 'sorpresa'…).
 export function monigoteSVG(m, {
-  tam = 60, corona = false, soloCabeza = false, titulo = '', anim = 'nada', expresion = '', mascota = true, giro = 0, fijo = false,
+  tam = 60, corona = false, soloCabeza = false, titulo = '', anim = 'nada', expresion = '', mascota = true, giro = 0, fijo = false, brazos = null,
 } = {}) {
   const quieto = sinMovimiento();
   const movimiento = quieto ? 'nada' : anim;
@@ -418,12 +419,13 @@ export function monigoteSVG(m, {
   const animado = lleva ? ['brazo-i'] : movimiento === 'saluda' ? ['brazo-d'] : ['brazo-i', 'brazo-d'];
   const centroX = P(1.5, 1, 2)[0];
   const rotar = (parte) => {
-    if (soloCabeza || !animado.includes(parte)) return '';
+    if (soloCabeza || (!brazos && !animado.includes(parte))) return '';
     const brazo = cubitos.filter((v) => v.parte === parte);
     const alto = Math.max(...brazo.map((v) => v.z + v.h));
     const hombro = P(parte === 'brazo-d' ? 3.5 : -0.5, 1.5, alto);
     const c = `${hombro[0].toFixed(1)} ${hombro[1].toFixed(1)}`;
     const s = hombro[0] >= centroX ? -1 : 1;
+    if (brazos) return ` transform="rotate(${s * (s < 0 ? brazos.der : brazos.izq)} ${c})"`;
     if (movimiento === 'saluda') {
       return `<animateTransform attributeName="transform" type="rotate" values="0 ${c};${s * 150} ${c};${s * 120} ${c};${s * 150} ${c};${s * 120} ${c};0 ${c};0 ${c}" keyTimes="0;.1;.18;.26;.34;.45;1" dur="5s" begin=".3s" repeatCount="indefinite"/>`;
     }
@@ -434,6 +436,7 @@ export function monigoteSVG(m, {
   };
   const dentro = ordenar(cubitos).map((v) => {
     const anima = v.parte ? rotar(v.parte) : '';
+    if (brazos && anima) return `<g${anima}>${pintar(v)}</g>`;
     return anima ? `<g>${pintar(v)}${anima}</g>` : pintar(v);
   }).join('');
   // Sombra en el suelo, para que no flote.

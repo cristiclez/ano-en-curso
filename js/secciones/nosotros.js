@@ -383,6 +383,7 @@ function html() {
     ${cabecera({ etiqueta: 'Nosotros', titulo: 'Lo nuestro, *a dos*' })}
     ${avisoEnlace}
     ${htmlAviso()}
+    <p class="fila-gestos"><button type="button" class="boton" data-abrir-gestos>🤗 ${t('Mandarle un gesto')}</button></p>
     ${htmlPropuestas()}
     ${htmlFrases()}
     <div class="nosotros">

@@ -200,6 +200,7 @@ alCambiar(pintarPie);
 // El monigote celebra los logros (se carga aparte para no retrasar el arranque).
 import('./celebrar.js').then((m) => m.iniciarCelebraciones()).catch((e) => console.warn(e));
 // Avisos en el móvil (js/avisos.js).
+import('./gestos.js').then((m) => m.iniciarGestos()).catch((e) => console.warn(e));
 import('./avisos.js').then((m) => m.iniciarAvisos()).catch((e) => console.warn(e));
 alCambiarCuenta(() => pintarPie());
 
