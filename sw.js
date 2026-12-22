@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v38';
+const VERSION = 'v39';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [
@@ -16,6 +16,7 @@ const ARCHIVOS = [
   'css/estilos.css',
   'iconos/icono-192.png',
   'iconos/favicon.png',
+  'iconos/aviso.png',
   'js/app.js',
   'js/secciones.js',
   'js/ui.js',
@@ -54,6 +55,8 @@ const ARCHIVOS = [
   'js/google.js',
   'js/google-config.js',
   'js/tarjeta-google.js',
+  'js/avisos.js',
+  'js/tarjeta-avisos.js',
   'js/perfil.js',
   'js/frases-notas.js',
   'js/frases-notas-el.js',
@@ -127,6 +130,29 @@ async function primeroCopia(peticion) {
   if (respuesta.ok || respuesta.type === 'opaque') cache.put(peticion, respuesta.clone());
   return respuesta;
 }
+
+// ---------- Avisos (js/avisos.js y servidor-google/worker.js) ----------
+
+self.addEventListener('push', (e) => {
+  let a = {};
+  try { a = e.data.json(); } catch { /* sin contenido */ }
+  e.waitUntil(self.registration.showNotification(a.titulo || 'Año en curso', {
+    body: a.cuerpo || '', tag: a.id || undefined, renotify: !!a.id, icon: 'iconos/icono-192.png', badge: 'iconos/aviso.png', data: { url: a.url || '' },
+  }));
+});
+
+// Al tocar un aviso: si la app está abierta, va a esa sección; si no, se abre ahí.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { url } = e.notification.data || {};
+  const destino = new URL(/^#\/[a-z]+$/.test(url) ? url : './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const [ventana] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!ventana) { await self.clients.openWindow(destino); return; }
+    await ventana.focus();
+    ventana.postMessage({ ir: destino });
+  })());
+});
 
 self.addEventListener('fetch', (e) => {
   const { request } = e;

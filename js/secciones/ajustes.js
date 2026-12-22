@@ -10,11 +10,13 @@ import { TEMAS, temaElegido, elegirTema } from '../tema.js';
 import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, salir } from '../sync.js';
 import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
 import { htmlTarjetaGoogle, conectarTarjetaGoogle } from '../tarjeta-google.js';
+import { htmlTarjetaAvisos, conectarTarjetaAvisos } from '../tarjeta-avisos.js';
+import { apagarAvisos } from '../avisos.js';
 import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
 
-const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas', 'google', 'listas', 'sinDia', 'cantidadesHabitos', 'descansosHabitos', 'animos', 'rutinas', 'rutinasHechas', 'focos', 'repasos'];
+const CLAVES = ['perfil', 'tareas', 'habitos', 'registrosHabitos', 'objetivos', 'intenciones', 'areas', 'bingo', 'bingos', 'anioPlan', 'horario', 'repetidas', 'revisiones', 'juegos', 'dinero', 'notas', 'google', 'listas', 'sinDia', 'cantidadesHabitos', 'descansosHabitos', 'animos', 'rutinas', 'rutinasHechas', 'focos', 'repasos', 'avisos'];
 let aviso = null; // { tipo: 'ok' | 'error', texto }
 let errorCuenta = '';
 let ocupada = false; // mientras se habla con Firebase
@@ -129,6 +131,8 @@ function html() {
 
       ${htmlTarjetaPareja()}
 
+      ${htmlTarjetaAvisos()}
+
       ${htmlTarjetaGoogle()}
 
       <section class="tarjeta">
@@ -196,6 +200,7 @@ export default {
     };
     conectarTarjetaPareja(lienzo);
     conectarTarjetaGoogle(lienzo);
+    conectarTarjetaAvisos(lienzo);
     const dejar = alCambiarCuenta(() => {
       if (!lienzo.isConnected) { dejar(); return; } // ya no estás en Ajustes
       pintarCuenta();
@@ -260,6 +265,7 @@ export default {
       }
       if (e.target.closest('[data-salir]')) {
         if (!confirm(t('¿Cerrar sesión? Tus datos se quedan en este dispositivo, pero dejarán de sincronizarse.'))) return;
+        await apagarAvisos(); // sin la cuenta, este dispositivo deja de recibir los avisos
         await salir();
         avisar('ok', t('Sesión cerrada.'));
         return;

@@ -2749,3 +2749,8 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .preguntas-pasadas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 16px; }
 .preguntas-pasadas__que { margin: 0 0 6px; }
 .preguntas-pasadas__que small { color: var(--tinta-suave); }
+
+/* Avisos (22-12-2026) */
+.aviso-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.aviso-fila .campo-linea { flex: 1; min-width: 0; }
+.aviso-fila .campo--mini { width: auto; flex: none; padding: 8px 10px; font-size: 14px; }

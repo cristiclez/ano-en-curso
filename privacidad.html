@@ -19,7 +19,7 @@
 <body>
 <main>
   <h1>Año <em>en curso</em> · Privacidad</h1>
-  <p class="fecha">Última actualización: 17 de diciembre de 2026</p>
+  <p class="fecha">Última actualización: 22 de diciembre de 2026</p>
 
   <p>«Año en curso» es un organizador personal hecho para uso propio y de mi pareja. No tiene publicidad, no vende nada y no recoge datos para nadie más.</p>
 
@@ -32,7 +32,10 @@
     <li>lee los eventos de los calendarios que tú eliges, para mostrarlos en tu agenda;</li>
     <li>crea, cambia y borra en tu calendario principal los eventos de tus propias tareas y citas de la app (solo esos, que llevan una marca privada de la app).</li>
   </ul>
-  <p>Una copia de esos eventos se guarda en tus datos de la app para verlos sin conexión. No se comparten con nadie: tu pareja solo ve que estás ocupada a esas horas, nunca el título. Un pequeño servidor (Cloudflare Workers) se usa solo para renovar el permiso de Google; no guarda ningún dato: el permiso se devuelve cifrado a tu cuenta y solo sirve para ella.</p>
+  <p>Una copia de esos eventos se guarda en tus datos de la app para verlos sin conexión. No se comparten con nadie: tu pareja solo ve que estás ocupada a esas horas, nunca el título. Un pequeño servidor (Cloudflare Workers) renueva el permiso de Google sin guardarlo: el permiso se devuelve cifrado a tu cuenta y solo sirve para ella.</p>
+
+  <h2>Avisos en el móvil</h2>
+  <p>Solo si enciendes los avisos, ese mismo servidor guarda la dirección de avisos de tu dispositivo (la que da tu navegador) y los avisos de las próximas dos semanas, cifrados: la hora y el texto de tus tareas, eventos y planes. No incluye los eventos de tu Google Calendar. Cada aviso viaja cifrado hasta tu dispositivo. Al apagarlos en todos tus dispositivos, se borra todo.</p>
   <p>El uso de la información recibida de las API de Google se ajusta a la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos de usuario de los servicios de las API de Google</a>, incluidos los requisitos de uso limitado.</p>
 
   <h2>Cómo quitar el permiso o borrar tus datos</h2>
@@ -46,7 +49,7 @@
   <h2 lang="en">Privacy (English)</h2>
   <div lang="en">
     <p>“Año en curso” is a personal organiser for its owner and her partner. No ads, nothing sold, no data collected for anyone else. What you write is stored in your browser and, if you sign in, in your private Firebase document, which only you can access.</p>
-    <p>If you connect Google Calendar, the app reads events from the calendars you choose, to show them in your agenda, and creates, updates and deletes in your primary calendar only the events for your own tasks and appointments from the app. A copy is kept in your app data and is not shared with anyone (your partner only sees busy times, never titles). A small Cloudflare Workers server is used only to renew Google's permission and stores no data. The app's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+    <p>If you connect Google Calendar, the app reads events from the calendars you choose, to show them in your agenda, and creates, updates and deletes in your primary calendar only the events for your own tasks and appointments from the app. A copy is kept in your app data and is not shared with anyone (your partner only sees busy times, never titles). A small Cloudflare Workers server renews Google's permission without storing it. If you turn on notifications, that server also stores your device's push address and your notifications for the next two weeks, encrypted (time and text of your tasks, events and plans; no Google Calendar events); turning them off on all your devices deletes them. The app's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
     <p>You can remove access in Settings → Google Calendar → Disconnect, or at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. For questions, write to the support email shown on Google's consent screen.</p>
   </div>
 </main>

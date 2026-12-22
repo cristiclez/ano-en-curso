@@ -193,6 +193,8 @@ alCambiar(pintarPie);
 
 // El monigote celebra los logros (se carga aparte para no retrasar el arranque).
 import('./celebrar.js').then((m) => m.iniciarCelebraciones()).catch((e) => console.warn(e));
+// Avisos en el móvil (js/avisos.js).
+import('./avisos.js').then((m) => m.iniciarAvisos()).catch((e) => console.warn(e));
 alCambiarCuenta(() => pintarPie());
 
 // ---------- Datos que llegan del otro dispositivo ----------
@@ -229,4 +231,6 @@ iniciarSync();
 // Para instalarla como app y abrirla sin conexión.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Service worker:', error));
+  // Has tocado un aviso con la app ya abierta: se va a esa sección.
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.ir) location.hash = new URL(e.data.ir).hash || '#/inicio'; });
 }

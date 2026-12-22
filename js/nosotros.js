@@ -158,18 +158,25 @@ async function escribir(mapa, id, valor) {
   }
 }
 
+// Cuando algo se ha guardado, se avisa al móvil de la pareja (lo escucha js/avisos.js).
+async function yContarlo(promesa, tipo, detalle = '') {
+  const error = await promesa;
+  if (!error) window.dispatchEvent(new CustomEvent('contar-a-pareja', { detail: { tipo, detalle } }));
+  return error;
+}
+
 export function proponerPlan({ titulo, fecha, inicio, fin, nota = '' }) {
   const id = nuevoId();
-  return escribir('planes', id, {
+  return yContarlo(escribir('planes', id, {
     id, titulo, fecha, inicio, fin, nota, creadoPor: yoSoy(), estado: 'propuesto', creado: Date.now(),
-  });
+  }), 'propuesta', `${titulo} · ${fecha.slice(8)}/${fecha.slice(5, 7)} ${inicio}`);
 }
 
 const cambiarPlan = (id, cambios) => {
   const plan = actual().planes[id];
   return plan ? escribir('planes', id, { ...plan, ...cambios }) : Promise.resolve('error');
 };
-export const aceptarPlan = (id) => cambiarPlan(id, { estado: 'aceptado' });
+export const aceptarPlan = (id) => yContarlo(cambiarPlan(id, { estado: 'aceptado' }), 'aceptado', actual().planes[id]?.titulo);
 export const rechazarPlan = (id) => cambiarPlan(id, { estado: 'rechazado' });
 export const borrarPlan = (id) => escribir('planes', id, null);
 
@@ -192,6 +199,7 @@ export const frasesGuardadas = () => actual().frases;
 export const idiomasQueAprenden = () => actual().idiomas;
 export const otroEs = () => par()?.otro || '';
 export const guardarFrase = (clave, valor) => escribir('frases', clave, valor);
+export const recomendarFrase = (clave, valor) => yContarlo(escribir('frases', clave, valor), 'frase');
 export const guardarIdiomaQueAprendo = (lengua) => escribir('idiomas', yoSoy(), lengua);
 // Las fichas «Sobre ti» de los dos y el idioma en que habláis.
 export const fichaDe = (uid) => actual().fichas[uid] || null;
@@ -200,7 +208,8 @@ export const idiomaComun = () => actual().acuerdos.idioma || '';
 export const guardarIdiomaComun = (lengua) => escribir('acuerdos', 'idioma', lengua);
 // Pósits compartidos (js/notas.js).
 export const notasCompartidas = () => actual().notas;
-export const guardarNotaCompartida = (nota) => escribir('notas', nota.id, nota);
+export const guardarNotaCompartida = (nota) => (nota.id in actual().notas
+  ? escribir('notas', nota.id, nota) : yContarlo(escribir('notas', nota.id, nota), 'nota', nota.texto));
 export const borrarNotaCompartida = (id) => escribir('notas', id, null);
 
 // Listas compartidas (js/listas.js): cada elemento es una entrada, para que no se pisen.
@@ -215,7 +224,8 @@ export const borrarGastoCompartido = (id) => escribir('gastos', id, null);
 
 // Pregunta del día (js/preguntas.js): 'uid_AAAA-MM-DD' = { uid, fecha, pregunta, texto, creado }
 export const respuestasGuardadas = () => actual().respuestas;
-export const guardarRespuestaComun = (clave, valor) => escribir('respuestas', clave, valor);
+export const guardarRespuestaComun = (clave, valor) => (clave in actual().respuestas
+  ? escribir('respuestas', clave, valor) : yContarlo(escribir('respuestas', clave, valor), 'respuesta'));
 
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;

@@ -14,7 +14,7 @@ import { fichaPropia } from './perfil.js';
 import { idioma } from './i18n.js';
 import { hoyISO, desdeISO, sumarDias, aISO, inicioSemana } from './fechas.js';
 import {
-  hayNosotros, yoSoy, otroEs, frasesGuardadas, idiomasQueAprenden, guardarFrase, guardarIdiomaQueAprendo, fichaPareja,
+  hayNosotros, yoSoy, otroEs, frasesGuardadas, idiomasQueAprenden, guardarFrase, recomendarFrase, guardarIdiomaQueAprendo, fichaPareja,
 } from './nosotros.js';
 
 export const LENGUAS = ['el', 'es'];
@@ -141,7 +141,7 @@ async function fijar() {
 }
 
 // Le recomiendo a mi pareja la frase de hoy.
-export const recomendar = (id) => guardarFrase(clave(otroEs(), hoyISO()), {
+export const recomendar = (id) => recomendarFrase(clave(otroEs(), hoyISO()), {
   frase: id, fecha: hoyISO(), por: yoSoy(), sabida: false,
 });
 
