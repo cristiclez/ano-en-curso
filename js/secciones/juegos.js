@@ -26,7 +26,8 @@ import { locale } from '../i18n.js';
 import {
   crearExamen, enunciado, textoOpcion, palabrasMezcladas, ordenCorrecto, PUNTOS_PREGUNTA,
 } from '../examen.js';
-import { frase, textoDe, puedeHablar, hablar } from '../frases.js';
+import { textoDe, puedeHablar, hablar } from '../frases.js';
+import { elemento } from '../vocabulario.js';
 import {
   LARGO_CUENTA, INTENTOS_CUENTA, TECLAS, verSimbolo, verCuenta, deTecla, revisarCuenta, coloresCuenta,
   coloresTeclado, cuentaDelDia, puntosCuenta, cuentaTerminada,
@@ -498,7 +499,7 @@ const examenDe = (iso, p) => p?.examen || crearExamen(iso);
 
 // La respuesta buena de una pregunta, para enseñarla tras fallar.
 function buenaExamen(e, q) {
-  return q.tipo === 'sentido' ? textoOpcion(e, q, q.frase) : textoDe(frase(q.frase), e.lengua);
+  return q.tipo === 'sentido' ? textoOpcion(e, q, q.frase) : textoDe(elemento(q.frase), e.lengua);
 }
 
 function lineaExamen(e, k) {
@@ -544,7 +545,7 @@ function htmlExamen(iso, p) {
       </div>`;
   } else {
     const pregunta = q.tipo === 'sentido' ? t('¿Qué significa?') : t('¿Cómo se dice en {lengua}?', { lengua: nombreLengua(e.lengua) });
-    const f = frase(q.frase);
+    const f = elemento(q.frase);
     cuerpo = `
       <p class="examen__tipo">${pregunta}</p>
       <p class="acertijo__texto" ${q.tipo === 'sentido' ? `lang="${lang}"` : ''}>${esc(enunciado(e, q))}
@@ -559,7 +560,7 @@ function htmlExamen(iso, p) {
         <h2 class="tarjeta__titulo" id="titulo-examen">${t('Examen de la semana')}</h2>
         <span class="reto__puntos">${puntosDe(p).total}/100</span>
       </div>
-      ${i === 0 ? `<p class="texto-suave">${t('10 preguntas sobre las frases que has aprendido esta semana. 10 puntos cada una.')}</p>` : avisoAnterior}
+      ${i === 0 ? `<p class="texto-suave">${t('10 preguntas sobre las frases y las palabras que has aprendido. 10 puntos cada una.')}</p>` : avisoAnterior}
       <div class="serie">
         <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: e.preguntas.length })}</span>
         ${cuerpo}
@@ -1125,7 +1126,7 @@ export default {
       }
       if (b('[data-escuchar-examen]')) {
         const e = examenDe(iso, partida(iso));
-        const f = frase(b('[data-escuchar-examen]').dataset.escucharExamen);
+        const f = elemento(b('[data-escuchar-examen]').dataset.escucharExamen);
         if (f) hablar(textoDe(f, e.lengua), e.lengua);
         return;
       }

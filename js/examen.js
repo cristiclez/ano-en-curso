@@ -1,5 +1,5 @@
 // =========================================================
-//  EXAMEN DEL DOMINGO · 10 preguntas sobre las frases de la semana
+//  EXAMEN DEL DOMINGO · 10 preguntas sobre las frases y las palabras de la semana
 //  (las de lunes a sábado; si son pocas, se completan con las de
 //  semanas anteriores). 10 puntos cada una, 100 en total.
 //  Tipos:
@@ -12,13 +12,15 @@
 //  que no cambien aunque cambien las frases.
 // =========================================================
 
-import { TODAS, frase, textoDe, significadoDe, loQueAprendo, misFrases, frasesDeLaSemana } from './frases.js';
+import { TODAS, textoDe, significadoDe, loQueAprendo, misFrases, frasesDeLaSemana } from './frases.js';
+import { PALABRAS, elemento, misPalabras } from './vocabulario.js';
 import { hayNosotros, yoSoy } from './nosotros.js';
 import { aISO, desdeISO, inicioSemana } from './fechas.js';
 
 export const PREGUNTAS_EXAMEN = 10;
 export const PUNTOS_PREGUNTA = 10;
-const MINIMO = 3; // frases necesarias para hacer examen
+const MINIMO = 3;          // frases necesarias para hacer examen…
+const MINIMO_MEZCLA = 6;   // …o frases y palabras, entre las dos
 
 function azar(texto) {
   let h = 1779033703 ^ texto.length;
@@ -51,7 +53,13 @@ export function frasesDelExamen(iso) {
   const antes = misFrases().filter((x) => x.fecha < lunes).map((x) => x.frase);
   return [...new Set([...semana, ...antes])].slice(0, 6);
 }
-export const hayExamen = (iso) => frasesDelExamen(iso).length >= MINIMO;
+// Las palabras: las últimas 10 vistas antes de ese domingo (las de ese día no, para que el
+// examen no cambie a medias; las que ha apuntado ella tampoco, porque se pueden borrar).
+const palabrasDelExamen = (iso) => misPalabras().filter((x) => x.fecha < iso && !x.f.propia).slice(0, 10).map((x) => x.id);
+export function hayExamen(iso) {
+  const n = frasesDelExamen(iso).length;
+  return n >= MINIMO || n + palabrasDelExamen(iso).length >= MINIMO_MEZCLA;
+}
 
 export const palabrasDe = (texto) => texto.split(/\s+/).filter(Boolean);
 
@@ -64,22 +72,34 @@ export function crearExamen(iso) {
   // Primero las fáciles: los tipos se ordenan sentido → frase → ordenar.
   const orden = { sentido: 0, frase: 1, ordenar: 2 };
   tipos.sort((a, b) => orden[a] - orden[b]);
-  let turno = barajar(r, ids);
-  const largas = (x) => palabrasDe(textoDe(frase(x), lengua)).length >= 3;
+  // Dos montones, frases y palabras, que se van turnando (si uno está vacío, solo el otro).
+  const montones = [ids, palabrasDelExamen(iso)].filter((x) => x.length).map((lista) => ({ lista, cola: [] }));
+  const salidas = new Set(); // para no repetir la misma pregunta, mientras se pueda
+  const saca = (k, tipo) => {
+    const m = montones[k % montones.length];
+    let id;
+    for (let n = 0; n < m.lista.length * 2; n += 1) {
+      if (!m.cola.length) m.cola = barajar(r, m.lista);
+      id = m.cola.pop();
+      if (!salidas.has(`${tipo}:${id}`)) break;
+    }
+    salidas.add(`${tipo}:${id}`);
+    return id;
+  };
+  const largas = (x) => !x.startsWith('v:') && palabrasDe(textoDe(elemento(x), lengua)).length >= 3;
   const yaOrdenadas = new Set();
   const preguntas = tipos.map((tipo, k) => {
-    if (k % ids.length === 0 && k) turno = barajar(r, ids);
-    let id = turno[k % ids.length];
+    let id = saca(k, tipo);
     // Para ordenar, mejor una frase de 3 palabras o más; si la que toca es corta, se busca otra.
     // (y, si se puede, una que aún no haya salido para ordenar).
     if (tipo === 'ordenar' && (!largas(id) || yaOrdenadas.has(id))) {
       const otra = ids.find((x) => largas(x) && !yaOrdenadas.has(x)) || (largas(id) ? id : ids.find(largas));
-      if (!otra) return { tipo: 'frase', frase: id, opciones: opcionesPara(r, id) };
+      if (!otra) { id = saca(k, 'frase'); return { tipo: 'frase', frase: id, opciones: opcionesPara(r, id) }; }
       id = otra;
     }
     if (tipo === 'ordenar') {
       yaOrdenadas.add(id);
-      const palabras = palabrasDe(textoDe(frase(id), lengua));
+      const palabras = palabrasDe(textoDe(elemento(id), lengua));
       let mezcla = barajar(r, palabras.map((_, i) => i));
       if (mezcla.every((x, i) => x === i)) mezcla = [...mezcla.slice(1), mezcla[0]];
       return { tipo, frase: id, mezcla };
@@ -89,30 +109,32 @@ export function crearExamen(iso) {
   return { lengua, preguntas, respuestas: preguntas.map(() => null) };
 }
 
-// La buena y tres de otras frases (primero del mismo tema, que se parecen más).
+// La buena y tres incorrectas de su misma clase: frases con frases y palabras con palabras
+// (primero del mismo tema, que se parecen más).
 function opcionesPara(r, id) {
-  const buena = frase(id);
-  const mismoTema = barajar(r, TODAS.filter((f) => f.tema === buena.tema && f.id !== id)).slice(0, 2);
-  const otras = barajar(r, TODAS.filter((f) => f.tema !== buena.tema)).slice(0, 1);
+  const buena = elemento(id);
+  const banco = id.startsWith('v:') ? PALABRAS : TODAS;
+  const mismoTema = barajar(r, banco.filter((f) => f.tema === buena.tema && f.id !== id)).slice(0, 2);
+  const otras = barajar(r, banco.filter((f) => f.tema !== buena.tema)).slice(0, 1);
   return barajar(r, [id, ...mismoTema.map((f) => f.id), ...otras.map((f) => f.id)]);
 }
 
 // Qué se ve en cada pregunta y en cada opción.
 export function enunciado(e, q) {
-  const f = frase(q.frase);
+  const f = elemento(q.frase);
   return q.tipo === 'sentido' ? textoDe(f, e.lengua) : significadoDe(f, e.lengua);
 }
 export function textoOpcion(e, q, id) {
-  const f = frase(id);
+  const f = elemento(id);
   return q.tipo === 'sentido' ? significadoDe(f, e.lengua) : textoDe(f, e.lengua);
 }
 export const palabrasMezcladas = (e, q) => {
-  const palabras = palabrasDe(textoDe(frase(q.frase), e.lengua));
+  const palabras = palabrasDe(textoDe(elemento(q.frase), e.lengua));
   return q.mezcla.map((i) => ({ i, texto: palabras[i] }));
 };
 // ¿Está bien ordenada? (compara las palabras, por si hay dos iguales como «σιγά σιγά»)
 export function ordenCorrecto(e, q, orden) {
-  const palabras = palabrasDe(textoDe(frase(q.frase), e.lengua));
+  const palabras = palabrasDe(textoDe(elemento(q.frase), e.lengua));
   return orden.length === palabras.length && orden.every((i, k) => palabras[i] === palabras[k]);
 }
 

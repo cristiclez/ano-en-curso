@@ -152,7 +152,7 @@ function hoyToca(hoy) {
   if (f?.f) {
     const lengua = loQueAprendo();
     frase = `
-      <a class="toca" href="#/nosotros">
+      <a class="toca" href="#/idiomas">
         <span class="toca__emoji" aria-hidden="true">${lengua === 'el' ? '🇬🇷' : '🇪🇸'}</span>
         <span class="toca__textos"><span class="toca__que">${t('Tu frase de hoy')}</span><strong lang="${lengua}">${esc(textoDe(f.f, lengua))}</strong>
           <small>${esc(significadoDe(f.f, lengua))}</small></span>
@@ -160,16 +160,14 @@ function hoyToca(hoy) {
       </a>`;
   }
   const fila = (emoji, que, texto, estado) => `
-      <a class="toca" href="#/nosotros">
+      <a class="toca" href="#/idiomas">
         <span class="toca__emoji" aria-hidden="true">${emoji}</span>
         <span class="toca__textos"><span class="toca__que">${que}</span><strong>${texto}</strong></span>
         <span class="toca__estado">${estado} ${icono('flecha')}</span>
       </a>`;
   let repasar = '';
-  if (hayNosotros()) {
-    const n = paraRepasar(hoy).length;
-    if (n) repasar = fila('🔁', t('Repaso'), tn(n, '{n} frase por repasar', '{n} frases por repasar'), '');
-  }
+  const n = paraRepasar(hoy).length;
+  if (n) repasar = fila('🔁', t('Repaso de idiomas'), tn(n, '{n} por repasar', '{n} por repasar'), '');
   return `
     <section class="tarjeta" aria-labelledby="titulo-toca">
       <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>

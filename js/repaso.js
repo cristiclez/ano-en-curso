@@ -1,31 +1,32 @@
-// REPASO DE FRASES · cada frase vuelve justo cuando empieza a olvidarse: al día siguiente,
+// REPASO DE FRASES Y PALABRAS · cada una vuelve justo cuando empieza a olvidarse: al día siguiente,
 // a los 3 días, a la semana… Si la recuerdas, tarda más en volver; si no, vuelve mañana.
-//   datos().repasos = { 'el:dia-3': { nivel: 0-5, toca: 'AAAA-MM-DD' } }   (privado, sincronizado)
-// Una frase sin repasar toca al día siguiente de tenerla (o a la semana, si dijo «Ya me la sé»).
+//   datos().repasos = { 'el:dia-3' | 'el:v:casa-3': { nivel: 0-5, toca: 'AAAA-MM-DD' } }   (privado, sincronizado)
+// Una sin repasar toca al día siguiente de tenerla (o a la semana, si dijo «Ya me la sé»).
 
 import { datos, cambiar } from './store.js';
 import { hoyISO, aISO, desdeISO, sumarDias } from './fechas.js';
 import { misFrases, loQueAprendo } from './frases.js';
+import { misPalabras } from './vocabulario.js';
 
 export const ESPERA = [1, 3, 7, 16, 35, 90]; // días hasta el siguiente repaso, por nivel
-const MAXIMO = 10; // por tanda, para que no se haga largo
+export const POR_TANDA = 12; // por tanda, para que no se haga largo
 
 const mas = (iso, dias) => aISO(sumarDias(desdeISO(iso), dias));
 const clave = (id) => `${loQueAprendo()}:${id}`;
 
-// Las frases que tocan hoy, primero las que más tiempo llevan esperando.
+// Todas las frases y palabras que tocan hoy, primero las que más tiempo llevan esperando.
 export function paraRepasar(hoy = hoyISO()) {
   const vistas = new Set();
-  return misFrases().filter((x) => {
-    if (x.fecha >= hoy || vistas.has(x.frase)) return false;
-    vistas.add(x.frase);
+  const todas = [...misFrases().map((x) => ({ ...x, id: x.frase })), ...misPalabras()];
+  return todas.filter((x) => {
+    if (x.fecha >= hoy || vistas.has(x.id)) return false;
+    vistas.add(x.id);
     return true;
   }).map((x) => {
-    const r = datos().repasos?.[clave(x.frase)];
-    return { id: x.frase, f: x.f, nivel: r?.nivel ?? 0, toca: r?.toca || mas(x.fecha, x.sabida ? 7 : 1) };
+    const r = datos().repasos?.[clave(x.id)];
+    return { id: x.id, f: x.f, nivel: r?.nivel ?? 0, toca: r?.toca || mas(x.fecha, x.sabida ? 7 : 1) };
   }).filter((x) => x.toca <= hoy)
-    .sort((a, b) => a.toca.localeCompare(b.toca))
-    .slice(0, MAXIMO);
+    .sort((a, b) => a.toca.localeCompare(b.toca));
 }
 
 // como: 'no' (vuelve mañana) | 'casi' (mismo nivel) | 'si' (sube). Devuelve los días que tardará en volver.

@@ -7,7 +7,7 @@
 //  Qué toca cada día (0 = lunes): ROTACION. Lunes lógica, martes acertijos,
 //  miércoles la respuesta menos común, jueves porcentajes, viernes la cuenta
 //  escondida (js/cuenta.js), sábado el corral (js/corral.js) y domingo el examen
-//  de las frases de la semana (js/examen.js; sin pareja o sin frases, lógica).
+//  de las frases y palabras de la semana (js/examen.js; si son pocas, lógica).
 //  Hasta el 20-12-2026 el domingo era de acertijos, y hasta el 21-12-2026 el
 //  viernes era de lógica y el sábado de la menos común (TRAMOS).
 //  Los tres de palabras están en js/retos.js. Cada día, 100 puntos.

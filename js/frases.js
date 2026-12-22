@@ -10,6 +10,7 @@
 
 import { FRASES, TEMAS_FRASES } from './frases-datos.js';
 import { NOTAS } from './frases-notas.js';
+import { datos, cambiar } from './store.js';
 import { fichaPropia } from './perfil.js';
 import { idioma } from './i18n.js';
 import { hoyISO, desdeISO, sumarDias, aISO, inicioSemana } from './fechas.js';
@@ -73,10 +74,16 @@ export const aprendoPorLenguaMaterna = () => !!porLenguaMaterna()?.yo;
 
 // Si no: lo que haya elegido; y si nada, si la app está en español, griego; si no, español.
 const porDefecto = () => (idioma() === 'es' ? 'el' : 'es');
-export const loQueAprendo = () => porLenguaMaterna()?.yo || idiomasQueAprenden()[yoSoy()] || porDefecto();
+export const loQueAprendo = () => porLenguaMaterna()?.yo || idiomasQueAprenden()[yoSoy()] || datos().aprender?.lengua || porDefecto();
 // La pareja: igual, desde su lado; si aún no se sabe, lo contrario de lo mío.
 export const loQueAprendeElOtro = () => porLenguaMaterna()?.otro || idiomasQueAprenden()[otroEs()] || (loQueAprendo() === 'el' ? 'es' : 'el');
-export const cambiarLoQueAprendo = (lengua) => (LENGUAS.includes(lengua) ? guardarIdiomaQueAprendo(lengua) : Promise.resolve('error'));
+// Con pareja se guarda en el documento común; sin ella, en mis datos.
+export function cambiarLoQueAprendo(lengua) {
+  if (!LENGUAS.includes(lengua)) return Promise.resolve('error');
+  if (hayNosotros()) return guardarIdiomaQueAprendo(lengua);
+  cambiar((d) => { (d.aprender ||= {}).lengua = lengua; });
+  return Promise.resolve(null);
+}
 
 // ---------- La frase de cada día ----------
 
@@ -193,7 +200,8 @@ export function hablar(texto, lengua) {
   const voz = vozDe(lengua);
   if (!voz) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texto);
+  // «μεγάλος, -η, -ο» se lee «μεγάλος»; lo que va entre paréntesis es una aclaración.
+  const u = new SpeechSynthesisUtterance(texto.replace(/, -.*$/, '').replace(/\s*\(.*?\)/g, ''));
   u.voice = voz;
   u.lang = voz.lang;
   u.rate = 0.85; // un poco despacio, para aprender

@@ -2752,3 +2752,48 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
   .agenda-habitos__item { flex: 1 1 100%; justify-content: space-between; }
   .agenda-habitos__nombre { flex: 1; }
 }
+
+/* ---------- Idiomas: palabras, repaso y teoría ---------- */
+.idiomas-vistas { margin-bottom: 18px; }
+.idiomas-hoy { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 18px; }
+.idiomas-hoy__lado { display: grid; gap: 18px; }
+.idiomas-hoy .repaso { margin-top: 8px; }
+.toca--boton { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.toca--boton:focus-visible, .toca:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.toca--frases { margin-bottom: 18px; background: var(--papel); box-shadow: var(--sombra-peque); }
+.seccion--idiomas > .tarjeta + .tarjeta { margin-top: 18px; }
+.seccion--idiomas .texto-suave { margin: 6px 0 12px; }
+.palabras__buscar { width: 100%; margin: 14px 0 12px; }
+.seccion--idiomas .filtro small { opacity: .75; }
+.palabra-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+.lecciones { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.leccion-fila { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 9px 12px; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; }
+.leccion-fila:hover, .leccion-fila--toca { border-color: var(--granate); }
+.leccion-fila:focus-visible, .leccion__opcion:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.leccion-fila__n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; color: var(--tinta-suave); background: var(--pista); }
+.leccion-fila__n--hecha { color: var(--sobre-granate, #fff); background: var(--granate); }
+.leccion-fila__titulo { flex: 1; min-width: 0; }
+.leccion-fila__toca { font-size: 12px; font-weight: 500; color: var(--granate); white-space: nowrap; }
+.leccion { max-width: 760px; }
+.leccion__titulo { margin: 0 0 10px; font-family: var(--serif); font-size: 26px; font-weight: 500; outline: none; }
+.leccion p { line-height: 1.6; }
+.leccion__sub { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
+.leccion__tabla { overflow-x: auto; margin: 14px 0; border: 1px solid var(--linea); border-radius: 12px; }
+.leccion__tabla table { width: 100%; border-collapse: collapse; }
+.leccion__tabla td { padding: 8px 12px; border-bottom: 1px solid var(--linea); }
+.leccion__tabla tr:last-child td { border-bottom: 0; }
+.leccion__tabla td:first-child { font-weight: 500; }
+.leccion__tabla td:empty { padding: 0; width: 10px; }
+.leccion__preguntas { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 14px; }
+.leccion__pregunta p { margin: 0 0 6px; }
+.leccion__opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.leccion__opcion { min-height: 42px; padding: 8px 14px; font: inherit; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; }
+.leccion__opcion:disabled { cursor: default; }
+.leccion__opcion--bien { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 55%, transparent); }
+.leccion__opcion--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
+.leccion__fin { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
+@media (max-width: 860px) {
+  .idiomas-hoy { grid-template-columns: minmax(0, 1fr); }
+  .leccion__tabla td { padding: 7px 8px; }
+  .lecciones { grid-template-columns: minmax(0, 1fr); }
+}

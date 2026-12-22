@@ -4,14 +4,17 @@
 
 import { esc } from './ui.js';
 import { datos } from './store.js';
-import { t } from './i18n.js';
+import { t, idioma } from './i18n.js';
 import { hoyISO, desdeISO, fechaCorta } from './fechas.js';
 import { anioDe } from './anio.js';
 import { todasLasNotas } from './notas.js';
 import { LISTAS, elementos } from './listas.js';
 import { hayNosotros, todosLosPlanes, todasLasFechas } from './nosotros.js';
 import { categoria, euros } from './dinero.js';
+import { PALABRAS, palabrasPropias, lecciones } from './vocabulario.js';
+import { textoDe, significadoDe, loQueAprendo } from './frases.js';
 
+const enIdioma = (x) => x[idioma()] || x.en || x.es;
 let dialogo = null;
 let texto = '';
 
@@ -59,6 +62,16 @@ function todo() {
     todosLosPlanes().forEach((p) => r.push({ grupo: 'nosotros', texto: p.titulo, detalle: `♥ ${diaTexto(p.fecha)} · ${p.inicio}`, orden: Math.abs(desdeISO(p.fecha) - desdeISO(hoy)), ir: () => '#/nosotros', extra: p.nota }));
     todasLasFechas().forEach((f) => r.push({ grupo: 'nosotros', texto: f.titulo, detalle: `⭐ ${fechaCorta(desdeISO(f.fecha))}`, ir: () => '#/nosotros' }));
   }
+
+  const lengua = loQueAprendo();
+  [...palabrasPropias(), ...PALABRAS].forEach((p) => {
+    const ir = async () => { (await import('./secciones/idiomas.js')).abrirPalabra(textoDe(p, lengua)); return '#/idiomas'; };
+    r.push({ grupo: 'idiomas', texto: textoDe(p, lengua), detalle: significadoDe(p, lengua), ir, extra: `${p.es} ${p.el} ${p.pron} ${p.en}` });
+  });
+  lecciones().forEach((l) => {
+    const ir = async () => { (await import('./secciones/idiomas.js')).abrirLeccion(l.id); return '#/idiomas'; };
+    r.push({ grupo: 'idiomas', texto: enIdioma(l.titulo), detalle: t('Lección'), ir });
+  });
   return r;
 }
 
@@ -70,6 +83,7 @@ const GRUPOS = {
   get listas() { return t('Listas'); },
   get dinero() { return t('Dinero'); },
   get nosotros() { return t('Nosotros'); },
+  get idiomas() { return t('Idiomas'); },
 };
 const MAX_POR_GRUPO = 8;
 
