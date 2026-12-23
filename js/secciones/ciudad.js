@@ -3,6 +3,7 @@
 
 import { cabecera, esc } from '../ui.js';
 import { t, tn } from '../i18n.js';
+import { nuevoId } from '../store.js';
 import { nombrePareja } from '../pareja.js';
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import { conectarGiro, VUELTA } from '../cubos.js';
@@ -13,18 +14,21 @@ import { EDIFICIOS, GRUPOS_CIUDAD } from '../edificios.js';
 import { misMonedas, susMonedas, REGALO } from '../monedas.js';
 import { saldo } from '../casa.js';
 import {
-  cosas, lado, nivelTerreno, TERRENOS, vecinos, rangoCiudad, valorDe, centroDe, ciudadSVG, iconoCiudad, puntoEnCiudad, colocarEn, colocarDondeQuepa,
-  guardarCosa, quitarCosa, ampliarTerreno, alternarLuzCiudad, MAX_COSAS_CIUDAD,
+  cosas, lado, nivelTerreno, TERRENOS, vecinos, rangoCiudad, valorDe, centroDe, ciudadSVG, zonasSVG, bocetoSVG, iconoCiudad, puntoEnCiudad,
+  colocarEn, colocarDondeQuepa, encajar, estorbo, casillasValidas, pisa, guardarVarias, ampliarTerreno, alternarLuzCiudad, MAX_COSAS_CIUDAD,
 } from '../ciudad.js';
 
 let giro = 0;
 let cerca = false;     // en el móvil: ampliada, se pasea con el dedo
 let construyendo = false;
 let grupo = 'suelo';   // pestaña de la tienda (GRUPOS_CIUDAD) o 'terreno'
-let enMano = '';       // lo que se va a construir
-let elegida = '';      // id de lo que se está cambiando
+let pincel = '';       // calle, agua, árboles…: se pinta arrastrando, sin confirmar
+let boceto = null;     // lo que se está colocando o cambiando: no se guarda hasta tocar ✓ (con id = ya estaba construido)
+let pasos = [];        // para deshacer: [[{ id, antes, ahora }]]
 let aviso = null;      // { tipo: 'error' | 'ok', texto }
 
+const sePinta = (tipo) => { const x = EDIFICIOS[tipo]; return x.capa === 'base' || (x.grupo === 'detalles' && x.precio <= 5); };
+const nueva = (tipo) => ({ t: tipo, g: 0, c: EDIFICIOS[tipo].c || 0, n: 1 });
 const moneda = (n) => `<span class="moneda" aria-hidden="true"></span>${n}`;
 const nombreDe = (tipo) => t(EDIFICIOS[tipo].nombre);
 const nombreGrupo = () => ({
@@ -41,39 +45,54 @@ function htmlTerreno(tengo) {
     ${sig.precio > tengo ? `<p class="nota-pie">${tn(sig.precio - tengo, 'Falta {n} moneda.', 'Faltan {n} monedas.')}</p>` : ''}`;
 }
 
-function htmlElegida(el, tengo) {
-  const def = EDIFICIOS[el.t];
-  const sube = def.plantas && el.n < def.plantas;
-  return `<div class="cosas-guia__botones">
-    ${el.t === 'hogar' ? `<a class="boton-mini" href="#/casa">🚪 ${t('Entrar en casa')}</a>` : ''}
-    ${sube ? `<button type="button" class="boton-mini" data-subir ${def.mejora > tengo ? 'disabled' : ''}>⬆ ${t('Una planta más')} ${moneda(def.mejora)}</button>` : ''}
-    ${def.capa === 'base' ? '' : `<button type="button" class="boton-mini" data-girar-cosa>↻ ${t('Girar')}</button>`}
-    ${def.color ? `<button type="button" class="boton-mini" data-color-cosa><span class="muestra" style="background:${COLORES_MUEBLE[(el.c + 1) % COLORES_MUEBLE.length]}"></span>${t('Otro color')}</button>` : ''}
-    ${el.t === 'hogar' ? '' : `<button type="button" class="boton-mini" data-devolver>${t('Quitar')} +${moneda(valorDe(el))}</button>`}
-    <button type="button" class="boton-mini" data-soltar>✓ ${t('Listo')}</button></div>`;
-}
+const MOTIVOS = () => ({ ocupado: t('Ahí ya hay algo: prueba en otro sitio.'), via: t('Eso va por la calle: pon antes una.'), agua: t('Eso va en el agua: pon antes un poco.'), base: t('Ahí no: ese suelo es para otra cosa.') });
 
-function htmlTienda() {
-  const tengo = saldo();
-  const el = cosas().find((x) => x.id === elegida);
-  const guia = el ? t('{x}: toca otro sitio para moverlo.', { x: nombreDe(el.t) })
-    : enMano ? t('{x}: toca el terreno donde lo quieras. Puedes poner varios seguidos.', { x: nombreDe(enMano) })
-      : t('Elige algo y toca el terreno donde lo quieras. Toca algo ya construido para cambiarlo.');
-  const nombres = nombreGrupo();
+// Lo que cuesta (o devuelve) el boceto tal como está ahora.
+const costeBoceto = () => valorDe(boceto) - (boceto.id ? valorDe(cosas().find((x) => x.id === boceto.id) || boceto) : 0);
+
+function htmlBoceto(tengo) {
+  const def = EDIFICIOS[boceto.t];
+  const no = estorbo(boceto, cosas());
+  const coste = costeBoceto();
+  const caro = coste > tengo;
   return `
-    <div class="decorar">
-      <div class="cosas-guia" role="status">
-        <p>${guia}</p>
-        ${el ? htmlElegida(el, tengo) : ''}
-        ${enMano ? `<div class="cosas-guia__botones"><button type="button" class="boton-mini" data-donde-quepa>🎲 ${t('Ponlo donde quepa')}</button><button type="button" class="boton-mini" data-soltar>✕ ${t('Ya no quiero más')}</button></div>` : ''}
-      </div>
-      <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres construir')}">
-        ${[...GRUPOS_CIUDAD, 'terreno'].map((id) => `<button type="button" class="filtro" data-grupo="${id}" aria-pressed="${grupo === id}">${nombres[id]}</button>`).join('')}
-      </div>
-      ${grupo === 'terreno' ? htmlTerreno(tengo) : `<div class="cosas cosas--tienda">${Object.keys(EDIFICIOS).filter((k) => EDIFICIOS[k].grupo === grupo).map((k) => `
-        <button type="button" class="cosa" data-comprar="${k}" aria-pressed="${enMano === k}" ${EDIFICIOS[k].precio > tengo ? 'disabled' : ''}>${iconoCiudad(k)}<span>${nombreDe(k)}${EDIFICIOS[k].gente ? ` <small>👤 ${EDIFICIOS[k].gente}</small>` : ''}</span><strong>${moneda(EDIFICIOS[k].precio)}</strong></button>`).join('')}</div>`}
+    <p class="obra__guia ${no || caro ? 'obra__guia--no' : ''}" role="status">${no ? MOTIVOS()[no] : caro ? t('No hay monedas suficientes.') : t('{x}: arrástralo o toca otra casilla para moverlo.', { x: nombreDe(boceto.t) })}</p>
+    <div class="obra__botones">
+      ${boceto.id === 'hogar' ? `<a class="boton-mini" href="#/casa">🚪 ${t('Entrar en casa')}</a>` : ''}
+      ${def.plantas && boceto.n < def.plantas ? `<button type="button" class="boton-mini" data-subir ${coste + def.mejora > tengo ? 'disabled' : ''}>⬆ ${t('Una planta más')} ${moneda(def.mejora)}</button>` : ''}
+      ${def.capa === 'base' ? '' : `<button type="button" class="boton-mini" data-girar-cosa>↻ ${t('Girar')}</button>`}
+      ${def.color ? `<button type="button" class="boton-mini" data-color-cosa><span class="muestra" style="background:${COLORES_MUEBLE[(boceto.c + 1) % COLORES_MUEBLE.length]}"></span>${t('Otro color')}</button>` : ''}
+      ${boceto.id && boceto.id !== 'hogar' ? `<button type="button" class="boton-mini" data-devolver>🗑 ${t('Quitar')} +${moneda(valorDe(cosas().find((x) => x.id === boceto.id) || boceto))}</button>` : ''}
+    </div>
+    <div class="obra__decidir">
+      <button type="button" class="boton boton--suave" data-cancelar>✕ ${t('Cancelar')}</button>
+      <button type="button" class="boton" data-poner ${no || caro ? 'disabled' : ''}>✓ ${boceto.id ? t('Dejarlo así') : t('Ponerlo')}${coste > 0 ? ` <span class="obra__precio">· ${moneda(coste)}</span>` : ''}</button>
     </div>`;
 }
+
+function htmlTienda(tengo) {
+  const nombres = nombreGrupo();
+  return `
+    <div class="obra__linea">${aviso ? htmlAviso() : `<p class="obra__guia" role="status">${pincel ? t('{x}: arrastra por el terreno para pintar, o toca una casilla.', { x: nombreDe(pincel) }) : t('Elige algo de aquí abajo, o toca algo ya construido para cambiarlo.')}</p>`}${pincel ? `<button type="button" class="boton-mini" data-soltar aria-label="${t('Dejar de pintar')}">✓ ${t('Listo')}</button>` : ''}</div>
+    <div class="obra__tira" data-tira="grupos" role="group" aria-label="${t('Qué quieres construir')}">
+      ${[...GRUPOS_CIUDAD, 'terreno'].map((id) => `<button type="button" class="filtro" data-grupo="${id}" aria-pressed="${grupo === id}">${nombres[id]}</button>`).join('')}
+    </div>
+    ${grupo === 'terreno' ? `<div class="obra__terreno">${htmlTerreno(tengo)}</div>` : `<div class="obra__tira obra__tira--cosas" data-tira="cosas">${Object.keys(EDIFICIOS).filter((k) => EDIFICIOS[k].grupo === grupo).map((k) => `
+      <button type="button" class="cosa" data-comprar="${k}" aria-pressed="${pincel === k}" ${EDIFICIOS[k].precio > tengo ? 'disabled' : ''}>${iconoCiudad(k)}<span>${nombreDe(k)}${EDIFICIOS[k].gente ? ` <small>👤 ${EDIFICIOS[k].gente}</small>` : ''}</span><strong>${moneda(EDIFICIOS[k].precio)}</strong></button>`).join('')}</div>`}`;
+}
+
+// La barra de abajo mientras se construye: siempre a la vista.
+function htmlObra() {
+  const tengo = saldo();
+  return `
+    <div class="obra__cabeza">
+      <span class="monedas" aria-label="${t('{n} monedas', { n: tengo })}">${moneda(tengo)}</span>
+      <button type="button" class="boton-mini" data-deshacer ${pasos.length ? '' : 'disabled'}>↶ ${t('Deshacer')}</button>
+      <button type="button" class="boton-mini" data-construir>✓ ${t('Terminar')}</button>
+    </div>
+    ${boceto ? htmlBoceto(tengo) : htmlTienda(tengo)}`;
+}
+const htmlAviso = () => `<p class="aviso ${aviso.tipo === 'error' ? 'aviso--error' : 'aviso--ok'}" role="status">${aviso.texto}</p>`;
 
 function htmlRango() {
   const n = vecinos();
@@ -93,22 +112,22 @@ function html() {
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: dos ? 'Nuestra ciudad, *cubito a cubito*' : 'Mi ciudad, *cubito a cubito*' })}
     <p class="fila-gestos"><a class="enlace-suave" href="#/juegos">← ${t('Volver a Juegos')}</a></p>
-    <section class="tarjeta tarjeta--casa" aria-labelledby="titulo-ciudad">
+    <section class="tarjeta tarjeta--casa ${construyendo ? 'tarjeta--obra' : ''}" aria-labelledby="titulo-ciudad">
       <div class="tarjeta__cabecera">
         <h2 class="tarjeta__titulo" id="titulo-ciudad">${dos ? t('La ciudad de los dos') : t('Mi ciudad')}</h2>
         <span class="monedas" aria-label="${t('{n} monedas', { n: saldo() })}">${moneda(saldo())}</span>
       </div>
       ${htmlRango()}
-      ${aviso ? `<p class="aviso ${aviso.tipo === 'error' ? 'aviso--error' : 'aviso--ok'}" role="status">${aviso.texto}</p>` : ''}
+      ${aviso && !construyendo ? htmlAviso() : ''}
       <div class="girar ${construyendo ? 'girar--decorando' : ''} ${cerca ? 'girar--cerca' : ''}" data-girar="ciudad" ${cerca ? 'data-cerca tabindex="0"' : ''}>${dibujo()}</div>
       <div class="girar__botones">
         <button type="button" class="boton-icono" data-vuelta="-1" aria-label="${t('Girar a la izquierda')}">↺</button>
-        <span>${cerca ? t('Arrastra para pasear') : t('Arrastra para girarlo')}</span>
+        <span>${construyendo ? '' : cerca ? t('Arrastra para pasear') : t('Arrastra para girarlo')}</span>
         <button type="button" class="boton-icono" data-vuelta="1" aria-label="${t('Girar a la derecha')}">↻</button>
       </div>
       <button type="button" class="boton-mini rio-cerca" data-acercar aria-pressed="${cerca}">🔍 ${cerca ? t('Verlo entero') : t('Acercar')}</button>
-      <button class="boton ${construyendo ? 'boton--suave' : ''} boton--mini" type="button" data-construir aria-expanded="${construyendo}">${construyendo ? `✓ ${t('Terminar')}` : `🏗 ${t('Construir y ampliar')}`}</button>
-      ${construyendo ? htmlTienda() : `<p class="nota-pie">${t('Toca lo que quieras: casi todo hace algo. Toca vuestra casa para entrar.')}</p>`}
+      ${construyendo ? `<div class="obra">${htmlObra()}</div>` : `<button class="boton boton--mini" type="button" data-construir>🏗 ${t('Construir y ampliar')}</button>
+      <p class="nota-pie">${t('Toca lo que quieras: casi todo hace algo. Toca vuestra casa para entrar.')}</p>`}
     </section>
     <section class="tarjeta" aria-labelledby="titulo-monedas">
       <h2 class="tarjeta__titulo" id="titulo-monedas">${t('Cómo se ganan las monedas')}</h2>
@@ -123,67 +142,205 @@ function html() {
     </section>`;
 }
 
-const dibujo = (girando = false) => ciudadSVG({ giro, girando, elegida: construyendo ? elegida : '', etiqueta: t('Ciudad con {n} cosas', { n: cosas().length }) });
+const dibujo = (girando = false) => ciudadSVG({ giro, girando, oculta: boceto?.id || '', etiqueta: t('Ciudad con {n} cosas', { n: cosas().length }) });
 
 export default {
   render(lienzo) {
-    construyendo = false; enMano = ''; elegida = ''; aviso = null; grupo = 'suelo';
+    construyendo = false; pincel = ''; boceto = null; pasos = []; aviso = null; grupo = 'suelo';
     const marco = () => lienzo.querySelector('[data-girar]');
     const svg = () => marco()?.querySelector('svg');
-    const pintar = (enfocar) => {
-      const m = marco(); const donde = m && [m.scrollLeft, m.scrollTop]; // ampliada, se queda donde estaba
+    const enfocar = (que) => { if (que) lienzo.querySelector(que)?.focus({ preventScroll: true }); };
+    // Las tiras de la tienda se quedan por donde iban.
+    const tiras = () => Object.fromEntries([...lienzo.querySelectorAll('[data-tira]')].map((x) => [x.dataset.tira, x.scrollLeft]));
+    const volverTiras = (antes) => lienzo.querySelectorAll('[data-tira]').forEach((x) => { x.scrollLeft = antes[x.dataset.tira] || 0; });
+    function pintar(foco) {
+      const m = marco(); const donde = m && [m.scrollLeft, m.scrollTop]; const antes = tiras(); // ampliada, se queda donde estaba
       lienzo.innerHTML = html();
       if (donde && cerca) { marco().scrollLeft = donde[0]; marco().scrollTop = donde[1]; }
-      if (enfocar) lienzo.querySelector(enfocar)?.focus({ preventScroll: true });
-    };
-    const redibujar = (girando) => { const m = marco(); if (m) m.innerHTML = dibujo(girando); };
-    const soltarTodo = () => { enMano = ''; elegida = ''; aviso = null; };
+      volverTiras(antes); pintarCapas(); enfocar(foco);
+    }
+    function redibujar(girando) { const m = marco(); if (m) { m.innerHTML = dibujo(girando); pintarCapas(); } }
+    // Solo la barra de abajo: el dibujo no se toca.
+    function pintarObra(foco) {
+      const o = lienzo.querySelector('.obra'); if (!o) return;
+      const antes = tiras();
+      o.innerHTML = htmlObra(); volverTiras(antes); enfocar(foco);
+    }
+    let trazo = null; // lo que se lleva pintado sin levantar el dedo
+    let zonas = { clave: '', casillas: [] };
+    function pintarCapas() {
+      const s = svg(); if (!s || !construyendo) return;
+      const que = boceto || (pincel ? nueva(pincel) : null);
+      const [z, b] = ['zonas', 'boceto'].map((k) => s.querySelector(`[data-capa="${k}"]`));
+      if (que) {
+        const lista = cosas(); const clave = `${que.id || ''}|${que.t}|${que.g % 2}|${lado()}|${JSON.stringify(lista.map((x) => [x.id, x.x, x.y, x.g]))}`;
+        if (zonas.clave !== clave) zonas = { clave, casillas: casillasValidas(que, lista) };
+      }
+      z.innerHTML = que ? zonasSVG(zonas.casillas, giro) : '';
+      pintarBoceto(b);
+    }
+    function pintarBoceto(b = svg()?.querySelector('[data-capa="boceto"]')) {
+      if (b) b.innerHTML = trazo?.puestas.length ? bocetoSVG(trazo.puestas, giro) : boceto ? bocetoSVG([boceto], giro, !estorbo(boceto, cosas())) : '';
+    }
+    const soltarTodo = () => { pincel = ''; boceto = null; trazo = null; aviso = null; };
     const mal = (texto) => { aviso = { tipo: 'error', texto }; };
-    const MOTIVOS = () => ({ ocupado: t('Ahí ya hay algo: prueba en otro sitio.'), via: t('Eso va por la calle: pon antes una.'), agua: t('Eso va en el agua: pon antes un poco.'), base: t('Ahí no: ese suelo es para otra cosa.') });
 
     // Hace un cambio, vuelve a pintar y, si la nube falla, lo dice. Si la ciudad sube de rango, se celebra.
-    function guardar(hacer, enfocar) {
+    let guardando = false;
+    let ultima = '';
+    const huella = () => JSON.stringify([cosas(), lado(), saldo()]);
+    function guardar(hacer, foco, siFalla = () => {}) {
       const antes = rangoCiudad().rango;
       aviso = null;
+      guardando = true;
       const promesa = hacer();
+      guardando = false; ultima = huella();
       const ahora = rangoCiudad().rango;
-      const sube = ahora.desde > antes.desde;
-      if (sube) aviso = { tipo: 'ok', texto: `🎉 ${t('¡Ha crecido! Ahora es: {x}.', { x: t(ahora.nombre) })}` };
+      if (ahora.desde > antes.desde) aviso = { tipo: 'ok', texto: `🎉 ${t('¡Ha crecido! Ahora es: {x}.', { x: t(ahora.nombre) })}` };
       promesa.then((error) => {
+        if (!error) return;
+        siFalla();
         if (!lienzo.isConnected) return;
-        if (error) { mal(t('No se ha podido guardar: la ciudad es de los dos y hace falta conexión.')); elegida = ''; pintar(); return; }
-        // Con pareja, lo guardado llega un poco después.
-        const despues = rangoCiudad().rango;
-        if (!sube && despues.desde > antes.desde) { aviso = { tipo: 'ok', texto: `🎉 ${t('¡Ha crecido! Ahora es: {x}.', { x: t(despues.nombre) })}` }; pintar(enfocar); }
+        boceto = null; mal(t('No se ha podido guardar: la ciudad es de los dos y hace falta conexión.')); pintar();
       });
-      pintar(enfocar);
+      pintar(foco);
     }
-    function construir(r, enfocar) {
-      if (typeof r === 'string') { mal(MOTIVOS()[r]); pintar(enfocar); return; }
-      const precio = EDIFICIOS[r.t].precio;
-      if (cosas().length >= MAX_COSAS_CIUDAD) { mal(t('Ya no cabe nada más: quita algo primero.')); pintar(enfocar); return; }
-      if (precio > saldo()) { mal(t('No hay monedas suficientes.')); enMano = ''; pintar(enfocar); return; }
-      guardar(() => { const p = guardarCosa(r); if (precio > saldo()) enMano = ''; return p; }, enfocar);
+    // cambios: [{ id, antes, ahora }] (null = no estaba / se quita). Se guardan a la vez y se deshacen a la vez.
+    function construir(cambios, foco) {
+      if (!cambios.length) { pintar(foco); return; }
+      pasos.push(cambios);
+      if (pasos.length > 30) pasos.shift();
+      guardar(() => guardarVarias(cambios), foco, () => { pasos = pasos.filter((p) => p !== cambios); });
+    }
+    function deshacer() {
+      soltarTodo();
+      const cambios = pasos.pop();
+      if (!cambios) { pintar(); return; }
+      const lista = cosas();
+      const igual = (a, b) => (!a && !b) || (a && b && ['t', 'x', 'y', 'g', 'c', 'n'].every((k) => a[k] === b[k]));
+      const resto = lista.filter((x) => !cambios.some((c) => c.id === x.id));
+      const coste = cambios.reduce((s, c) => s + (c.antes ? valorDe(c.antes) : 0) - (c.ahora ? valorDe(c.ahora) : 0), 0);
+      // Puede que la otra persona haya tocado lo mismo, o que ese sitio ya no esté libre.
+      if (cambios.some((c) => !igual(lista.find((x) => x.id === c.id), c.ahora) || (c.antes && estorbo(c.antes, resto)))) { mal(t('Eso ya no se puede deshacer: ha cambiado después.')); pintar('[data-deshacer]'); return; }
+      if (coste > saldo()) { pasos.push(cambios); mal(t('No hay monedas suficientes.')); pintar('[data-deshacer]'); return; }
+      // Lo que sostenía algo (una calle con un coche encima) no se puede quitar.
+      const sinEllo = [...resto, ...cambios.map((c) => c.antes).filter(Boolean)];
+      if (cambios.some((c) => c.ahora && EDIFICIOS[c.ahora.t].capa === 'base') && sinEllo.some((x) => EDIFICIOS[x.t].sobre && estorbo(x, sinEllo))) { pasos.push(cambios); mal(t('Quita antes lo que hay encima.')); pintar('[data-deshacer]'); return; }
+      guardar(() => guardarVarias(cambios.map((c) => ({ id: c.id, ahora: c.antes }))), '[data-deshacer]', () => pasos.push(cambios));
+    }
+
+    // ---------- Pintar arrastrando y mover el boceto con el dedo ----------
+
+    let gesto = null; // { id: puntero, tipo: 'pintar' | 'mover', dx, dy, x, y }
+    let repintar = false; let paseo = 0;
+    function pintarEn(p) {
+      const hasta = [Math.floor(p.x), Math.floor(p.y)];
+      let [x, y] = trazo.fin || hasta;
+      // De casilla en casilla, sin saltos en diagonal: así las calles quedan unidas.
+      for (;;) {
+        const lista = [...trazo.lista, ...trazo.puestas];
+        const r = colocarEn(nueva(pincel), { x: x + 0.5, y: y + 0.5 }, lista);
+        if (typeof r === 'string') { if (!trazo.puestas.length && !lista.some((c) => c.t === pincel && c.x === x && c.y === y)) trazo.motivo = MOTIVOS()[r]; }
+        else if (lista.length >= MAX_COSAS_CIUDAD) trazo.motivo = t('Ya no cabe nada más: quita algo primero.');
+        else if ((trazo.puestas.length + 1) * EDIFICIOS[pincel].precio > trazo.tengo) trazo.motivo = t('No hay monedas suficientes.');
+        else trazo.puestas.push({ ...r, id: nuevoId(), creado: Date.now() + trazo.puestas.length });
+        const [fx, fy] = [hasta[0] - x, hasta[1] - y];
+        if (!fx && !fy) break;
+        if (Math.abs(fx) >= Math.abs(fy)) x += Math.sign(fx); else y += Math.sign(fy);
+      }
+      trazo.fin = hasta;
+      pintarBoceto();
+      const guia = lienzo.querySelector('.obra__guia');
+      const n = trazo.puestas.length;
+      if (guia && n) guia.innerHTML = `${nombreDe(pincel)} × ${n} · ${moneda(n * EDIFICIOS[pincel].precio)}`;
+    }
+    function seguir() {
+      const p = puntoEnCiudad(svg(), gesto.x, gesto.y, true);
+      if (!p) return;
+      if (gesto.tipo === 'pintar') { if (pisa({ t: 'via', g: 0, x: Math.floor(p.x), y: Math.floor(p.y) }, p, 1) && p.x >= 0 && p.y >= 0 && p.x < lado() && p.y < lado()) pintarEn(p); return; }
+      const r = encajar(boceto, { x: p.x + gesto.dx, y: p.y + gesto.dy });
+      if (r.x === boceto.x && r.y === boceto.y) return;
+      boceto = r; aviso = null;
+      pintarBoceto(); pintarObra();
+    }
+    // Ampliada, al llegar con el dedo al borde el dibujo se va corriendo.
+    function pasear() {
+      const m = marco();
+      if (!gesto || !m || !cerca) return;
+      const r = m.getBoundingClientRect(); const B = 34;
+      const v = (a, min, max) => (a < min + B ? -5 : a > max - B ? 5 : 0);
+      const [sx, sy] = [m.scrollLeft, m.scrollTop];
+      if (gesto.movido) { m.scrollLeft += v(gesto.x, r.left, r.right); m.scrollTop += v(gesto.y, r.top, r.bottom); }
+      if (m.scrollLeft !== sx || m.scrollTop !== sy) seguir();
+      paseo = requestAnimationFrame(pasear);
+    }
+    const sobreBoceto = (e) => {
+      if (!boceto) return false;
+      const p = puntoEnCiudad(svg(), e.clientX, e.clientY, true);
+      return Boolean(e.target.closest?.('[data-capa="boceto"]') || (p && pisa(boceto, p, 0.4)));
+    };
+    lienzo.addEventListener('pointerdown', (e) => {
+      if (gesto) { if (gesto.tipo === 'pintar' && e.pointerId !== gesto.id) dejarGesto(false); e.stopImmediatePropagation(); return; } // otro dedo: no se pinta
+      if (!construyendo || e.button || !e.target.closest?.('[data-girar]')) return;
+      if (!pincel && !sobreBoceto(e)) return;
+      e.stopImmediatePropagation();
+      const p = puntoEnCiudad(svg(), e.clientX, e.clientY, true);
+      try { marco().setPointerCapture(e.pointerId); } catch { /* el dedo ya no está */ }
+      gesto = { id: e.pointerId, tipo: pincel ? 'pintar' : 'mover', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, movido: false, dx: 0, dy: 0 };
+      if (pincel) { trazo = { puestas: [], lista: cosas(), tengo: saldo(), fin: null, motivo: '' }; seguir(); } else { const c = centroDe(boceto); gesto.dx = c.x - p.x; gesto.dy = c.y - p.y; }
+      cancelAnimationFrame(paseo); paseo = requestAnimationFrame(pasear);
+    });
+    lienzo.addEventListener('pointermove', (e) => {
+      if (!gesto || e.pointerId !== gesto.id) return;
+      gesto.x = e.clientX; gesto.y = e.clientY;
+      if (!gesto.movido && Math.hypot(e.clientX - gesto.x0, e.clientY - gesto.y0) < 6) return;
+      gesto.movido = true;
+      seguir();
+    });
+    function dejarGesto(vale) {
+      const g = gesto; gesto = null; cancelAnimationFrame(paseo);
+      if (!g) return;
+      const hecho = trazo; trazo = null;
+      if (g.tipo === 'pintar') {
+        aviso = null;
+        if (vale && hecho.motivo) mal(hecho.motivo);
+        const motivo = aviso;
+        if (vale && hecho.puestas.length) { construir(hecho.puestas.map((x) => ({ id: x.id, antes: null, ahora: x }))); if (motivo) { aviso = motivo; pintarObra(); } } else pintar();
+      } else if (repintar) pintar();
+      repintar = false;
+    }
+    const suelta = (e) => { if (gesto && e.pointerId === gesto.id) dejarGesto(e.type === 'pointerup'); };
+    lienzo.addEventListener('pointerup', suelta);
+    lienzo.addEventListener('pointercancel', suelta);
+    // Al pintar o al mover el boceto, el dedo no desliza la página.
+    lienzo.addEventListener('touchstart', (e) => {
+      if (!construyendo || !e.target.closest?.('[data-girar]')) return;
+      if (pincel || (e.touches.length === 1 && sobreBoceto({ target: e.target, clientX: e.touches[0].clientX, clientY: e.touches[0].clientY }))) e.preventDefault();
+    }, { passive: false });
+
+    // Ampliada, que lo que se está colocando quede a la vista.
+    function verBoceto() {
+      const m = marco(); const b = svg()?.querySelector('[data-capa="boceto"]')?.getBoundingClientRect();
+      if (!cerca || !b?.width) return;
+      const r = m.getBoundingClientRect();
+      if (b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom) { m.scrollLeft += b.left + b.width / 2 - r.left - r.width / 2; m.scrollTop += b.top + b.height / 2 - r.top - r.height / 2; }
     }
 
     function tocar(x, y) {
       const lista = cosas();
       if (construyendo) {
-        const el = lista.find((c) => c.id === elegida);
-        const deNadie = (k) => !/^(yo|pareja|vecino):/.test(k);
-        if (!enMano) {
-          const id = (el ? document.elementFromPoint(x, y)?.closest?.('[data-cosa]') : cosaCerca(svg(), x, y, deNadie))?.dataset.cosa.split(':')[1];
-          const otra = lista.find((c) => c.id === id && c.id !== elegida);
-          // Si se está moviendo algo que cabe justo ahí (un coche en la calle), se mueve; si no, se elige lo tocado.
-          const punto = puntoEnCiudad(svg(), x, y);
-          const r = el && punto ? colocarEn(el, punto, lista) : null;
-          if (otra && typeof r !== 'object' || otra && !r) { soltarTodo(); elegida = otra.id; pintar(); return; }
-          if (!el || !punto) return;
-          if (typeof r === 'string') { mal(MOTIVOS()[r]); pintar(); } else guardar(() => guardarCosa(r));
-          return;
-        }
         const punto = puntoEnCiudad(svg(), x, y);
-        if (punto) construir(colocarEn({ t: enMano, g: 0, c: EDIFICIOS[enMano].c || 0, n: 1 }, punto, lista));
+        const deNadie = (k) => !/^(yo|pareja|vecino):/.test(k);
+        const real = boceto?.id && lista.find((c) => c.id === boceto.id);
+        const sinTocar = real && ['x', 'y', 'g', 'c', 'n'].every((k) => real[k] === boceto[k]);
+        if (!boceto || sinTocar) {
+          // Sin nada a medias: se elige lo que se ha tocado.
+          const id = (boceto ? document.elementFromPoint(x, y)?.closest?.('[data-cosa]') : cosaCerca(svg(), x, y, deNadie))?.dataset.cosa.split(':')[1];
+          const otra = lista.find((c) => c.id === id && c.id !== boceto?.id);
+          const cabe = boceto && punto && !estorbo(encajar(boceto, punto), lista);
+          if (otra && !cabe) { soltarTodo(); boceto = { ...otra }; pintar(); return; }
+        }
+        if (boceto && punto) { boceto = encajar(boceto, punto); aviso = null; pintarBoceto(); pintarObra(); }
         return;
       }
       const cosa = cosaCerca(svg(), x, y);
@@ -227,45 +384,91 @@ export default {
       vuelta = requestAnimationFrame(cuadro);
     }
 
+    // Ampliada, se empieza por vuestra casa.
+    function centrar() {
+      const m = marco(); const yo = m.querySelector('[data-cosa^="hogar:"]')?.getBoundingClientRect();
+      if (yo) { const r = m.getBoundingClientRect(); m.scrollLeft += yo.left + yo.width / 2 - r.left - r.width / 2; m.scrollTop += yo.top + yo.height / 2 - r.top - r.height / 2; }
+    }
     lienzo.addEventListener('click', (e) => {
       const b = (s) => e.target.closest(s);
       const lista = cosas();
-      const el = lista.find((x) => x.id === elegida);
       if (b('[data-vuelta]')) darVuelta(Number(b('[data-vuelta]').dataset.vuelta));
       else if (b('[data-acercar]')) {
         cerca = !cerca;
         pintar('[data-acercar]');
-        const m = marco(); const yo = m.querySelector('[data-cosa^="hogar:"]')?.getBoundingClientRect();
-        if (cerca && yo) { const r = m.getBoundingClientRect(); m.scrollLeft += yo.left + yo.width / 2 - r.left - r.width / 2; m.scrollTop += yo.top + yo.height / 2 - r.top - r.height / 2; }
-      } else if (b('[data-construir]')) { construyendo = !construyendo; soltarTodo(); pintar('[data-construir]'); }
-      else if (b('[data-grupo]')) { grupo = b('[data-grupo]').dataset.grupo; soltarTodo(); pintar(`[data-grupo="${grupo}"]`); }
+        if (cerca) centrar();
+        if (boceto) verBoceto();
+      } else if (b('[data-construir]')) {
+        construyendo = !construyendo; soltarTodo(); pasos = [];
+        // En el móvil, con el terreno grande, las casillas se ven pequeñas: se empieza de cerca.
+        const amplia = construyendo && !cerca && lado() > 6 && matchMedia('(max-width: 860px)').matches;
+        if (amplia) cerca = true;
+        pintar(construyendo ? '' : '[data-construir]');
+        if (amplia) centrar();
+        if (construyendo) lienzo.querySelector('.tarjeta--obra').scrollIntoView({ block: 'start', behavior: sinMovimiento() ? 'auto' : 'smooth' });
+      } else if (b('[data-deshacer]')) deshacer();
+      else if (b('[data-grupo]')) { grupo = b('[data-grupo]').dataset.grupo; soltarTodo(); pintarCapas(); pintarObra(`[data-grupo="${grupo}"]`); const f = lienzo.querySelector('[data-tira="cosas"]'); if (f) f.scrollLeft = 0; }
       else if (b('[data-comprar]')) {
         const k = b('[data-comprar]').dataset.comprar;
-        const ya = enMano === k;
+        const ya = pincel === k;
         soltarTodo();
-        if (!ya) enMano = k;
-        pintar(`[data-comprar="${k}"]`);
-      } else if (b('[data-soltar]')) { soltarTodo(); pintar(`[data-grupo="${grupo}"]`); }
-      else if (b('[data-donde-quepa]')) construir(colocarDondeQuepa({ t: enMano, g: 0, c: EDIFICIOS[enMano].c || 0, n: 1 }, lista), '[data-donde-quepa]');
+        if (sePinta(k)) { if (!ya) pincel = k; pintarCapas(); pintarObra(`[data-comprar="${k}"]`); return; }
+        if (lista.length >= MAX_COSAS_CIUDAD) { mal(t('Ya no cabe nada más: quita algo primero.')); pintarObra(); return; }
+        const m = marco().getBoundingClientRect();
+        const r = colocarDondeQuepa(nueva(k), lista, puntoEnCiudad(svg(), m.left + m.width / 2, m.top + m.height / 2));
+        if (typeof r === 'string') mal(r === 'ocupado' ? t('No queda sitio para eso: amplía el terreno o quita algo.') : MOTIVOS()[r]); else boceto = r;
+        pintarCapas(); pintarObra(boceto ? '[data-poner]' : `[data-comprar="${k}"]`); verBoceto();
+      } else if (b('[data-soltar]')) { soltarTodo(); pintarCapas(); pintarObra(`[data-grupo="${grupo}"]`); }
+      else if (b('[data-cancelar]')) { soltarTodo(); pintar(`[data-grupo="${grupo}"]`); }
       else if (b('[data-ampliar]')) {
         const sig = TERRENOS[nivelTerreno() + 1];
         if (sig && sig.precio <= saldo()) guardar(ampliarTerreno, '[data-ampliar]');
-      } else if (el && b('[data-subir]')) {
-        if (EDIFICIOS[el.t].mejora <= saldo()) guardar(() => guardarCosa({ ...el, n: el.n + 1 }), '[data-subir]');
-      } else if (el && b('[data-girar-cosa]')) {
-        const r = [1, 2, 3].map((n) => colocarEn({ ...el, g: (el.g + n) % 4 }, centroDe(el), lista)).find((x) => typeof x === 'object');
-        if (r) guardar(() => guardarCosa(r), '[data-girar-cosa]'); else { mal(t('Aquí no cabe girado: muévelo un poco.')); pintar('[data-girar-cosa]'); }
-      } else if (el && b('[data-color-cosa]')) guardar(() => guardarCosa({ ...el, c: (el.c + 1) % COLORES_MUEBLE.length }), '[data-color-cosa]');
-      else if (el && b('[data-devolver]')) { elegida = ''; guardar(() => quitarCosa(el.id), `[data-grupo="${grupo}"]`); }
+      } else if (boceto && b('[data-poner]')) {
+        const antes = boceto.id ? lista.find((x) => x.id === boceto.id) || null : null;
+        if (estorbo(boceto, lista) || costeBoceto() > saldo()) { pintarObra(); return; }
+        const ahora = { ...boceto, id: boceto.id || nuevoId(), creado: boceto.creado || (boceto.id ? 0 : Date.now()) };
+        const cambia = !antes || ['x', 'y', 'g', 'c', 'n'].some((k) => antes[k] !== ahora[k]);
+        soltarTodo();
+        construir(cambia ? [{ id: ahora.id, antes, ahora }] : [], `[data-grupo="${grupo}"]`);
+      } else if (boceto && b('[data-devolver]')) {
+        const antes = lista.find((x) => x.id === boceto.id);
+        soltarTodo();
+        construir(antes ? [{ id: antes.id, antes, ahora: null }] : [], '[data-deshacer]');
+      } else if (boceto) {
+        const foco = ['[data-subir]', '[data-girar-cosa]', '[data-color-cosa]'].find((s) => b(s));
+        if (!foco) return;
+        if (foco === '[data-subir]') boceto = { ...boceto, n: Math.min(EDIFICIOS[boceto.t].plantas, boceto.n + 1) };
+        else if (foco === '[data-color-cosa]') boceto = { ...boceto, c: (boceto.c + 1) % COLORES_MUEBLE.length };
+        else {
+          // Si girado no cabe de una forma, se prueba la siguiente.
+          const giros = [1, 2, 3].map((n) => encajar({ ...boceto, g: (boceto.g + n) % 4 }, centroDe(boceto)));
+          boceto = giros.find((x) => !estorbo(x, lista)) || giros[0];
+        }
+        aviso = null; pintarCapas(); pintarObra(foco);
+      }
+    });
+    // Con el teclado: las flechas mueven el boceto y Esc lo cancela.
+    lienzo.addEventListener('keydown', (e) => {
+      const FLECHAS = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 };
+      if (e.key === 'Escape' && (boceto || pincel)) { soltarTodo(); pintar(`[data-grupo="${grupo}"]`); return; }
+      if (!boceto || !(e.key in FLECHAS)) return;
+      e.preventDefault();
+      const i = (((FLECHAS[e.key] - Math.round(giro / (VUELTA / 4))) % 4) + 4) % 4;
+      const c = centroDe(boceto); const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][i];
+      boceto = encajar(boceto, { x: c.x + dx, y: c.y + dy }); aviso = null;
+      pintarBoceto(); pintarObra('[data-poner]'); verBoceto();
     });
 
     // Lo que construye la otra persona se ve al momento.
-    const huella = () => JSON.stringify([cosas(), lado(), saldo()]);
-    let ultima = huella();
+    ultima = huella();
     const dejar = alCambiarNosotros(() => {
       if (!lienzo.isConnected) { dejar(); return; }
       const h = huella();
-      if (h !== ultima) { ultima = h; pintar(); }
+      if (guardando || h === ultima) return;
+      ultima = h;
+      if (boceto?.id && !cosas().some((x) => x.id === boceto.id)) boceto = null; // la otra persona lo ha quitado
+      if (gesto) { repintar = true; return; }
+      pintar();
     });
     pintar();
   },

@@ -2950,6 +2950,38 @@ button.toca { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 @media (max-width: 860px) {
   .girar--cerca .ciudad { width: 230%; max-width: none; max-height: none; }
 }
+/* Mientras se construye: el dibujo arriba y la barra de la tienda abajo, siempre a la vista */
+.tarjeta--obra { scroll-margin-top: 12px; }
+.tarjeta--obra .tarjeta__cabecera .monedas { display: none; }
+.tarjeta--obra .ciudad { max-height: max(240px, calc(100vh - 330px)); }
+.tarjeta--obra .girar--decorando { position: static; box-shadow: none; }
+.obra { position: sticky; bottom: 0; z-index: 4; display: grid; gap: 8px; margin: 10px -8px -8px; padding: 10px 12px 12px; background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 16px; box-shadow: 0 -6px 18px rgba(42, 33, 36, .1); }
+.obra > * { min-width: 0; margin: 0; }
+.obra__cabeza { display: flex; align-items: center; gap: 8px; }
+.obra__cabeza .monedas { margin-right: auto; font-size: 17px; padding: 3px 10px; }
+.obra .boton-mini { min-height: 38px; }
+.obra .boton-mini:disabled { opacity: .45; cursor: default; }
+.obra__guia { font-size: 14px; line-height: 1.35; }
+.obra__linea { display: flex; align-items: center; gap: 10px; }
+.obra__linea p { flex: 1; min-width: 0; margin: 0; }
+.obra__linea .aviso { padding: 8px 12px; font-size: 14px; }
+.obra__linea .boton-mini { flex: none; }
+.obra__guia--no { color: var(--granate); font-weight: 600; }
+.obra__botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.obra__decidir { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.obra__decidir .boton { width: 100%; min-height: 46px; justify-content: center; }
+.obra__precio { white-space: nowrap; }
+.obra__tira { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px; scrollbar-width: none; }
+.obra__tira::-webkit-scrollbar { display: none; }
+@media (hover: hover) { .obra__tira { scrollbar-width: thin; padding-bottom: 6px; } .obra__tira::-webkit-scrollbar { display: initial; } }
+.obra__tira > * { flex: none; }
+.obra__tira .cosa { width: 90px; align-content: space-between; }
+@media (max-width: 860px) {
+  .tarjeta--obra { scroll-margin-top: 66px; }
+  .tarjeta--obra .rango, .tarjeta--obra .tarjeta__cabecera { display: none; }
+  .tarjeta--obra .girar--cerca { max-height: clamp(220px, calc(100vh - 470px), 420px); }
+  .obra { bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 10px; gap: 6px; }
+}
 
 /* Inicio: los dos, quietos */
 .tarjeta--los-dos .gesto { margin: 6px 0 12px; }

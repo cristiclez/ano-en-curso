@@ -52,6 +52,15 @@ export function guardarCosa(x) {
   const valor = { t, x: x.x, y: x.y, g, c, n, creado: x.creado || Date.now(), ...(hayNosotros() ? { por: x.por || yoSoy() } : {}) };
   return hayNosotros() ? guardarEnCiudadComun(id, valor) : enLaMia((ciudad) => { ciudad.cosas[id] = valor; });
 }
+// Varios cambios de una vez: [{ id, ahora: la cosa, o null para quitarla }].
+export function guardarVarias(cambios) {
+  if (hayNosotros()) return Promise.all(cambios.map(({ id, ahora }) => (ahora ? guardarCosa({ ...ahora, id }) : quitarCosa(id)))).then((r) => r.find(Boolean) || null);
+  return enLaMia((ciudad) => cambios.forEach(({ id, ahora }) => {
+    if (!ahora) { delete ciudad.cosas[id]; return; }
+    const { t, x, y, g = 0, c = 0, n = 1, creado } = ahora;
+    ciudad.cosas[id] = { t, x, y, g, c, n, creado: creado || Date.now() };
+  }));
+}
 export const quitarCosa = (id) => (hayNosotros() ? guardarEnCiudadComun(id, null) : enLaMia((ciudad) => { delete ciudad.cosas[id]; }));
 export const ampliarTerreno = () => {
   const nivel = Math.min(TERRENOS.length - 1, nivelTerreno() + 1);
@@ -81,17 +90,20 @@ function plano(lista) {
 // ¿Puede ir este objeto sobre esta base (o sobre la hierba, si no hay)?
 const aguanta = (def, base) => (def.sobre ? base === def.sobre : base !== 'agua' && (base !== 'via' || def.enVia));
 
-// Pone x con el centro en ese punto → la cosa colocada, o 'ocupado' | 'via' | 'agua' | 'base' si ahí no se puede.
-export function colocarEn(x, punto, lista, N = lado()) {
-  const def = EDIFICIOS[x.t];
+// x con el centro en ese punto, ajustada a las casillas y sin salirse del terreno (quepa o no).
+export function encajar(x, punto, N = lado()) {
   const [w, d] = mide({ t: x.t, g: x.g || 0 });
-  const nueva = { ...x, g: x.g || 0, x: entero(punto.x - w / 2, N - w), y: entero(punto.y - d / 2, N - d) };
-  const mapa = plano(lista.filter((o) => o.id !== x.id));
+  return { ...x, g: x.g || 0, x: entero(punto.x - w / 2, N - w), y: entero(punto.y - d / 2, N - d) };
+}
+// Por qué no puede ir donde está: 'ocupado' | 'via' | 'agua' | 'base', o '' si sí puede.
+export const estorbo = (x, lista) => estorboEn(x, plano(lista.filter((o) => o.id !== x.id)));
+function estorboEn(nueva, mapa) {
+  const def = EDIFICIOS[nueva.t];
   for (const k of casillasDe(nueva)) {
     const { base, edificio, objeto } = mapa.get(k) || {};
     if (edificio) return 'ocupado';
     if (def.capa === 'base') {
-      if (base || (objeto && !aguanta(EDIFICIOS[objeto.t], x.t))) return 'ocupado';
+      if (base || (objeto && !aguanta(EDIFICIOS[objeto.t], nueva.t))) return 'ocupado';
     } else if (def.capa === 'edificio') {
       if (objeto) return 'ocupado';
       if (base) return 'base';
@@ -100,13 +112,31 @@ export function colocarEn(x, punto, lista, N = lado()) {
       if (!aguanta(def, base?.t)) return def.sobre || 'base';
     }
   }
-  return nueva;
+  return '';
 }
-// La casilla libre más cercana al centro donde quepa.
-export function colocarDondeQuepa(x, lista, N = lado()) {
+// Pone x con el centro en ese punto → la cosa colocada, o por qué no se puede.
+export function colocarEn(x, punto, lista, N = lado()) {
+  const nueva = encajar(x, punto, N);
+  return estorbo(nueva, lista) || nueva;
+}
+// Las casillas donde podría ir x tal como está girada: ['3,4', …]
+export function casillasValidas(x, lista, N = lado()) {
+  const mapa = plano(lista.filter((o) => o.id !== x.id));
+  const [w, d] = mide(x);
+  const salen = new Set();
+  for (let i = 0; i <= N - w; i += 1) for (let j = 0; j <= N - d; j += 1) {
+    const aqui = { ...x, x: i, y: j };
+    if (!estorboEn(aqui, mapa)) casillasDe(aqui).forEach((k) => salen.add(k));
+  }
+  return [...salen];
+}
+export const pisa = (x, punto, margen = 0) => { const [w, d] = mide(x); return punto.x > x.x - margen && punto.x < x.x + w + margen && punto.y > x.y - margen && punto.y < x.y + d + margen; };
+// La casilla libre más cercana a ese punto (o al centro) donde quepa.
+export function colocarDondeQuepa(x, lista, cerca = null, N = lado()) {
   const puntos = [];
   for (let i = 0; i < N; i += 1) for (let j = 0; j < N; j += 1) puntos.push({ x: i + 0.5, y: j + 0.5 });
-  puntos.sort((a, b) => Math.hypot(a.x - N / 2, a.y - N / 2) - Math.hypot(b.x - N / 2, b.y - N / 2));
+  const { x: px, y: py } = cerca || { x: N / 2, y: N / 2 };
+  puntos.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
   let error = 'ocupado';
   for (const p of puntos) {
     const r = colocarEn(x, p, lista, N);
@@ -115,13 +145,14 @@ export function colocarDondeQuepa(x, lista, N = lado()) {
   }
   return error;
 }
-export function puntoEnCiudad(svg, clientX, clientY) {
+// fuera = true: también los puntos de fuera del terreno (al arrastrar).
+export function puntoEnCiudad(svg, clientX, clientY, fuera = false) {
   const matriz = svg.getScreenCTM()?.inverse();
   if (!matriz) return null;
   const N = lado();
   const p = new DOMPoint(clientX, clientY).matrixTransform(matriz);
   const [x, y] = escena({ A, giro: Number(svg.dataset.giro) || 0, centro: [N / 2, N / 2] }).enSuelo(p.x, p.y, 0);
-  return x >= 0 && x < N && y >= 0 && y < N ? { x, y } : null;
+  return fuera || (x >= 0 && x < N && y >= 0 && y < N) ? { x, y } : null;
 }
 
 // ---------- Dibujo ----------
@@ -169,9 +200,28 @@ function paseantes(lista, mapa, ocupadas) {
     });
 }
 
-export function ciudadSVG({ giro = 0, elegida = '', etiqueta = '', girando = false } = {}) {
+const planaEn = (e) => (x, y, w, d, c, extra = '') => e.poligono([e.P(x, y, 0), e.P(x + w, y, 0), e.P(x + w, y + d, 0), e.P(x, y + d, 0)], c, extra);
+const escenaCiudad = (giro) => escena({ A, giro, centro: [lado() / 2, lado() / 2] });
+
+// Mientras se construye: las casillas donde se puede (capa «zonas») y lo que aún no está puesto (capa «boceto»).
+export function zonasSVG(casillas, giro) {
+  const plana = planaEn(escenaCiudad(giro));
+  return casillas.map((k) => { const [x, y] = k.split(',').map(Number); return plana(x + 0.05, y + 0.05, 0.9, 0.9, 'rgba(255,206,84,.4)'); }).join('');
+}
+export function bocetoSVG(lista, giro, vale = true) {
+  const e = escenaCiudad(giro); const plana = planaEn(e);
+  const [relleno, borde] = vale ? ['rgba(64,150,84,.45)', '#2E7D46'] : ['rgba(203,52,66,.45)', '#B3202E'];
+  const est = temporadaDe(hoyISO());
+  const hay = new Set(lista.map((x) => `${x.t}:${x.x},${x.y}`));
+  const suelo = lista.map((x) => { const [w, d] = mide(x); return (EDIFICIOS[x.t].piezas ? '' : casillaSuelo(x.x, x.y, x.t, (a, b) => hay.has(`${x.t}:${a},${b}`), plana)) + plana(x.x, x.y, w, d, relleno, ` stroke="${borde}" stroke-width="2"`); }).join('');
+  const cosasSueltas = lista.filter((x) => EDIFICIOS[x.t].piezas).map((x) => { const cajas = piezasCosa(x, { est }); return { ...envolver(cajas), cajas }; });
+  return `${suelo}<g opacity="${vale ? 0.92 : 0.6}">${e.ordenar(cosasSueltas).map((x) => e.ordenar(x.cajas).map(e.pintar).join('')).join('')}</g>`;
+}
+
+export function ciudadSVG({ giro = 0, oculta = '', etiqueta = '', girando = false } = {}) {
   const N = lado();
-  const lista = cosas();
+  const todas = cosas();
+  const lista = todas.filter((x) => x.id !== oculta); // lo que se está moviendo se ve en la capa «boceto»
   const est = temporadaDe(hoyISO());
   const noche = esDeNoche('auto');
   const e = escena({ A, giro, centro: [N / 2, N / 2] });
@@ -187,10 +237,6 @@ export function ciudadSVG({ giro = 0, elegida = '', etiqueta = '', girando = fal
     fondo += `<g data-cosa="${x.t}:${x.id}">${casillaSuelo(x.x, x.y, x.t, (a, b) => mapa.get(`${a},${b}`)?.base?.t === x.t, plana)}</g>`;
   });
 
-  const el = lista.find((x) => x.id === elegida);
-  let cerco = '';
-  if (el) { const [w, d] = mide(el); cerco = plana(el.x - 0.04, el.y - 0.04, w + 0.08, d + 0.08, 'rgba(255,255,255,.6)', ' stroke="#C2414F" stroke-width="2.5" stroke-dasharray="5 3"'); }
-
   const luzDe = (x) => (EDIFICIOS[x.t].toca === 'luz' ? noche !== tocadas.has(x.id) : noche);
   const puestas = lista.filter((x) => EDIFICIOS[x.t].piezas).map((x) => {
     const cajas = piezasCosa(x, { luz: luzDe(x), est });
@@ -198,7 +244,7 @@ export function ciudadSVG({ giro = 0, elegida = '', etiqueta = '', girando = fal
   });
 
   // Los dos monigotes, en la casilla libre más cercana a vuestra puerta
-  const hogar = lista.find((x) => x.id === 'hogar');
+  const hogar = todas.find((x) => x.id === 'hogar');
   const giroHogar = [[1, 2.5], [-0.5, 1], [1, -0.5], [2.5, 1]][hogar.g];
   const libres = [];
   for (let i = 0; i < N; i += 1) for (let j = 0; j < N; j += 1) { const c = mapa.get(`${i},${j}`) || {}; if (!c.edificio && !c.objeto && c.base?.t !== 'agua') libres.push([i, j]); }
@@ -227,7 +273,7 @@ export function ciudadSVG({ giro = 0, elegida = '', etiqueta = '', girando = fal
   const pinta = (x) => `<g data-cosa="${x.clave}">${e.ordenar(x.cajas).map(e.pintar).join('')}</g>`;
   return `<svg data-giro="${giro.toFixed(4)}" class="casa ciudad" viewBox="${vx.toFixed(0)} ${(vy - arriba).toFixed(0)} ${(-2 * vx).toFixed(0)} ${(medio * Math.SQRT2 + 40 + arriba).toFixed(0)}" role="img" aria-label="${etiqueta}">
     <defs><radialGradient id="ciudad-luz"><stop offset="0" stop-color="#FFD979" stop-opacity=".6"/><stop offset="1" stop-color="#FFD979" stop-opacity="0"/></radialGradient></defs>
-    <g stroke="rgba(40,20,25,.1)" stroke-width=".4" stroke-linejoin="round">${fondo}${cerco}${e.ordenar([...puestas, ...gente, ...pasean]).map(pinta).join('')}</g>${brillo}</svg>`;
+    <g stroke="rgba(40,20,25,.1)" stroke-width=".4" stroke-linejoin="round">${fondo}<g data-capa="zonas" pointer-events="none"></g>${e.ordenar([...puestas, ...gente, ...pasean]).map(pinta).join('')}</g>${brillo}<g data-capa="boceto" stroke="rgba(40,20,25,.1)" stroke-width=".4" stroke-linejoin="round"></g></svg>`;
 }
 
 // El dibujito para la tienda.
