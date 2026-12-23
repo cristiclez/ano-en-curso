@@ -12,10 +12,10 @@ import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas, abrirEditor }
 import { asegurarRepetidas, describir, dejarDeRepetir } from '../repetidas.js';
 import { icono } from '../iconos.js';
 import {
-  planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin, aMin,
+  planDelDia, huecosDelDia, minutosLibres, duracionDe, durTexto, deMin,
 } from '../horario.js';
 import { organizar, aplicarPropuesta } from '../organizador.js';
-import { htmlDiaPorHoras, htmlSemanaPorHoras } from '../dia-horas.js';
+import { htmlDiaPorHoras, htmlSemanaPorHoras, bloquesDelDia } from '../dia-horas.js';
 import { conectarAgenda } from '../agenda.js';
 import { sugerirDia } from '../apunte.js';
 import { todoElDiaGoogle } from '../google.js';
@@ -277,18 +277,6 @@ function resumenDia(d, ts, plan, desdeMin, libres) {
 
 // Lo que tiene hora en un día, como bloques de la agenda. Las tareas y los eventos
 // (citas sueltas) se pueden tocar, arrastrar y estirar (js/agenda.js).
-function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
-  return [
-    ...plan.ocupados.map((o) => ({
-      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, mover: o.tipo === 'cita' && o.id ? `c:${o.id}` : null,
-    })),
-    ...plan.google.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'google' })),
-    ...(d.tareas[iso] || []).filter((x) => x.hora).map((x) => ({
-      inicio: aMin(x.hora), fin: Math.min(24 * 60, aMin(x.hora) + duracionDe(x)), texto: x.texto, tipo: 'tarea', mover: `t:${x.id}`, hecha: x.hecha,
-    })),
-  ];
-}
-
 const AYUDA_AGENDA = 'Toca una hora vacía para apuntar algo. Para mover algo, arrástralo (con el dedo, mantenlo pulsado).';
 
 const botonesVista = () => `

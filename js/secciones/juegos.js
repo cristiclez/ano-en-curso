@@ -17,15 +17,14 @@ import {
   escaleraSVG, figurasSVG, escalonDe, ganadorDelDia, OPCIONES_RIO, miRio, guardarRio, sinMovimiento,
   MAX_COSAS, cosasRio, guardarCosasRio, colocar, colocarSola, puntoEnRio, iconoDeCosa,
   ROPA, COLOR_LIBRE, conjuntos, guardarConjunto, borrarConjunto, MAX_CONJUNTOS,
-  acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara, dudasDeMiPareja,
+  acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara,
 } from '../juegos.js';
 import { conectarGiro, VUELTA } from '../cubos.js';
 import { COSAS, medidas } from '../rio-cosas.js';
 import { tocarRio, cosaCerca } from '../rio-vivo.js';
 import {
-  aciertaAcertijo, puntosAcertijo, PUNTOS_ACERTIJO, INTENTOS_ACERTIJO, nivelRara, PUNTOS_RARA, puntosPorcentaje,
+  aciertaAcertijo, puntosAcertijo, PUNTOS_ACERTIJO, INTENTOS_ACERTIJO, nivelRara, PUNTOS_RARA, INTENTOS_RARA, normalizar, puntosPorcentaje,
 } from '../retos.js';
-import { validar } from '../nosotros.js';
 import { fechaCorta, desdeISO, aISO, sumarDias } from '../fechas.js';
 import { locale } from '../i18n.js';
 import {
@@ -49,6 +48,7 @@ let animacion = 0;
 let giros = { rio: 0, monigote: 0 };      // cuánto se ha girado cada dibujo (no se guarda)
 let vuelta = 0;                          // animación de los botones de girar
 let decorando = false;                   // panel «Decorar el río» abierto
+let avisoRara = '';                      // «ya la has probado»
 let avisoRio = '';
 let rioCerca = false;                    // en el móvil: el río ampliado, se pasea con el dedo
 let grupoRio = 'cosas';                  // pestaña de «Decorar el río»: 'cosas' | 'paisaje'
@@ -249,43 +249,22 @@ function htmlFinAcertijos(iso, p) {
 
 // ---------- La respuesta menos común ----------
 
-const NOMBRE_NIVEL = () => ({ 1: t('de las más dichas'), 2: t('común'), 3: t('poco común'), rara: t('¡rara de verdad!'), comun: t('vale, pero común'), no: t('no vale') });
+const NOMBRE_NIVEL = () => ({
+  1: t('de las más dichas'), 2: t('común'), 3: t('poco común'), rara: t('¡rara de verdad!'), comun: t('vale, pero común'), no: t('no vale'), fallo: t('ninguna estaba en mi lista'),
+});
 
 function lineaRara(p, i, r) {
   const e = p.rara[i];
   const pts = puntosRara(p, i);
-  let estado;
-  if (e.nivel !== 'fuera') estado = `${NOMBRE_NIVEL()[e.nivel]} · +${pts}`;
-  else {
-    const v = veredictoRara(p, i);
-    if (v) estado = `${t('fuera de mi lista')} · ${NOMBRE_NIVEL()[v]} · +${pts}`;
-    else if (hayNosotros()) {
-      estado = t('fuera de mi lista: {a} decide si vale', { a: suNombre() });
-      if (e.trad === undefined) {
-        estado += `
-        <form class="rara__trad" data-accion="rara-trad" data-i="${i}">
-          <label class="texto-suave" for="rara-trad-${i}">${t('Para que {a} lo entienda, escríbelo también en su idioma (o en inglés):', { a: suNombre() })}</label>
-          <span class="reto__form">
-            <input class="campo" name="valor" autocomplete="off" id="rara-trad-${i}">
-            <button class="boton boton--mini" type="submit">${t('Enviar')}</button>
-            <button class="boton boton--mini boton--suave" type="button" data-sin-trad="${i}">${t('No sé')}</button>
-          </span>
-        </form>`;
-      } else if (e.trad) estado += ` · ${t('le llega como')} «${esc(e.texto)} · ${esc(e.trad)}»`;
-    }
-    else {
-      estado = `${t('fuera de mi lista. ¿Vale de verdad?')}
-        <span class="rara__propia">
-          <button class="boton boton--mini" type="button" data-propia="rara" data-i="${i}">${t('Sí, vale')}</button>
-          <button class="boton boton--mini boton--suave" type="button" data-propia="no" data-i="${i}">${t('No, me equivoqué')}</button>
-        </span>`;
-    }
-  }
+  const dicho = e.texto || (e.intentos || []).join('», «');
+  const nivel = e.nivel === 'fuera' ? veredictoRara(p, i) : e.nivel;
+  // Unas cuantas de las poco comunes, para la próxima (siempre las mismas en esa pregunta).
+  const otras = r.pocoDichas.filter((x) => x !== e.texto).filter((_, k) => (k + i) % 4 === 1).slice(0, 4);
   return `
     <li class="rara__hecha">
-      <span class="resumen-reto__q">${esc(r.pregunta)}: <strong>«${esc(e.texto)}»</strong></span>
-      <span class="${pts >= 20 ? 'reto__ok' : 'reto__mal'}">${estado}</span>
-      <span class="rara__comunes">${t('Lo más dicho')}: ${r.masDichas.map(esc).join(', ')}</span>
+      <span class="resumen-reto__q">${esc(r.pregunta)}: ${dicho ? `<strong>«${esc(dicho)}»</strong>` : ''}</span>
+      <span class="${pts >= 20 ? 'reto__ok' : 'reto__mal'}">${dicho ? `${NOMBRE_NIVEL()[nivel]} · ` : ''}+${pts}</span>
+      <span class="rara__comunes">${t('Lo más dicho')}: ${r.masDichas.map(esc).join(', ')}. ${t('Poco comunes')}: ${otras.map(esc).join(', ')}…</span>
     </li>`;
 }
 
@@ -293,6 +272,7 @@ function htmlRara(iso, p) {
   const reto = raraDe(iso);
   const estados = p?.rara || reto.map(() => ({}));
   const i = estados.findIndex((e) => !e.nivel);
+  const fallos = estados[i]?.intentos || [];
   const hechas = reto.map((r, k) => (estados[k].nivel ? lineaRara(p, k, r) : '')).join('');
   return `
     <section class="tarjeta reto" aria-labelledby="titulo-rara">
@@ -301,7 +281,7 @@ function htmlRara(iso, p) {
         <span class="reto__puntos">${puntosDe(p).total}/100</span>
       </div>
       ${i >= 0 ? `
-        <p class="texto-suave">${t('Di algo que poca gente diría, pero que valga. Cuanto menos común, más escalones: {a} de las más dichas, {b} común, {c} poco común y {d} si ni siquiera está en mi lista y {x} da su visto bueno.', { a: PUNTOS_RARA[1], b: PUNTOS_RARA[2], c: PUNTOS_RARA[3], d: PUNTOS_RARA.rara, x: hayNosotros() ? suNombre() : t('tú') })}</p>
+        <p class="texto-suave">${t('Di algo que poca gente diría, pero que esté en mi lista. Cuanto menos común, más puntos: {a} de las más dichas, {b} común y {c} poco común. Si no está, prueba otra: tienes {n} intentos.', { a: PUNTOS_RARA[1], b: PUNTOS_RARA[2], c: PUNTOS_RARA[3], n: INTENTOS_RARA })}</p>
         <div class="serie">
           <span class="serie__nivel">${t('Pregunta {n} de {m}', { n: i + 1, m: reto.length })}</span>
           <p class="acertijo__texto">${esc(reto[i].pregunta)}</p>
@@ -309,6 +289,8 @@ function htmlRara(iso, p) {
             <input class="campo" name="valor" required maxlength="40" autocomplete="off" autocapitalize="off" aria-label="${t('Tu respuesta')}" id="rara-${i}">
             <button class="boton boton--mini" type="submit">${t('Responder')}</button>
           </form>
+          ${fallos.length ? `<p class="rara__fallo" role="status">${avisoRara || t('«{x}» no está en mi lista.', { x: esc(fallos.at(-1)) })} <strong>${tn(INTENTOS_RARA - fallos.length, 'Te queda {n} intento.', 'Te quedan {n} intentos.')}</strong></p>
+          <button class="enlace-boton" type="button" data-pasar-rara="${i}">${t('No se me ocurre otra')}</button>` : ''}
         </div>` : ''}
       ${hechas ? `<ul class="resumen-reto">${hechas}</ul>` : ''}
     </section>`;
@@ -581,28 +563,6 @@ function htmlExamen(iso, p) {
     </section>`;
 }
 
-// ---------- Validar las respuestas raras de la pareja ----------
-
-function htmlValidar() {
-  const dudas = dudasDeMiPareja();
-  if (!dudas.length) return '';
-  return `
-    <section class="tarjeta tarjeta--validar" aria-labelledby="titulo-validar">
-      <h2 class="tarjeta__titulo" id="titulo-validar">${t('Te toca decidir')}</h2>
-      <p class="texto-suave">${t('{a} ha dicho algo que no está en mi lista. ¿Vale?', { a: suNombre() })}</p>
-      <ul class="validar">${dudas.map((x) => `
-        <li>
-          <span class="resumen-reto__q">${x.fecha === hoyISO() ? t('Hoy') : esc(fechaCorta(desdeISO(x.fecha)))} · ${esc(raraDe(x.fecha)[x.i]?.pregunta || '')}</span>
-          <strong>«${esc(x.texto)}»</strong>
-          <span class="validar__botones">
-            <button class="boton boton--mini" type="button" data-validar="rara" data-clave="${esc(x.clave)}">${t('Rara, vale')}</button>
-            <button class="boton boton--mini boton--suave" type="button" data-validar="comun" data-clave="${esc(x.clave)}">${t('Vale, pero es común')}</button>
-            <button class="boton boton--mini boton--suave" type="button" data-validar="no" data-clave="${esc(x.clave)}">${t('No vale')}</button>
-          </span>
-        </li>`).join('')}</ul>
-    </section>`;
-}
-
 // ---------- La escalera de hoy ----------
 
 function figurasDeHoy(iso) {
@@ -740,7 +700,7 @@ function htmlFases(p, juego) {
   if (juego !== 'logica') {
     let hechas; let maximos;
     if (juego === 'acertijos') { hechas = (p?.acertijos || [{}, {}, {}]).map(acertijoAcabado); maximos = PUNTOS_ACERTIJO; }
-    if (juego === 'rara') { hechas = (p?.rara || [{}, {}, {}, {}]).map((r) => !!r.nivel); maximos = hechas.map(() => PUNTOS_RARA.rara); }
+    if (juego === 'rara') { hechas = (p?.rara || [{}, {}, {}, {}]).map((r) => !!r.nivel); maximos = hechas.map(() => PUNTOS_RARA[3]); }
     if (juego === 'porcentajes') { hechas = (p?.porcentajes || [{}, {}, {}, {}, {}]).map((r) => r.valor !== undefined); maximos = hechas.map(() => 20); }
     if (juego === 'examen') { hechas = (p?.examen?.respuestas || Array(10).fill(null)).map((r) => !!r); maximos = hechas.map(() => PUNTOS_PREGUNTA); }
     const partes = puntosDe(p).partes || [];
@@ -915,7 +875,7 @@ const COLOR_OPCION = {
 };
 
 const dibujoMonigote = (m, opciones = {}) => monigoteSVG(m, {
-  tam: 210, fijo: true, titulo: t('Mi monigote'), anim: editandoMonigote ? 'parpadea' : 'saluda', giro: giros.monigote, ...opciones,
+  tam: 210, fijo: true, titulo: t('Mi monigote'), giro: giros.monigote, ...opciones,
 });
 
 function htmlConjuntos(conBorrar) {
@@ -995,7 +955,6 @@ function html() {
         ${htmlRetoActual(iso, p, juego)}
       </div>
       <div class="juegos__lado">
-        ${htmlValidar()}
         ${htmlMarcador(iso)}
         ${htmlHistorial(iso)}
         ${htmlMonigote()}
@@ -1065,7 +1024,7 @@ export default {
       if (que === 'rio') {
         cancelAnimationFrame(animacion); // si estaban saltando, se quedan ya en su piedra
         zona.innerHTML = dibujoRio(hoyISO(), { girando, etiqueta: esc(zona.querySelector('svg')?.getAttribute('aria-label') || '') });
-      } else zona.innerHTML = dibujoMonigote(editandoMonigote ? borradorMonigote : miMonigote(), girando ? { anim: '' } : {});
+      } else zona.innerHTML = dibujoMonigote(editandoMonigote ? borradorMonigote : miMonigote());
     };
     conectarGiro(lienzo, (que, cambio, fin) => {
       cancelAnimationFrame(vuelta);
@@ -1195,17 +1154,19 @@ export default {
         const texto = f.valor.value.trim();
         if (!texto) return;
         const nivel = nivelRara(raraDe(iso)[i], texto);
-        cambiarPartida(iso, (p) => { if (!p.rara[i].nivel) p.rara[i] = { texto, nivel }; });
-        pintar(`#rara-${i + 1}`);
-        return;
-      }
-      if (f.dataset.accion === 'rara-trad') {
-        e.preventDefault();
-        const i = Number(f.dataset.i);
-        const trad = f.valor.value.trim();
-        if (!trad) return;
-        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].trad = trad; });
-        pintar();
+        const ya = partida(iso)?.rara[i]?.intentos || [];
+        const repetida = nivel === 'fuera' && ya.some((x) => normalizar(x) === normalizar(texto));
+        avisoRara = repetida ? t('«{x}» ya la has probado: esta no cuenta.', { x: esc(texto) }) : '';
+        if (!repetida) {
+          cambiarPartida(iso, (p) => {
+            const x = p.rara[i];
+            if (x.nivel) return;
+            if (nivel !== 'fuera') { p.rara[i] = { ...x, texto, nivel, v: 2 }; return; }
+            const intentos = [...(x.intentos || []), texto];
+            p.rara[i] = { ...x, intentos, v: 2, ...(intentos.length >= INTENTOS_RARA ? { nivel: 'fallo', texto: '' } : {}) };
+          });
+        }
+        pintar(partida(iso).rara[i].nivel ? `#rara-${i + 1}` : `#rara-${i}`);
         return;
       }
       if (f.dataset.accion === 'porcentaje') {
@@ -1270,23 +1231,10 @@ export default {
         pintar(rendirse ? `#acertijo-${Math.max(0, i) + 1}` : `#acertijo-${Math.max(0, i)}`);
         return;
       }
-      if (b('[data-sin-trad]')) {
-        const i = Number(b('[data-sin-trad]').dataset.sinTrad);
-        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].trad = ''; });
-        pintar();
-        return;
-      }
-      if (b('[data-propia]')) {
-        const x = b('[data-propia]');
-        const i = Number(x.dataset.i);
-        cambiarPartida(iso, (p) => { if (p.rara[i]?.nivel === 'fuera') p.rara[i].propia = x.dataset.propia; });
-        pintar();
-        return;
-      }
-      if (b('[data-validar]')) {
-        const x = b('[data-validar]');
-        validar(x.dataset.clave, x.dataset.validar);
-        pintar();
+      if (b('[data-pasar-rara]')) {
+        const i = Number(b('[data-pasar-rara]').dataset.pasarRara);
+        cambiarPartida(iso, (p) => { if (!p.rara[i].nivel) p.rara[i] = { ...p.rara[i], texto: '', nivel: 'fallo', v: 2 }; });
+        pintar(`#rara-${i + 1}`);
         return;
       }
       if (b('[data-examen-opcion]')) {

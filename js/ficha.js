@@ -105,6 +105,7 @@ const ORIGEN = {
   bloque: () => [t('Ocupación fija'), t('Se cambia en Mi horario.'), '#/horario', t('Abrir Mi horario')],
   plan: () => [t('Plan juntos'), t('Se cambia en Nosotros.'), '#/nosotros', t('Abrir Nosotros')],
   pareja: () => [t('Tu pareja'), t('Solo se ve que está ocupado, sin detalles.')],
+  'pareja-nombre': () => [t('Tu pareja'), t('Solo lo ves: es de tu pareja.')],
   google: () => [t('Google Calendar'), t('Viene de tu Google Calendar: se cambia allí.')],
 };
 function htmlInfo() {
@@ -249,7 +250,7 @@ export function abrirFicha(cual, { propuesta: hora = null } = {}) { info = null;
 export function abrirInfo(x) { info = x; clave = null; abrir(); }
 
 // Para poner en data-info lo que solo se ve.
-export const datosInfo = (o, iso) => esc(JSON.stringify({ nombre: o.nombre ?? o.texto, inicio: o.inicio, fin: o.fin, tipo: o.tipo, iso }));
+export const datosInfo = (o, iso) => esc(JSON.stringify({ nombre: o.nombre ?? o.texto, inicio: o.inicio, fin: o.fin, tipo: o.origen ?? o.tipo, iso }));
 
 export function conectarFichas(lienzo) {
   lienzo.addEventListener('click', (e) => {

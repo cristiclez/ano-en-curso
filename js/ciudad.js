@@ -9,7 +9,7 @@ import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
 import { COLORES_MUEBLE } from './muebles.js';
 import { EDIFICIOS } from './edificios.js';
-import { cubitosMonigote, miMonigote, suMonigote, sinMovimiento, temporadaDe } from './monigote.js';
+import { cubitosMonigote, miMonigote, suMonigote, temporadaDe } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { azar } from './azar.js';
 import { hoyISO } from './fechas.js';
@@ -206,7 +206,7 @@ export function ciudadSVG({ giro = 0, elegida = '', etiqueta = '', girando = fal
   const quienes = [['yo', miMonigote()], ...(hayNosotros() ? [['pareja', suMonigote()]] : [])];
   const gente = !libres.length ? [] : quienes.map(([id, m], i) => {
     const x0 = libres[0][0] + (quienes.length > 1 ? 0.12 + i * 0.44 : 0.35);
-    const cajas = cubitosMonigote(m, { mascota: false, parpadea: !girando && !sinMovimiento() })
+    const cajas = cubitosMonigote(m, { mascota: false })
       .map((v) => ({ ...v, x: x0 + v.x * TAM, y: libres[0][1] + 0.4 + v.y * TAM, z: v.z * TAM, w: v.w * TAM, d: v.d * TAM, h: v.h * TAM }));
     return { ...envolver(cajas), cajas, clave: `${id}:0` };
   });

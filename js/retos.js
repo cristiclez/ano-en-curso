@@ -172,11 +172,14 @@ export const aciertaAcertijo = (a, texto) => a.todas.some(([r, l]) => coincide(t
 
 // ---------- La respuesta menos común ----------
 // 4 preguntas. Cuanto menos común (y válida), más puntos:
-// de las más dichas 5, comunes 12, poco comunes 20; fuera de la lista,
-// la pareja decide: rara 25, común 10, no vale 0.
+// de las más dichas 5, comunes 15, poco comunes 25. Si no está en la lista, se prueba
+// otra vez: 3 intentos por pregunta. (PUNTOS_RARA_ANTES: partidas de antes del 24-12-2026,
+// cuando lo de fuera de la lista lo decidía la pareja.)
 
 export const PREGUNTAS_RARA = 4;
-export const PUNTOS_RARA = { 1: 5, 2: 12, 3: 20, rara: 25, comun: 10, no: 0 };
+export const INTENTOS_RARA = 3;
+export const PUNTOS_RARA = { 1: 5, 2: 15, 3: 25, fallo: 0 };
+export const PUNTOS_RARA_ANTES = { 1: 5, 2: 12, 3: 20, rara: 25, comun: 10, no: 0 };
 
 function leerRara(linea) {
   const [pregunta, resto] = linea.split(' = ');
@@ -191,6 +194,7 @@ export function retoRara(iso, rotacion) {
     return {
       pregunta: propia.pregunta,
       masDichas: propia.niveles[0].map((x) => x[0]),
+      pocoDichas: propia.niveles[2].map((x) => x[0]),
       listas: IDIOMAS.filter((l) => item[l]).map((l) => [l, leerRara(item[l]).niveles]),
       original: item,
     };
@@ -200,11 +204,14 @@ export function retoRara(iso, rotacion) {
 // Nivel de una respuesta: 1, 2 o 3 si está en la lista; 'fuera' si no.
 export function nivelRara(r, texto) {
   const orden = [idioma(), ...IDIOMAS.filter((l) => l !== idioma())];
-  for (const l of orden) {
-    const niveles = r.listas.find(([x]) => x === l)?.[1];
-    if (!niveles) continue;
-    for (let k = 0; k < niveles.length; k += 1) {
-      if (niveles[k].some((sin) => coincide(texto, sin, l))) return k + 1;
+  // Primero, la que es igual («tarta de queso» no es «tarta»); si no, la que se parece.
+  const dicho = normalizar(texto);
+  const pruebas = [(sin) => sin.some((x) => normalizar(x) === dicho), (sin, l) => coincide(texto, sin, l)];
+  for (const prueba of pruebas) {
+    for (const l of orden) {
+      const niveles = r.listas.find(([x]) => x === l)?.[1] || [];
+      const k = niveles.findIndex((nivel) => nivel.some((sin) => prueba(sin, l)));
+      if (k >= 0) return k + 1;
     }
   }
   return 'fuera';

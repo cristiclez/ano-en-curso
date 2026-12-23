@@ -8,7 +8,7 @@ import { datos, cambiar, nuevoId } from './store.js';
 import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
 import { MUEBLES, COLORES_MUEBLE } from './muebles.js';
-import { cubitosMonigote, miMonigote, suMonigote, sinMovimiento } from './monigote.js';
+import { cubitosMonigote, miMonigote, suMonigote } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { gastadoEnCiudad } from './ciudad.js';
 import { misMonedas, susMonedas, REGALO } from './monedas.js';
@@ -181,7 +181,7 @@ export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false
   const quienes = [['yo', miMonigote()], ...(hayNosotros() ? [['pareja', suMonigote()]] : [])];
   const sitios = sitiosLibres(lista, quienes.length);
   const gente = quienes.slice(0, sitios.length).map(([id, m], i) => {
-    const cajas = cubitosMonigote(m, { mascota: false, parpadea: !girando && !sinMovimiento() })
+    const cajas = cubitosMonigote(m, { mascota: false })
       .map((v) => ({ ...v, x: sitios[i][0] + (v.x + 1) * TAM, y: sitios[i][1] + v.y * TAM, z: 0.05 + v.z * TAM, w: v.w * TAM, d: v.d * TAM, h: v.h * TAM }));
     return { ...envolver(cajas), cajas, clave: `${id}:0` };
   });

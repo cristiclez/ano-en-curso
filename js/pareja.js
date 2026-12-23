@@ -6,6 +6,7 @@
 //  de las próximas semanas, sin decir qué son:
 //    compartido/{uid} = { nombre, pareja: uidDelOtro | null,
 //                         desde: 'AAAA-MM-DD', ocupado: { 'AAAA-MM-DD': [inicio, fin, inicio, fin…] (minutos) },
+//                         nombres?: { 'AAAA-MM-DD': ['inicio|fin|qué'] } (solo si esa persona ha querido: pareja.conNombres),
 //                         actualizado }
 //  y solo lo puede leer la persona cuyo uid está en «pareja».
 //
@@ -15,7 +16,7 @@
 //
 //  En los datos privados (sincronizados entre sus dispositivos):
 //    pareja: null | { codigo, creado }          (código esperando)
-//                 | { uid, nombre, visto? }     (enlazados; visto = ya se ha leído su horario)
+//                 | { uid, nombre, visto?, conNombres? }     (enlazados; visto = ya se ha leído su horario)
 //
 //  La conexión con Firebase la da sync.js con usarNube(); sin ella
 //  (sin cuenta o sin conexión) se muestra lo último que se recibió.
@@ -88,6 +89,24 @@ export function ocupadoDelDia(d, iso) {
   return unir(tramos);
 }
 
+// Lo mismo, diciendo qué es cada cosa. Lo de Google y los viajes van sin nombre.
+function conNombreDelDia(d, iso) {
+  const h = d.horario;
+  const excepcion = excepcionDe(h, iso);
+  if (excepcion?.modo === 'nada') return ['0|1440|'];
+  const linea = (a, b, texto) => (b > a ? `${a}|${b}|${String(texto || '').slice(0, 60)}` : '');
+  return [
+    ...bloquesActivos(h, iso, excepcion).map((b) => linea(aMin(b.inicio), aMin(b.fin), b.nombre)),
+    ...h.puntuales.filter((p) => p.fecha === iso).map((p) => linea(aMin(p.inicio), aMin(p.fin), p.nombre)),
+    ...eventosGoogle(d, iso).map((e) => linea(e.inicio, e.fin, '')),
+    ...(d.tareas[iso] || []).filter((x) => x.hora).map((x) => linea(aMin(x.hora), Math.min(24 * 60, aMin(x.hora) + duracionDe(x)), x.texto)),
+  ].filter(Boolean);
+}
+const nombresPropios = (d) => Object.fromEntries(Array.from({ length: DIAS_COMPARTIDOS }, (_, i) => aISO(sumarDias(desdeISO(hoyISO()), i)))
+  .map((iso) => [iso, conNombreDelDia(d, iso)]).filter(([, l]) => l.length));
+export const compartoNombres = () => !!datos().pareja?.conNombres;
+export const compartirNombres = (si) => cambiar((d) => { if (d.pareja?.uid) d.pareja.conNombres = !!si; });
+
 export function ocupadoPropio(d, desde = hoyISO()) {
   const ocupado = {};
   for (let i = 0; i < DIAS_COMPARTIDOS; i += 1) {
@@ -107,6 +126,7 @@ function publicar() {
     pareja: enlazada,
     desde: hoyISO(),
     ocupado: enlazada ? aplanar(ocupadoPropio(d)) : {}, // sin pareja no se comparte nada
+    ...(enlazada && d.pareja.conNombres ? { nombres: nombresPropios(d) } : {}),
   };
   const huella = JSON.stringify(contenido);
   if (huella === ultimoPublicado) return;
@@ -157,6 +177,14 @@ export function hayDatosPareja(iso) {
 }
 
 // Sus horas ocupadas de un día, para la agenda: [{ inicio, fin }]
+// Como ocupadoPareja, con `texto` si esa persona comparte qué es cada cosa.
+export function diaPareja(iso) {
+  const p = datos().pareja;
+  const lineas = p?.uid && recibido?.uid === p.uid ? recibido.nombres?.[iso] : null;
+  if (!Array.isArray(lineas)) return ocupadoPareja(iso).map((o) => ({ ...o, texto: '' }));
+  return lineas.map((l) => { const [a, b, ...que] = String(l).split('|'); return { inicio: Number(a), fin: Number(b), texto: que.join('|') }; })
+    .filter((o) => Number.isFinite(o.inicio) && Number.isFinite(o.fin));
+}
 export function ocupadoPareja(iso) {
   const p = datos().pareja;
   if (!p?.uid || recibido?.uid !== p.uid) return [];
@@ -269,7 +297,7 @@ function vigilar() {
       if (!doc || doc.pareja !== nube?.uid) { conexion = 'esperando'; avisar(); return; }
       conexion = 'ok';
       guardarCache({
-        uid, nombre: doc.nombre || '', ocupado: desaplanar(doc.ocupado), desde: doc.desde, actualizado: Date.now(),
+        uid, nombre: doc.nombre || '', ocupado: desaplanar(doc.ocupado), desde: doc.desde, nombres: doc.nombres || null, actualizado: Date.now(),
       });
       const cambios = !datos().pareja.visto || (doc.nombre && doc.nombre !== datos().pareja.nombre);
       if (cambios) cambiar((d) => { d.pareja = { ...d.pareja, visto: true, nombre: doc.nombre || d.pareja.nombre }; });

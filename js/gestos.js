@@ -1,5 +1,6 @@
 // GESTOS ENTRE LOS DOS · un abrazo, un beso, un baile… con los dos monigotes.
-// abrirGestos() → ventanita para elegir y mandar uno (cualquier botón [data-abrir-gestos] la abre).
+// abrirGestos(tipo) → ventanita para elegir y mandar uno (cualquier botón [data-abrir-gestos="tipo"] la abre).
+// htmlLosDos() → tarjeta de Inicio: los dos monigotes, quietos; al darle a ▶ se mueven un momento con el último gesto.
 // htmlGestos() → tarjeta de Nosotros con los últimos, para volver a verlos ([data-ver-gesto]).
 // El que recibes se ve al abrir la app; si llega mientras la usas, sale un aviso abajo que se toca para verlo.
 //
@@ -55,6 +56,15 @@ export function escenaGesto(tipo, manda, recibe) {
     </div>`;
 }
 
+// Los dos juntos, sin moverse.
+function escenaQuieta() {
+  const uno = (m, lado) => monigoteSVG(m, { tam: 170, fijo: true, mascota: false, giro: lado ? 0 : -CUARTO });
+  return `
+    <div class="gesto gesto--quieto" role="img" aria-label="${t('Los dos')}">
+      <div class="gesto__pareja"><div class="gesto__uno">${uno(miMonigote(), 0)}</div><div class="gesto__dos">${uno(suMonigote(), 1)}</div></div>
+    </div>`;
+}
+
 // En el baile dan vueltas de verdad: se vuelven a dibujar mientras la escena esté a la vista.
 let vueltas = null;
 function bailar(raiz, tipo, manda, recibe) {
@@ -101,6 +111,39 @@ export function htmlGestos() {
     : `<p class="vacio">${t('Aquí se quedan los que os mandéis, para volver a verlos.')}</p>`}
       <button type="button" class="boton" data-abrir-gestos>🤗 ${t('Mandarle un gesto')}</button>
     </section>`;
+}
+export function htmlLosDos() {
+  if (!hayNosotros()) return '';
+  const nombre = esc(nombrePareja());
+  const [x] = ultimos(1);
+  return `
+    <section class="tarjeta tarjeta--los-dos" aria-labelledby="titulo-los-dos">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-los-dos">${t('Nosotros dos')}</h2>
+        <a class="enlace-suave" href="#/nosotros">${t('Ver todos')} →</a>
+      </div>
+      <div data-los-dos>${escenaQuieta()}</div>
+      ${x ? `
+        <button type="button" class="gestos-vistos__uno" data-gesto-aqui="${esc(x.id)}">
+          <span class="gestos-vistos__emoji" aria-hidden="true">${gesto(x.tipo).emoji}</span>
+          <span class="gestos-vistos__texto"><strong>${x.mio ? t('Tú: {x}', { x: t(gesto(x.tipo).nombre) }) : `${nombre}: ${t(gesto(x.tipo).nombre)}`}</strong>${x.texto ? ` «${esc(x.texto)}»` : ''}<small>${cuando(x.creado)}</small></span>
+          <span class="gestos-vistos__ver">▶ ${t('Ver')}</span>
+        </button>` : ''}
+      <div class="los-dos__mandar" role="group" aria-label="${t('Un gesto para {nombre}', { nombre })}">
+        ${GESTOS.map((g) => `<button type="button" data-abrir-gestos="${g.id}" aria-label="${t(g.nombre)}" title="${t(g.nombre)}">${g.emoji}</button>`).join('')}
+      </div>
+    </section>`;
+}
+let vuelveQuieto = null;
+function verAqui(boton) {
+  const x = ultimos(20).find((y) => y.id === boton.dataset.gestoAqui);
+  const sitio = boton.closest('section').querySelector('[data-los-dos]');
+  if (!x) return;
+  const [manda, recibe] = x.mio ? [miMonigote(), suMonigote()] : [suMonigote(), miMonigote()];
+  sitio.innerHTML = escenaGesto(x.tipo, manda, recibe);
+  bailar(sitio, x.tipo, manda, recibe);
+  clearTimeout(vuelveQuieto);
+  vuelveQuieto = setTimeout(() => { if (sitio.isConnected) sitio.innerHTML = escenaQuieta(); }, 6000);
 }
 function verOtraVez(id) {
   const x = ultimos(20).find((y) => y.id === id);
@@ -204,8 +247,8 @@ function abrir(nuevo) {
   if (!dialogo.open) dialogo.showModal();
 }
 
-export function abrirGestos() {
-  if (hayNosotros()) abrir({ modo: 'elegir', tipo: 'abrazo', texto: '', aviso: null });
+export function abrirGestos(tipo) {
+  if (hayNosotros()) abrir({ modo: 'elegir', tipo: gesto(tipo) ? tipo : 'abrazo', texto: '', aviso: null });
 }
 
 function verRecibidos() {
@@ -240,7 +283,10 @@ function mirar() {
 
 export function iniciarGestos() {
   document.addEventListener('click', (e) => { 
-    if (e.target.closest('[data-abrir-gestos]')) abrirGestos();
+    const abre = e.target.closest('[data-abrir-gestos]');
+    if (abre) abrirGestos(abre.dataset.abrirGestos);
+    const aqui = e.target.closest('[data-gesto-aqui]');
+    if (aqui) verAqui(aqui);
     const ver = e.target.closest('[data-ver-gesto]');
     if (ver) verOtraVez(ver.dataset.verGesto);
   });

@@ -36,7 +36,7 @@ const ERRORES = {
   error: 'No se ha podido conectar. Revisa tu internet e inténtalo de nuevo.',
 };
 
-const queSeComparte = () => `<p class="nota-pie">${t('Cada uno ve cuándo está ocupado el otro (trabajo, citas, tareas con hora, viajes), pero nunca qué es. Vuestras tareas, hábitos y notas siguen siendo privados.')}</p>`;
+const queSeComparte = () => `<p class="nota-pie">${t('Cada uno ve cuándo está ocupado el otro (trabajo, citas, tareas con hora, viajes), pero no qué es, salvo que lo actives tú en Nosotros. Vuestras tareas, hábitos y notas siguen siendo privados.')}</p>`;
 
 function formularioCodigo() {
   return `

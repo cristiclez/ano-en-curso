@@ -24,6 +24,7 @@ import { TONOS } from '../ui.js';
 import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
 import { htmlRutina, conectarRutinas } from '../rutinas.js';
 import { cuadroHabito } from './habitos.js';
+import { htmlLosDos } from '../gestos.js';
 
 // Pósits: cuál se está editando, el color del nuevo y el último error.
 let notaEditando = null;
@@ -171,12 +172,7 @@ function hoyToca(hoy) {
   return `
     <section class="tarjeta" aria-labelledby="titulo-toca">
       <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
-      <div class="tocas">${juego}${frase}${repasar}${hayNosotros() ? `
-        <button type="button" class="toca" data-abrir-gestos>
-          <span class="toca__emoji" aria-hidden="true">🤗</span>
-          <span class="toca__textos"><span class="toca__que">${t('Un gesto para {nombre}', { nombre: esc(nombrePareja()) })}</span><strong>${t('Abrazo, beso, baile…')}</strong></span>
-          <span class="toca__estado">${icono('flecha')}</span>
-        </button>` : ''}</div>
+      <div class="tocas">${juego}${frase}${repasar}</div>
     </section>`;
 }
 
@@ -294,6 +290,7 @@ function html() {
       </div>
 
       <div class="columna">
+        ${htmlLosDos()}
         ${htmlAnimo(d, hoy)}
 
         <section class="tarjeta">

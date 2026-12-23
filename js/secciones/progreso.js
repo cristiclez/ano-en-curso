@@ -99,7 +99,7 @@ function porMes(actividad) {
 
   const barras = totales.map((t, i) => `
     <div class="mes ${i === mejor ? 'mes--mejor' : ''}" data-tip="${mesLargo(i)}: ${tn(t, '{n} acción', '{n} acciones')}">
-      ${i === mejor ? `<span class="mes__monigote">${monigoteSVG(miMonigote(), { tam: 30, anim: 'parpadea', mascota: false, corona: true })}</span>` : ''}
+      ${i === mejor ? `<span class="mes__monigote">${monigoteSVG(miMonigote(), { tam: 30, mascota: false, corona: true })}</span>` : ''}
       <span class="mes__valor">${i === mejor ? t : ''}</span>
       <span class="mes__barra" style="height: ${maximo ? Math.max((t / maximo) * 100, t ? 4 : 0) : 0}%"></span>
       <span class="mes__nombre" aria-hidden="true">${mesCorto(i)[0].toUpperCase()}</span>
@@ -127,7 +127,7 @@ function bocadillo({ racha, diasActivos, media, conseguidos, mejorMes }) {
   else texto = tr('Cada tarea hecha y cada hábito marcado pintan un cuadrito del mapa. ¿Empezamos?');
   return `
     <section class="monigote-dice" aria-label="${tr('Tu monigote dice')}">
-      <span class="monigote-dice__figura">${monigoteSVG(miMonigote(), { tam: 92, anim: racha >= 3 || conseguidos ? 'celebra' : 'saluda', mascota: true })}</span>
+      <span class="monigote-dice__figura">${monigoteSVG(miMonigote(), { tam: 92, expresion: racha >= 3 || conseguidos ? 'risa' : '', mascota: true })}</span>
       <p class="monigote-dice__bocadillo">${texto}</p>
     </section>`;
 }

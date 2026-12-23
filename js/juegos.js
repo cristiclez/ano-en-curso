@@ -24,13 +24,14 @@
 //            numero: { pasos: [ [a, op, b] … ], entregado, valor, puntos },
 //            calculo: { inicio (ms), aciertos, terminado, puntos }
 //    acertijos: acertijos: [ { intentos: [texto…], pistas: 0-2, acertado, rendido } × 3 ]
-//    rara: rara: [ { texto, nivel: 1|2|3|'fuera', trad? (traducción para la pareja), propia?: 'rara'|'no' (sin pareja) } × 4 ]
+//    rara: rara: [ { intentos: [textos que no estaban], texto, nivel: 1|2|3|'fallo', v: 2 } × 4 ]
+//          (sin v, de antes: nivel 'fuera' = lo decidía la pareja; propia?: 'rara'|'no')
 //    porcentajes: porcentajes: [ { valor } × 5 ]
 //    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
 //    cerca: cerca: { vallas: [índice…], entregado, area }
 //    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] }
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
-//    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego, dudas?: { i: texto } }
+//    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego }
 //    validaciones['uid_AAAA-MM-DD_i'] = 'rara' | 'comun' | 'no'  (lo que la pareja decide de mis dudas)
 //    monigotes[uid] = monigote
 // =========================================================
@@ -41,11 +42,11 @@ import { hoyISO, aISO, sumarDias, inicioSemana, desdeISO } from './fechas.js';
 import { monigoteSVG, miMonigote, suMonigote } from './monigote.js';
 import {
   hayNosotros, yoSoy, marcador, monigotes, guardarPuntos, guardarMonigoteCompartido,
-  validaciones, alCambiarNosotros,
+  validaciones,
 } from './nosotros.js';
 import {
   retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
-  PREGUNTAS_RARA, PUNTOS_RARA, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
+  PREGUNTAS_RARA, PUNTOS_RARA, PUNTOS_RARA_ANTES, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
 import { hayExamen, crearExamen, puntosExamen, examenTerminado } from './examen.js';
 import { cuentaDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
@@ -288,14 +289,14 @@ export function veredictoRara(p, i) {
   const r = p?.rara?.[i];
   if (!r || r.nivel !== 'fuera') return null;
   if (r.propia) return r.propia;
-  if (!hayNosotros()) return null;
-  return validaciones()[`${yoSoy()}_${p.fecha}_${i}`] || null;
+  // Lo que se quedó sin decidir cuenta como válido y común: ya no hay que aceptarlo.
+  return (hayNosotros() && validaciones()[`${yoSoy()}_${p.fecha}_${i}`]) || 'comun';
 }
 export function puntosRara(p, i) {
   const r = p?.rara?.[i];
   if (!r?.nivel) return 0;
-  if (r.nivel === 'fuera') return PUNTOS_RARA[veredictoRara(p, i)] || 0;
-  return PUNTOS_RARA[r.nivel];
+  if (r.v === 2) return PUNTOS_RARA[r.nivel] || 0;
+  return PUNTOS_RARA_ANTES[r.nivel === 'fuera' ? veredictoRara(p, i) : r.nivel] || 0;
 }
 
 export function puntosDe(p) {
@@ -341,33 +342,9 @@ function publicarPuntos(iso) {
   const p = partida(iso);
   const { total, terminado } = puntosDe(p);
   const valor = { uid: yoSoy(), fecha: iso, puntos: total, terminado, juego: p?.juego || 'logica' };
-  // Respuestas fuera de la lista que la pareja aún tiene que decidir.
-  const dudas = {};
-  (p?.rara || []).forEach((r, i) => { if (r.nivel === 'fuera' && !veredictoRara(p, i)) dudas[i] = r.trad ? `${r.texto} · ${r.trad}` : r.texto; });
-  if (Object.keys(dudas).length) valor.dudas = dudas;
   const ya = marcador()[`${yoSoy()}_${iso}`];
-  if (ya && ya.puntos === total && ya.terminado === terminado && JSON.stringify(ya.dudas || {}) === JSON.stringify(valor.dudas || {})) return;
+  if (ya && ya.puntos === total && ya.terminado === terminado && !ya.dudas) return;
   guardarPuntos(iso, valor);
-}
-
-// Cuando la pareja decide sobre una respuesta mía, mis puntos de ese día cambian: se vuelven a subir.
-alCambiarNosotros(() => {
-  if (!hayNosotros()) return;
-  Object.entries(datos().juegos?.partidas || {})
-    .filter(([, p]) => p.juego === 'rara' && p.rara?.some((r) => r.nivel === 'fuera' && !r.propia))
-    .forEach(([iso]) => publicarPuntos(iso));
-});
-
-// Respuestas de la pareja que me toca validar: [{ clave, fecha, i, texto }]
-export function dudasDeMiPareja() {
-  if (!hayNosotros()) return [];
-  const otro = datos().pareja?.uid;
-  const hechas = validaciones();
-  return Object.values(marcador())
-    .filter((m) => m.uid === otro && m.dudas)
-    .flatMap((m) => Object.entries(m.dudas).map(([i, texto]) => ({ clave: `${otro}_${m.fecha}_${i}`, fecha: m.fecha, i: Number(i), texto })))
-    .filter((x) => !hechas[x.clave])
-    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.i - b.i);
 }
 
 // Al abrir Juegos: sube lo de los últimos 60 días que falte (por ejemplo, de antes de enlazarse).

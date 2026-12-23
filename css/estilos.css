@@ -1803,15 +1803,11 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .resumen-reto .reto__ok, .resumen-reto .reto__mal { margin: 0; }
 .resumen-reto__q { font-size: 13.5px; color: var(--tinta-suave); }
 .rara__comunes { font-size: 12px; color: var(--tinta-tenue); }
-.rara__propia { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: middle; }
 .porcentaje { display: grid; justify-items: center; gap: 10px; }
 .porcentaje__valor { font-family: var(--serif); font-size: 38px; color: var(--granate); font-variant-numeric: tabular-nums; }
 .porcentaje__barra { width: 100%; accent-color: var(--granate); height: 28px; }
 .porcentaje__ajuste { display: flex; align-items: center; gap: 10px; }
 .tarjeta--validar { border-top: 3px solid var(--granate); }
-.validar { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.validar li { display: grid; gap: 6px; }
-.validar__botones { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 860px) {
   .acertijo__texto { font-size: 19px; }
   .fases[style*="--n: 4"] .fase, .fases[style*="--n: 5"] .fase { justify-content: center; }
@@ -2604,7 +2600,9 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .campo--unidad { width: 150px; }
 .habitos-ayuda { margin: 6px 0 0; }
 .habito-hoy__n { color: var(--tinta-suave); font-size: 12.5px; margin-left: 4px; }
-.animo-hoy .animo { padding-block: 8px; }
+.animo-hoy .animos { gap: 4px; }
+.animo-hoy .animo { padding: 8px 0; }
+.animo-hoy .animo__nombre { font-size: 11.5px; }
 .animo-hoy .nota-pie { margin: 8px 0 0; }
 .mapa-vista { margin: 0 0 12px; }
 :root {
@@ -2952,3 +2950,19 @@ button.toca { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 @media (max-width: 860px) {
   .girar--cerca .ciudad { width: 230%; max-width: none; max-height: none; }
 }
+
+/* Inicio: los dos, quietos */
+.tarjeta--los-dos .gesto { margin: 6px 0 12px; }
+.los-dos__mandar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.los-dos__mandar button { padding: 6px 0; font-size: 21px; line-height: 1.2; background: var(--blanco); border: 1px solid var(--linea); border-radius: 10px; cursor: pointer; }
+.los-dos__mandar button:hover { border-color: var(--granate); }
+.rara__fallo { margin: 10px 0 4px; font-size: 14px; }
+
+/* Nosotros: el día de los dos */
+.dia-de-dos .semana-horas__rejilla { grid-template-columns: 40px repeat(2, minmax(0, 1fr)); min-width: 0; }
+.dia-de-dos__quien { display: grid; justify-items: center; align-content: start; min-height: 44px; padding: 0 4px 8px; text-align: center; }
+.dia-de-dos__quien .punto { display: inline-block; vertical-align: 2px; }
+.dia-de-dos__quien small { font-size: 12px; color: var(--tinta-suave); }
+.dia-de-dos .horas__bloque--pareja { background: var(--azul); border: 0; border-left: 3px solid var(--azul-fuerte); }
+.horas__libre { position: absolute; left: 0; right: 0; background: var(--verde); opacity: .38; pointer-events: none; }
+.muestra-libre { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; border-radius: 3px; background: var(--verde); }

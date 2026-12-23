@@ -13,10 +13,14 @@ import {
 import {
   aMin, deMin, durTexto, restar,
 } from '../horario.js';
+import { htmlDiaDeDos, bloquesDelDia } from '../dia-horas.js';
+import { conectarAgenda } from '../agenda.js';
+import { conectarFichas } from '../ficha.js';
+import { sugerirDia } from '../apunte.js';
 import { enlaceGoogle } from '../calendario.js';
 import { cabezasDelDia } from '../juegos.js';
 import {
-  estadoPareja, nombrePareja, ocupadoPareja, hayDatosPareja, ocupadoDelDia, alCambiarPareja,
+  estadoPareja, nombrePareja, ocupadoPareja, diaPareja, compartoNombres, compartirNombres, hayDatosPareja, ocupadoDelDia, alCambiarPareja,
 } from '../pareja.js';
 import {
   hayNosotros, yoSoy, todosLosPlanes, planesDelDia, fechasDelDia, todasLasFechas, tocaFecha, aniosDe,
@@ -76,15 +80,6 @@ function libresLosDos(iso) {
   if (iso < hoyISO() || desde >= VENTANA.fin) return [];
   return restar([{ inicio: desde, fin: VENTANA.fin }], [...ocupadoMio(iso), ...ocupadoPareja(iso)])
     .filter((h) => h.fin - h.inicio >= HUECO_MINIMO);
-}
-
-function textoOcupado(lista, sabe = true) {
-  if (!sabe) return t('aún no sé su horario de este día');
-  if (todoElDia(lista)) return t('fuera todo el día');
-  const dentro = lista.filter((o) => o.fin > VENTANA.inicio && o.inicio < VENTANA.fin)
-    .sort((a, b) => a.inicio - b.inicio);
-  if (!dentro.length) return t('libre todo el día');
-  return `${t('ocupado')} ${dentro.map((o) => `${deMin(o.inicio)}–${deMin(o.fin)}`).join(' · ')}`;
 }
 
 // ---------- Trozos de HTML ----------
@@ -199,6 +194,27 @@ function htmlMes() {
     </section>`;
 }
 
+// Mi día y el suyo, uno al lado del otro. En el mío se puede tocar para apuntar, cambiar y mover.
+function htmlDosDias(iso, libres) {
+  const sabe = hayDatosPareja(iso);
+  const mio = ocupadoMio(iso);
+  const suyo = ocupadoPareja(iso);
+  const planes = planesDelDia(iso).map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: `♥ ${p.titulo}`, tipo: p.estado === 'aceptado' ? 'plan' : 'propuesta', origen: 'plan' }));
+  const propuestas = planes.filter((p) => p.tipo === 'propuesta');
+  const fueraYo = todoElDia(mio); const fueraEl = sabe && todoElDia(suyo);
+  const sinHora = (datos().tareas[iso] || []).filter((x) => !x.hora && !x.hecha).length;
+  const n = new Date();
+  const cabeza = (clase, nombre, nota) => `<strong><span class="punto punto--${clase}" aria-hidden="true"></span> ${nombre}</strong><small>${nota}</small>`;
+  return `
+    ${htmlDiaDeDos([
+    { iso, cabecera: cabeza('yo', t('Yo'), fueraYo ? `✈ ${t('fuera todo el día')}` : sinHora ? t('+{n} sin hora', { n: sinHora }) : !mio.length ? t('libre todo el día') : ''), bloques: [...bloquesDelDia(datos(), iso), ...propuestas] },
+    { dia: iso, cabecera: cabeza('pareja', otro(), !sabe ? t('aún no sé su horario de este día') : fueraEl ? `✈ ${t('fuera todo el día')}` : !suyo.length ? t('libre todo el día') : ''), bloques: [...(fueraEl ? [] : diaPareja(iso).map((o) => ({ ...o, texto: o.texto || t('Ocupado'), tipo: 'pareja', origen: o.texto ? 'pareja-nombre' : 'pareja' }))), ...planes] },
+  ], { ahora: iso === hoyISO() ? n.getHours() * 60 + n.getMinutes() : null, libres: libres || [] })}
+    <p class="nota-pie">${libres?.length ? `<span class="muestra-libre" aria-hidden="true"></span> ${t('En verde, cuando estáis libres los dos.')} ` : ''}${t('Toca una hora de tu columna para apuntar algo.')}</p>
+    <label class="campo-linea"><input type="checkbox" data-con-nombres ${compartoNombres() ? 'checked' : ''}> ${t('Que {nombre} vea también qué hago, no solo las horas', { nombre: otro() })}</label>
+    ${compartoNombres() ? `<p class="nota-pie">${t('Ve el nombre de tus tareas y eventos con hora. ¡Ojo con las sorpresas! Lo de Google Calendar va siempre sin nombre.')}</p>` : ''}`;
+}
+
 function htmlDia() {
   const iso = elegido;
   const dia = desdeISO(iso);
@@ -223,7 +239,6 @@ function htmlDia() {
       </li>`;
   }).join('');
 
-  const sabe = hayDatosPareja(iso);
   const libres = libresLosDos(iso);
   let bloqueLibres;
   if (pasado) bloqueLibres = '';
@@ -242,11 +257,8 @@ function htmlDia() {
       <p class="etiqueta-dia">${iso === hoyISO() ? t('Hoy') : ''}</p>
       <h2 class="tarjeta__titulo" id="titulo-dia-nos">${esc(fechaLarga(dia))}</h2>
       ${fechas ? `<ul class="dia-fechas">${fechas}</ul>` : ''}
+      ${htmlDosDias(iso, libres)}
       ${planes ? `<ul class="planes">${planes}</ul>` : ''}
-      <ul class="quien">
-        <li><span class="punto punto--yo" aria-hidden="true"></span> <span><strong>${t('Yo')}</strong>: ${textoOcupado(ocupadoMio(iso))}</span></li>
-        <li><span class="punto punto--pareja" aria-hidden="true"></span> <span><strong>${otro()}</strong>: ${textoOcupado(ocupadoPareja(iso), sabe)}</span></li>
-      </ul>
       ${pasado ? '' : `<h3 class="subtitulo">${t('Libres los dos')}</h3>${bloqueLibres}`}
       ${pasado ? '' : htmlFormularioPlan(iso)}
     </section>`;
@@ -409,6 +421,7 @@ export default {
     mensaje = null;
 
     const pintar = (enfocar) => {
+      sugerirDia(elegido); // el «+» apunta en el día que se ve
       lienzo.innerHTML = html();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
@@ -421,7 +434,7 @@ export default {
     const repintar = () => {
       if (!lienzo.isConnected) { dejar1(); dejar2(); return; }
       fijarFrasesDeHoy();
-      if (lienzo.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+      if (lienzo.contains(document.activeElement) && document.activeElement.matches('input:not([type="checkbox"]), textarea, select')) return;
       pintar();
     };
     const dejar1 = alCambiarNosotros(repintar);
@@ -466,6 +479,12 @@ export default {
         if (!confirm(t('¿Borrar esta fecha especial? Se borra para los dos.'))) return;
         resultado(await borrarFecha(b('[data-borrar-fecha]').dataset.borrarFecha));
       }
+    });
+
+    conectarAgenda(lienzo);
+    conectarFichas(lienzo);
+    lienzo.addEventListener('change', (e) => {
+      if (e.target.matches('[data-con-nombres]')) { compartirNombres(e.target.checked); pintar('[data-con-nombres]'); }
     });
 
     lienzo.addEventListener('submit', async (e) => {
