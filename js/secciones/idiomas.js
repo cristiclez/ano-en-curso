@@ -1,7 +1,8 @@
-// IDIOMAS · aprender el idioma del otro (ella griego, él español). Tres vistas:
+// IDIOMAS · aprender el idioma del otro (ella griego, él español). Cuatro vistas:
 //   Hoy          la frase del día (con pareja), 5 palabras nuevas, el repaso y la siguiente lección
 //   Vocabulario  el archivo de palabras por temas, con buscador, las mías y las frases que he tenido
 //   Teoría       lecciones cortas en orden, con ejemplos y un ejercicio
+//   Practicar    conversaciones y juegos con mis palabras (js/practica-vista.js)
 // Datos y lógica: js/frases.js, js/vocabulario.js y js/repaso.js.
 
 import { cabecera, esc } from '../ui.js';
@@ -22,6 +23,7 @@ import {
   TEMAS, PALABRAS, elemento, vista, misPalabras, palabrasPropias, palabrasDeHoy, sacarPalabrasDeHoy, quedanPalabras,
   aprenderPalabra, marcarPalabra, anadirPalabra, borrarPalabra, buscarPalabras, lecciones, leccionHecha, siguienteLeccion, marcarLeccion,
 } from '../vocabulario.js';
+import { htmlPracticar, tocarPracticar, cerrarPractica, abrirConversacion, siguienteConversacion, tituloConversacion } from '../practica-vista.js';
 
 const NOMBRE_LENGUA = { el: 'griego', es: 'español' };
 const NOMBRE_TEMA = { dia: 'Día a día', carino: 'Cariñosas', familia: 'Familia y comidas', viajes: 'Viajes y salir' };
@@ -34,7 +36,7 @@ const TEMA_PALABRAS = {
   expresiones: ['💬', () => t('Saludos y preguntas')],
   propias: ['✍️', () => t('Las mías')],
 };
-const VISTAS = { hoy: () => t('Hoy'), vocabulario: () => t('Vocabulario'), teoria: () => t('Teoría') };
+const VISTAS = { hoy: () => t('Hoy'), vocabulario: () => t('Vocabulario'), teoria: () => t('Teoría'), practicar: () => t('Practicar') };
 
 // Se recuerdan mientras la app siga abierta.
 let ver = 'hoy';
@@ -276,6 +278,7 @@ function htmlAjuste() {
 
 function htmlHoy() {
   const l = siguienteLeccion();
+  const c = siguienteConversacion();
   return `
     ${htmlFrases()}
     <div class="idiomas-hoy">
@@ -286,6 +289,12 @@ function htmlHoy() {
         <button class="toca toca--boton" type="button" data-leccion="${l.id}">
           <span class="toca__emoji" aria-hidden="true">📖</span>
           <span class="toca__textos"><span class="toca__que">${t('Siguiente lección')}</span><strong>${esc(enMio(l.titulo))}</strong></span>
+          <span class="toca__estado">${icono('flecha')}</span>
+        </button>` : ''}
+        ${c ? `
+        <button class="toca toca--boton" type="button" data-charla-de-hoy="${c.id}">
+          <span class="toca__emoji" aria-hidden="true">${c.emoji}</span>
+          <span class="toca__textos"><span class="toca__que">${t('Una conversación')}</span><strong>${esc(tituloConversacion(c))}</strong></span>
           <span class="toca__estado">${icono('flecha')}</span>
         </button>` : ''}
       </div>
@@ -431,7 +440,7 @@ function htmlTeoria() {
 // ---------- La sección ----------
 
 function html() {
-  const cuerpo = ver === 'vocabulario' ? htmlVocabulario() : ver === 'teoria' ? htmlTeoria() : htmlHoy();
+  const cuerpo = ver === 'vocabulario' ? htmlVocabulario() : ver === 'teoria' ? htmlTeoria() : ver === 'practicar' ? htmlPracticar() : htmlHoy();
   return `
     ${cabecera({ etiqueta: 'Idiomas', titulo: 'Un poco más, *cada día*' })}
     <div class="agenda-vistas idiomas-vistas" role="group" aria-label="${t('Idiomas')}">
@@ -450,6 +459,7 @@ export default {
   render(lienzo) {
     mensaje = null;
     repaso = null;
+    cerrarPractica();
 
     const pintar = (enfocar) => {
       lienzo.innerHTML = html();
@@ -474,8 +484,14 @@ export default {
 
     lienzo.addEventListener('click', async (e) => {
       const b = (sel) => e.target.closest(sel);
-      if (b('[data-ver]')) {
+      if (ver === 'practicar' && tocarPracticar(e, (foco) => { if (lienzo.isConnected) pintar(foco); })) return;
+      if (b('[data-charla-de-hoy]')) {
+        ver = 'practicar';
+        abrirConversacion(b('[data-charla-de-hoy]').dataset.charlaDeHoy);
+        pintar('#titulo-charla'); arriba();
+      } else if (b('[data-ver]')) {
         ver = b('[data-ver]').dataset.ver;
+        cerrarPractica();
         leccion = null; mensaje = null; repaso = null; busqueda = '';
         pintar(`[data-ver="${ver}"]`);
       } else if (b('[data-escuchar]')) {

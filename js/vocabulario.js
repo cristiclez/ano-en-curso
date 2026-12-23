@@ -5,6 +5,7 @@
 //     vistas: { 'el:v:casa-3': { fecha, sabida? } }     las que ya he visto (entran en el repaso)
 //     propias: [ { id: 'x:…', lengua, texto, sentido, pron, creado } ]
 //     lecciones: { 'el:alfabeto': 'AAAA-MM-DD' }        las lecciones de teoría hechas
+//     conversaciones?: { 'el:taberna': { fecha, fallos } }   las hechas, con sus menos tropiezos
 //   }                                                   (privado, sincronizado)
 // Una palabra tiene la misma forma que una frase ({ id, tema, es, el, pron, en }), así que
 // textoDe() y significadoDe() de js/frases.js sirven para las dos.
@@ -143,4 +144,9 @@ export function buscarPalabras(texto) {
 export const lecciones = () => (loQueAprendo() === 'el' ? LECCIONES_EL : LECCIONES_ES);
 export const leccionHecha = (id) => !!mio().lecciones?.[clave(id)];
 export const siguienteLeccion = () => lecciones().find((l) => !leccionHecha(l.id)) || null;
+export const conversacionHecha = (id) => mio().conversaciones?.[clave(id)] || null;
+export const marcarConversacion = (id, fallos) => anotar((a) => {
+  const antes = a.conversaciones?.[clave(id)];
+  (a.conversaciones ||= {})[clave(id)] = { fecha: hoyISO(), fallos: Math.min(fallos, antes?.fallos ?? Infinity) };
+});
 export const marcarLeccion = (id) => anotar((a) => { a.lecciones[clave(id)] ||= hoyISO(); });

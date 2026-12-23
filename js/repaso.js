@@ -33,6 +33,14 @@ export function paraRepasar(hoy = hoyISO()) {
 export function diasSiguiente(nivel, como) {
   return ESPERA[como === 'no' ? 0 : como === 'casi' ? nivel : Math.min(nivel + 1, ESPERA.length - 1)];
 }
+// Se ha fallado en un juego: baja un nivel y vuelve mañana (si ya tocaba antes, se queda igual). true si se ha cambiado.
+export function repasarManana(id) {
+  const r = datos().repasos?.[clave(id)];
+  const manana = mas(hoyISO(), 1);
+  if (!r || r.toca <= hoyISO()) return !r;
+  cambiar((d) => { d.repasos[clave(id)] = { nivel: Math.max(0, r.nivel - 1), toca: r.toca < manana ? r.toca : manana }; });
+  return true;
+}
 export function apuntarRepaso(id, nivel, como) {
   const nuevo = como === 'no' ? 0 : como === 'casi' ? nivel : Math.min(nivel + 1, ESPERA.length - 1);
   cambiar((d) => { (d.repasos ||= {})[clave(id)] = { nivel: nuevo, toca: mas(hoyISO(), diasSiguiente(nivel, como)) }; });

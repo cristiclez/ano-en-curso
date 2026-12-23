@@ -32,7 +32,7 @@
 //    rutinasHechas:     { 'AAAA-MM-DD': { idRutina: [idPaso] } }
 //    focos:             { 'AAAA-MM-DD': minutos }   minutos de concentración terminados (js/foco.js)
 //    repasos:           { 'el:dia-3': { nivel, toca } }   repaso de las frases y palabras (js/repaso.js)
-//    aprender:          { lengua?, hoy?, vistas, propias, lecciones }   vocabulario y teoría (js/vocabulario.js)
+//    aprender:          { lengua?, hoy?, vistas, propias, lecciones, conversaciones? }   vocabulario y teoría (js/vocabulario.js)
 //    avisos:            { activos, antes, manana, noche, pareja }   avisos en el móvil (js/avisos.js)
 //    objetivos:         [ { id, titulo, area, tipo, …, hitos: [ { id, texto, hecho } ], pasos: [ { id, texto, hecho } ] } ] (ver js/metas.js)
 //    intenciones:       { 'AAAA-MM-DD': 'texto' }

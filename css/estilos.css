@@ -2794,6 +2794,42 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .leccion__opcion:disabled { cursor: default; }
 .leccion__opcion--bien { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 55%, transparent); }
 .leccion__opcion--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
+.charla { max-width: 680px; }
+.charla .globo { display: flex; align-items: center; gap: 6px; max-width: 86%; width: fit-content; margin: 0 0 8px; padding: 9px 13px; background: var(--pista); border-radius: 16px 16px 16px 4px; }
+.charla .globo--mio { margin-left: auto; margin-bottom: 14px; background: var(--granate-suave); border-radius: 16px 16px 4px 16px; }
+.globo p { margin: 0; font-size: 16px; line-height: 1.4; }
+.globo small, .examen__opcion small, .ficha-par small { display: block; margin-top: 2px; font-size: 13px; color: var(--tinta-suave); }
+.globo .boton-icono { flex: none; width: 36px; height: 36px; margin-right: -6px; }
+.charla__ver { margin: 0 0 6px; min-height: 38px; }
+.charla__turno { margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
+.charla__pista { margin: 12px 0 0; font-size: 14.5px; line-height: 1.45; }
+.charla__pista:empty { display: none; }
+.charla__pista p { margin: 0 0 10px; }
+.charla__fin, .juego__fin { outline: none; }
+.examen__opcion--bien { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 55%, transparent); }
+.examen__opcion--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
+.examen__opcion:disabled { cursor: default; }
+.examen__opciones--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.examen__opciones--dos .examen__opcion { text-align: center; overflow-wrap: anywhere; }
+.falta { display: inline-block; min-width: 3.2em; border-bottom: 2px dashed var(--granate); }
+.falta--puesta { min-width: 0; border-bottom-style: solid; font-weight: 600; }
+.juego__avance { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 13px; color: var(--tinta-suave); }
+.juego__avance .barra { flex: 1; }
+.juego__pregunta { margin-bottom: 16px; }
+.practica-juegos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.practica-juego { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: center; padding: 13px 14px; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; box-shadow: var(--sombra-peque); cursor: pointer; }
+.practica-juego > span { grid-row: span 2; font-size: 26px; }
+.practica-juego small { font-size: 13px; color: var(--tinta-suave); }
+.practica-juego:hover, .ficha-par:hover:not(:disabled) { border-color: var(--granate); }
+.practica-juego:focus-visible, .ficha-par:focus-visible, .examen__opcion:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
+.parejas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.parejas > div { display: grid; grid-auto-rows: 1fr; gap: 8px; }
+.ficha-par { min-height: 58px; padding: 7px 10px; font: inherit; font-size: 15px; line-height: 1.25; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.ficha-par[aria-pressed="true"] { border-color: var(--granate); background: var(--granate-suave); }
+.ficha-par--hecha { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 45%, transparent); opacity: .55; cursor: default; }
+.ficha-par--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
+@media (max-width: 860px) { .practica-juegos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .idiomas-vistas { display: flex; } .idiomas-vistas .agenda-vista { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; } }
 .leccion__fin { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
 @media (max-width: 860px) {
   .idiomas-hoy { grid-template-columns: minmax(0, 1fr); }
