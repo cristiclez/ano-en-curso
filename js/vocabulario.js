@@ -72,8 +72,8 @@ const plano = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerC
 const letras = (s) => plano(s).split(/[^\p{L}]+/u).filter(Boolean);
 // Qué temas pegan con cada tema de frases.
 const PEGAN = {
-  dia: ['casa', 'tiempo', 'trabajo', 'verbos'], carino: ['sentimientos', 'familia', 'cuerpo'],
-  familia: ['comida', 'familia', 'casa'], viajes: ['viajes', 'ciudad', 'naturaleza'],
+  dia: ['casa', 'tiempo', 'trabajo', 'verbos', 'expresiones', 'ropa'], carino: ['sentimientos', 'familia', 'cuerpo', 'expresiones'],
+  familia: ['comida', 'familia', 'casa'], viajes: ['viajes', 'ciudad', 'naturaleza', 'ocio'],
 };
 // ¿Sale esta palabra en la frase? (compara el principio, porque las terminaciones cambian)
 function saleEn(p, f) {

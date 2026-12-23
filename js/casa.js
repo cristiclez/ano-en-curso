@@ -10,6 +10,7 @@ import { caja, girarPiezas } from './rio-cosas.js';
 import { MUEBLES, COLORES_MUEBLE } from './muebles.js';
 import { cubitosMonigote, miMonigote, suMonigote, sinMovimiento } from './monigote.js';
 import { esDeNoche } from './rio.js';
+import { gastadoEnCiudad } from './ciudad.js';
 import { misMonedas, susMonedas, REGALO } from './monedas.js';
 import { hayNosotros, casaComun, guardarMuebleComun, guardarEstiloComun, yoSoy } from './nosotros.js';
 
@@ -49,7 +50,8 @@ export const quitarMueble = (id) => (hayNosotros() ? guardarMuebleComun(id, null
 export const guardarEstilo = (clave, valor) => (hayNosotros() ? guardarEstiloComun({ ...estilo(), [clave]: valor }) : enMiCasa((casa) => { casa.estilo[clave] = valor; }));
 
 export const gastadas = () => muebles().reduce((s, m) => s + MUEBLES[m.t].precio, 0);
-export const saldo = () => Math.max(0, REGALO + misMonedas() + susMonedas() - gastadas());
+// Las monedas son las mismas para los muebles y para la ciudad (js/ciudad.js).
+export const saldo = () => Math.max(0, REGALO + misMonedas() + susMonedas() - gastadas() - gastadoEnCiudad());
 
 // ---------- Colocar ----------
 

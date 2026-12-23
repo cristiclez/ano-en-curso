@@ -30,6 +30,8 @@ const TEMA_PALABRAS = {
   cuerpo: ['🫀', () => t('Cuerpo y salud')], ciudad: ['🏙️', () => t('La ciudad')], viajes: ['✈️', () => t('De viaje')],
   tiempo: ['🕰️', () => t('El tiempo')], trabajo: ['💼', () => t('Trabajo y estudios')], sentimientos: ['💛', () => t('Sentimientos')],
   verbos: ['🏃', () => t('Verbos')], describir: ['🎨', () => t('Para describir')], naturaleza: ['🌿', () => t('Naturaleza')],
+  ropa: ['👗', () => t('Ropa y compras')], numeros: ['🔢', () => t('Números y colores')], ocio: ['🎸', () => t('Ocio y fiestas')],
+  expresiones: ['💬', () => t('Saludos y preguntas')],
   propias: ['✍️', () => t('Las mías')],
 };
 const VISTAS = { hoy: () => t('Hoy'), vocabulario: () => t('Vocabulario'), teoria: () => t('Teoría') };

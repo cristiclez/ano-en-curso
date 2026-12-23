@@ -113,7 +113,8 @@ export function crearExamen(iso) {
 // (primero del mismo tema, que se parecen más).
 function opcionesPara(r, id) {
   const buena = elemento(id);
-  const banco = id.startsWith('v:') ? PALABRAS : TODAS;
+  // Sin las que se dicen igual en uno de los dos idiomas (bonito y guapo son «όμορφος»): habría dos buenas.
+  const banco = (id.startsWith('v:') ? PALABRAS : TODAS).filter((f) => f.es !== buena.es && f.el !== buena.el && f.en !== buena.en);
   const mismoTema = barajar(r, banco.filter((f) => f.tema === buena.tema && f.id !== id)).slice(0, 2);
   const otras = barajar(r, banco.filter((f) => f.tema !== buena.tema)).slice(0, 1);
   return barajar(r, [id, ...mismoTema.map((f) => f.id), ...otras.map((f) => f.id)]);

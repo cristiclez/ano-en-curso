@@ -640,7 +640,7 @@ function htmlEscalera(iso, info) {
       <button type="button" class="boton-mini rio-cerca" data-rio-cerca aria-pressed="${rioCerca}">🔍 ${rioCerca ? t('Verlo entero') : t('Acercar')}</button>
       <p class="nota-pie">${t('Cada 10 puntos, una piedra más. Al otro lado del río, 100 puntos.')} ${decorando ? '' : t('Toca lo que quieras: casi todo hace algo.')}</p>
       <button class="boton boton--suave boton--mini" type="button" data-decorar aria-expanded="${decorando}">🏡 ${t('Decorar el río')}</button>
-      <a class="boton boton--suave boton--mini" href="#/casa">🛋 ${enlazados ? t('Nuestra casa') : t('Mi casa')}</a>
+      <a class="boton boton--suave boton--mini" href="#/ciudad">🏙 ${enlazados ? t('Nuestra ciudad') : t('Mi ciudad')}</a>
       ${decorando ? htmlDecorar() : ''}
     </section>`;
 }

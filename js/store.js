@@ -39,7 +39,7 @@
 //    areas:             { idArea: { vision: 'texto', puntuacion: 1-10 } }
 //    bingo:             { version: 3, tamano: 3|4|5, casillas: [ null | { clave, texto, desde?, tachada? } | { propia, texto, hecha } ] } (ver js/metas.js)
 //    pareja:            null | { codigo, creado } | { uid, nombre, visto? }  (ver js/pareja.js)
-//    juegos:            { casa?: { muebles, estilo } (js/casa.js), monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
+//    juegos:            { casa?: { muebles, estilo } (js/casa.js), ciudad?: { cosas, terreno } (js/ciudad.js), monigote, partidas: { 'AAAA-MM-DD': {…} } }       (ver js/juegos.js)
 //    dinero:            { gastos, huchas, sueldos, ingresos }              (ver js/dinero.js)
 //    notas:             [ { id, texto, color, fijada, creado, editado } ]  pósits privados (los compartidos, en js/nosotros.js)
 //    sinDia:            [ tarea sin día, con algunDia?: true ]  «cuando haya hueco» y «algún día» (Mi agenda)

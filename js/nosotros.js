@@ -72,7 +72,7 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {}, casa: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {}, casa: {}, ciudad: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
@@ -86,6 +86,7 @@ function actual() {
   cache.gastos ||= {};
   cache.gestos ||= {};
   cache.casa ||= {};
+  cache.ciudad ||= {};
   return cache;
 }
 
@@ -238,6 +239,10 @@ export const marcarGestoVisto = (creado) => escribir('acuerdos', `gestos_${yoSoy
 export const casaComun = () => ({ muebles: actual().casa, estilo: actual().acuerdos.casaEstilo || {} });
 export const guardarMuebleComun = (id, mueble) => escribir('casa', id, mueble);
 export const guardarEstiloComun = (estilo) => escribir('acuerdos', 'casaEstilo', estilo);
+// La ciudad de los dos (js/ciudad.js): cada cosa construida, una entrada; el terreno, en los acuerdos.
+export const ciudadComun = () => ({ cosas: actual().ciudad, terreno: actual().acuerdos.ciudadTerreno || 0 });
+export const guardarEnCiudadComun = (id, cosa) => escribir('ciudad', id, cosa);
+export const guardarTerrenoComun = (nivel) => escribir('acuerdos', 'ciudadTerreno', nivel);
 export const monedasGuardadas = (uid) => Number(actual().acuerdos[`monedas_${uid}`]) || 0;
 export const guardarMonedas = (n) => escribir('acuerdos', `monedas_${yoSoy()}`, n);
 
@@ -270,7 +275,7 @@ function vigilar() {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
       frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
-      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {}, casa: doc?.casa || {},
+      notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {}, casa: doc?.casa || {}, ciudad: doc?.ciudad || {},
     };
     subirFicha();
     guardarCache();

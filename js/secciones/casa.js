@@ -1,4 +1,4 @@
-// Sección «Nuestra casa» (se abre desde Juegos; no sale en el menú): la habitación de cubitos.
+// Sección «Nuestra casa» (se entra tocando vuestra casa en la ciudad; no sale en el menú): la habitación de cubitos.
 // La lógica y el dibujo están en js/casa.js; los muebles, en js/muebles.js; las monedas, en js/monedas.js.
 
 import { cabecera, esc } from '../ui.js';
@@ -69,7 +69,7 @@ function html() {
   const nombre = dos ? esc(nombrePareja()) : '';
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: dos ? 'Nuestra casa, *cubito a cubito*' : 'Mi casa, *cubito a cubito*' })}
-    <p class="fila-gestos"><a class="enlace-suave" href="#/juegos">← ${t('Volver a Juegos')}</a></p>
+    <p class="fila-gestos"><a class="enlace-suave" href="#/ciudad">← ${t('Volver a la ciudad')}</a></p>
     <section class="tarjeta tarjeta--casa" aria-labelledby="titulo-casa">
       <div class="tarjeta__cabecera">
         <h2 class="tarjeta__titulo" id="titulo-casa">${dos ? t('La casa de los dos') : t('Mi casa')}</h2>

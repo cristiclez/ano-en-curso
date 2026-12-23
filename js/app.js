@@ -175,7 +175,7 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
 }
 
 function marcarActiva(id = location.hash.replace(/^#\/?/, '') || 'inicio') {
-  const enMenu = { horario: 'planner', casa: 'juegos' }[id] || id; // Mi horario vive dentro de Mi agenda, y la casa en Juegos
+  const enMenu = { horario: 'planner', ciudad: 'juegos', casa: 'juegos' }[id] || id; // Mi horario vive dentro de Mi agenda; la ciudad y la casa, en Juegos
   [...menu.querySelectorAll('.menu__enlace'), ...abajo.querySelectorAll('a')].forEach((a) => {
     if (a.dataset.id === enMenu) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
