@@ -1893,42 +1893,6 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .nosotros__fechas { grid-area: fechas; }
 .nosotros .tarjeta { margin: 0; }
 
-/* Una frase al día */
-.tarjeta--frases { margin-bottom: 20px; }
-.frases { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; }
-.frase-hoy, .frase-otro { display: grid; gap: 6px; align-content: start; }
-.frase-otro { padding-left: 18px; border-left: 1px solid var(--linea); }
-.frase-hoy__quien { margin: 0; font-size: 13px; color: var(--tinta-suave); }
-.frase-hoy__texto { margin: 2px 0 0; font-family: var(--serif); font-size: 26px; line-height: 1.25; color: var(--granate); }
-.frase-otro__texto { margin: 2px 0 0; font-family: var(--serif); font-size: 20px; line-height: 1.3; }
-.frase-hoy__pron { margin: 0; font-size: 15px; font-style: italic; color: var(--tinta); }
-.frase-hoy__sentido { margin: 0; font-size: 14px; color: var(--tinta-suave); }
-.frase-hoy__sentido::before { content: '«'; } .frase-hoy__sentido::after { content: '»'; }
-.frase-hoy__botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.frase-otro .boton { justify-self: start; margin-top: 4px; }
-.frases-elegir { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linea); display: grid; gap: 10px; }
-.frases-elegir .filtros { margin: 0; }
-.frases-opciones { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; }
-.frase-opcion { width: 100%; display: grid; gap: 2px; text-align: left; padding: 9px 12px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--papel); color: var(--tinta); font: inherit; font-size: 14px; cursor: pointer; }
-.frase-opcion small { color: var(--tinta-suave); font-size: 12.5px; }
-.frase-opcion:hover { border-color: var(--granate); }
-.frase-opcion[aria-pressed="true"] { border-color: var(--granate); background: var(--granate-suave); }
-.frases-aprendidas { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linea); }
-.frases-aprendidas summary { cursor: pointer; font-size: 14px; color: var(--tinta-suave); }
-.frases-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
-.frase-fila { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
-.frase-fila:last-child { border-bottom: 0; }
-.frase-fila__texto { flex: 1; display: grid; gap: 1px; min-width: 0; }
-.frase-fila__texto strong { font-weight: 500; }
-.frase-fila__texto small { color: var(--tinta-suave); font-size: 12.5px; }
-.frase-fila__ok { color: var(--granate); font-weight: 600; }
-.frases-ajuste { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta-suave); }
-.frases-ajuste small { flex-basis: 100%; font-size: 12px; color: var(--tinta-tenue); }
-@media (max-width: 860px) {
-  .frases { grid-template-columns: minmax(0, 1fr); }
-  .frase-otro { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--linea); }
-  .frase-hoy__texto { font-size: 23px; }
-}
 
 /* Propuestas */
 .tarjeta--propuestas { border-top: 3px solid var(--granate); margin-bottom: 20px; }
@@ -2149,17 +2113,6 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .conjunto:hover, .conjunto:focus-visible { border-color: var(--granate); }
 .conjunto__borrar { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linea-fuerte); background: var(--papel); color: var(--tinta-suave); font-size: 15px; line-height: 1; cursor: pointer; }
 .tarjeta--monigote .boton--suave { justify-self: start; }
-/* Examen de la semana */
-.examen__tipo { margin: 0; font-size: 13px; color: var(--tinta-suave); }
-.examen__opciones { display: grid; gap: 8px; margin-top: 4px; }
-.examen__opcion { text-align: left; padding: 11px 14px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
-.examen__opcion:hover { border-color: var(--granate); }
-.examen__frase { display: flex; flex-wrap: wrap; gap: 6px; min-height: 48px; padding: 8px; border: 1px dashed var(--linea-fuerte); border-radius: var(--radio-peque); background: var(--pista); align-items: center; }
-.examen__hueco { font-size: 13px; color: var(--tinta-tenue); }
-.examen__palabras { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
-.palabra { padding: 7px 12px; border: 1px solid var(--linea-fuerte); border-radius: 99px; background: var(--papel); color: var(--tinta); font: inherit; font-size: 15px; cursor: pointer; box-shadow: var(--sombra-peque); }
-.palabra:hover { border-color: var(--granate); }
-.palabra--puesta { background: var(--granate-suave); border-color: transparent; color: var(--granate-oscuro); }
 /* Ficha «Sobre ti» y «Sobre nosotros» */
 .ficha-form { display: grid; gap: 6px; justify-items: start; }
 .ficha-form .campo:not(.campo--fecha):not(.campo--corto) { width: 100%; max-width: 360px; }
@@ -2172,10 +2125,6 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .persona__nombre { font-family: var(--serif); font-size: 20px; color: var(--granate); margin: 0; }
 .persona p { margin: 0; }
 .persona small { color: var(--tinta-suave); }
-.frase-hoy__nota { font-size: 14px; line-height: 1.5; color: var(--tinta-suave); background: var(--amarillo); background: color-mix(in srgb, var(--amarillo) 45%, transparent); border-radius: 10px; padding: 8px 12px; margin: 6px 0 0; }
-.frase-fila__nota { margin-top: 4px; font-size: 13px; color: var(--tinta-suave); }
-.frase-fila__nota summary { cursor: pointer; }
-.frase-fila__nota p { margin: 4px 0 0; line-height: 1.45; }
 .fecha-esp__auto { color: var(--tinta-suave); font-size: 12px; white-space: nowrap; }
 .aviso-horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .quitar-bloques { border: 0; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
@@ -2703,19 +2652,6 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
 .buscar__ayuda { margin: 6px 2px; }
 @media (max-width: 560px) { .buscar { margin-top: 12px; } }
 
-/* Repaso de frases (22-12-2026) */
-.repaso-aviso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 16px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--granate-suave); font-size: 14px; }
-.repaso-aviso--nada { background: none; padding: 0; color: var(--tinta-suave); font-size: 13px; }
-.repaso { display: grid; gap: 8px; margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--granate); border-radius: 14px; background: var(--blanco); }
-.repaso .nota-pie { margin: 4px 0 0; }
-.repaso .boton--mini { justify-self: start; }
-.repaso__cabeza { display: flex; align-items: center; justify-content: space-between; }
-.repaso__sentido { font-size: 16px; color: var(--tinta); outline: none; }
-.repaso__fin { font-family: var(--serif); font-size: 20px; margin: 0; }
-.repaso__botones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.repaso__boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 9px 6px; border-radius: 14px; }
-.repaso__boton small { font-size: 11.5px; font-weight: 400; opacity: .8; }
-
 /* Avisos (22-12-2026) */
 .aviso-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
 .aviso-fila .campo-linea { flex: 1; min-width: 0; }
@@ -2756,86 +2692,7 @@ button.corral__celda:focus-visible { outline: 2px solid var(--granate); outline-
   .agenda-habitos__nombre { flex: 1; }
 }
 
-/* ---------- Idiomas: palabras, repaso y teoría ---------- */
-.idiomas-vistas { margin-bottom: 18px; }
-.idiomas-hoy { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 18px; }
-.idiomas-hoy__lado { display: grid; gap: 18px; }
-.idiomas-hoy .repaso { margin-top: 8px; }
-.toca--boton { width: 100%; font: inherit; text-align: left; cursor: pointer; }
-.toca--boton:focus-visible, .toca:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
-.toca--frases { margin-bottom: 18px; background: var(--papel); box-shadow: var(--sombra-peque); }
-.seccion--idiomas > .tarjeta + .tarjeta { margin-top: 18px; }
-.seccion--idiomas .texto-suave { margin: 6px 0 12px; }
-.palabras__buscar { width: 100%; margin: 14px 0 12px; }
-.seccion--idiomas .filtro small { opacity: .75; }
-.palabra-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
-.lecciones { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
-.leccion-fila { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 9px 12px; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; }
-.leccion-fila:hover, .leccion-fila--toca { border-color: var(--granate); }
-.leccion-fila:focus-visible, .leccion__opcion:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
-.leccion-fila__n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; color: var(--tinta-suave); background: var(--pista); }
-.leccion-fila__n--hecha { color: var(--sobre-granate, #fff); background: var(--granate); }
-.leccion-fila__titulo { flex: 1; min-width: 0; }
-.leccion-fila__toca { font-size: 12px; font-weight: 500; color: var(--granate); white-space: nowrap; }
-.leccion { max-width: 760px; }
-.leccion__titulo { margin: 0 0 10px; font-family: var(--serif); font-size: 26px; font-weight: 500; outline: none; }
-.leccion p { line-height: 1.6; }
-.leccion__sub { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
-.leccion__tabla { overflow-x: auto; margin: 14px 0; border: 1px solid var(--linea); border-radius: 12px; }
-.leccion__tabla table { width: 100%; border-collapse: collapse; }
-.leccion__tabla td { padding: 8px 12px; border-bottom: 1px solid var(--linea); }
-.leccion__tabla tr:last-child td { border-bottom: 0; }
-.leccion__tabla td:first-child { font-weight: 500; }
-.leccion__tabla td:empty { padding: 0; width: 10px; }
-.leccion__preguntas { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 14px; }
-.leccion__pregunta p { margin: 0 0 6px; }
-.leccion__opciones { display: flex; flex-wrap: wrap; gap: 8px; }
-.leccion__opcion { min-height: 42px; padding: 8px 14px; font: inherit; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; }
-.leccion__opcion:disabled { cursor: default; }
-.leccion__opcion--bien { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 55%, transparent); }
-.leccion__opcion--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
-.charla { max-width: 680px; }
-.charla .globo { display: flex; align-items: center; gap: 6px; max-width: 86%; width: fit-content; margin: 0 0 8px; padding: 9px 13px; background: var(--pista); border-radius: 16px 16px 16px 4px; }
-.charla .globo--mio { margin-left: auto; margin-bottom: 14px; background: var(--granate-suave); border-radius: 16px 16px 4px 16px; }
-.globo p { margin: 0; font-size: 16px; line-height: 1.4; }
-.globo small, .examen__opcion small, .ficha-par small { display: block; margin-top: 2px; font-size: 13px; color: var(--tinta-suave); }
-.globo .boton-icono { flex: none; width: 36px; height: 36px; margin-right: -6px; }
-.charla__ver { margin: 0 0 6px; min-height: 38px; }
-.charla__turno { margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
-.charla__pista { margin: 12px 0 0; font-size: 14.5px; line-height: 1.45; }
-.charla__pista:empty { display: none; }
-.charla__pista p { margin: 0 0 10px; }
-.charla__fin, .juego__fin { outline: none; }
-.examen__opcion--bien { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 55%, transparent); }
-.examen__opcion--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
-.examen__opcion:disabled { cursor: default; }
-.examen__opciones--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.examen__opciones--dos .examen__opcion { text-align: center; overflow-wrap: anywhere; }
-.falta { display: inline-block; min-width: 3.2em; border-bottom: 2px dashed var(--granate); }
-.falta--puesta { min-width: 0; border-bottom-style: solid; font-weight: 600; }
-.juego__avance { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 13px; color: var(--tinta-suave); }
-.juego__avance .barra { flex: 1; }
-.juego__pregunta { margin-bottom: 16px; }
-.practica-juegos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-.practica-juego { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: center; padding: 13px 14px; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; box-shadow: var(--sombra-peque); cursor: pointer; }
-.practica-juego > span { grid-row: span 2; font-size: 26px; }
-.practica-juego small { font-size: 13px; color: var(--tinta-suave); }
-.practica-juego:hover, .ficha-par:hover:not(:disabled) { border-color: var(--granate); }
-.practica-juego:focus-visible, .ficha-par:focus-visible, .examen__opcion:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
-.parejas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.parejas > div { display: grid; grid-auto-rows: 1fr; gap: 8px; }
-.ficha-par { min-height: 58px; padding: 7px 10px; font: inherit; font-size: 15px; line-height: 1.25; color: var(--tinta); background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: 12px; cursor: pointer; overflow-wrap: anywhere; }
-.ficha-par[aria-pressed="true"] { border-color: var(--granate); background: var(--granate-suave); }
-.ficha-par--hecha { border-color: var(--verde-fuerte); background: color-mix(in srgb, var(--verde) 45%, transparent); opacity: .55; cursor: default; }
-.ficha-par--mal { border-color: var(--rosa-fuerte); background: color-mix(in srgb, var(--rosa) 45%, transparent); }
-@media (max-width: 860px) { .practica-juegos { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 420px) { .idiomas-vistas { display: flex; } .idiomas-vistas .agenda-vista { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; } }
-.leccion__fin { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
-@media (max-width: 860px) {
-  .idiomas-hoy { grid-template-columns: minmax(0, 1fr); }
-  .leccion__tabla td { padding: 7px 8px; }
-  .lecciones { grid-template-columns: minmax(0, 1fr); }
-}
+.toca:focus-visible { outline: 2px solid var(--granate); outline-offset: 2px; }
 
 /* La ficha: al tocar una tarea o un evento (js/ficha.js) */
 .boton-plano { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }

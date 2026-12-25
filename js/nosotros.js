@@ -12,8 +12,7 @@
 //      marcador: { 'uid_AAAA-MM-DD': { uid, fecha, puntos, terminado } },   (js/juegos.js)
 //      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } },
 //      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' },   (lo decide la pareja)
-//      frases: { 'uidAprendiz_AAAA-MM-DD': { frase: 'dia-3', fecha, por: uid | 'app', sabida } },   (js/frases.js)
-//      idiomas: { uid: 'el' | 'es' },   (el idioma que aprende cada uno, si lo eligió a mano)
+//      (frases e idiomas: de la sección Idiomas, quitada el 25-12-2026; si están, no se usan)
 //      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua } },   (js/perfil.js; cada uno sube la suya)
 //      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' },   (en qué idioma habláis entre vosotros)
 //      notas: { id: { id, texto, color, fijada, por: uid, creado, editado } } }   (pósits compartidos, js/notas.js)
@@ -72,13 +71,11 @@ export const yoSoy = () => par()?.yo || '';
 // Lo guardado para este par (vacío si la caché es de otro enlace).
 function actual() {
   const p = par();
-  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, frases: {}, idiomas: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {}, casa: {}, ciudad: {} };
+  if (!p) return { planes: {}, fechas: {}, marcador: {}, monigotes: {}, validaciones: {}, fichas: {}, acuerdos: {}, notas: {}, listas: {}, gastos: {}, gestos: {}, casa: {}, ciudad: {} };
   if (!cache || cache.id !== p.id) cache = { id: p.id, yo: p.yo, planes: {}, fechas: {} };
   cache.marcador ||= {};
   cache.monigotes ||= {};
   cache.validaciones ||= {};
-  cache.frases ||= {};
-  cache.idiomas ||= {};
   cache.fichas ||= {};
   cache.acuerdos ||= {};
   cache.notas ||= {};
@@ -196,13 +193,7 @@ export const guardarMonigoteCompartido = (m) => escribir('monigotes', yoSoy(), m
 // La respuesta menos común: lo que decide cada uno sobre las respuestas del otro que no están en la lista.
 export const validaciones = () => actual().validaciones;
 export const validar = (clave, veredicto) => escribir('validaciones', clave, veredicto);
-// Frases del idioma del otro (js/frases.js).
-export const frasesGuardadas = () => actual().frases;
-export const idiomasQueAprenden = () => actual().idiomas;
 export const otroEs = () => par()?.otro || '';
-export const guardarFrase = (clave, valor) => escribir('frases', clave, valor);
-export const recomendarFrase = (clave, valor) => yContarlo(escribir('frases', clave, valor), 'frase');
-export const guardarIdiomaQueAprendo = (lengua) => escribir('idiomas', yoSoy(), lengua);
 // Las fichas «Sobre ti» de los dos y el idioma en que habláis.
 export const fichaDe = (uid) => actual().fichas[uid] || null;
 export const fichaPareja = () => (par() ? fichaDe(par().otro) : null);
@@ -274,7 +265,7 @@ function vigilar() {
     cache = {
       id: p.id, yo: p.yo, planes: doc?.planes || {}, fechas: doc?.fechas || {},
       marcador: doc?.marcador || {}, monigotes: doc?.monigotes || {}, validaciones: doc?.validaciones || {},
-      frases: doc?.frases || {}, idiomas: doc?.idiomas || {}, fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
+      fichas: doc?.fichas || {}, acuerdos: doc?.acuerdos || {},
       notas: doc?.notas || {}, listas: doc?.listas || {}, gastos: doc?.gastos || {}, gestos: doc?.gestos || {}, casa: doc?.casa || {}, ciudad: doc?.ciudad || {},
     };
     subirFicha();

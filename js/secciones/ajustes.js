@@ -102,7 +102,7 @@ function html() {
             ${LENGUAS_MATERNAS.map((l) => `<option value="${l.id}" ${l.id === d.perfil.lengua ? 'selected' : ''}>${l.nombre}</option>`).join('')}
           </select>
           <button class="boton" type="submit">${t('Guardar')}</button>
-          <p class="nota-pie">${t('Tu nombre sale en el saludo de Inicio. Si tienes pareja enlazada, verá esta ficha en Nosotros, vuestros cumpleaños saldrán como fechas especiales y cada uno aprenderá la lengua materna del otro.')}</p>
+          <p class="nota-pie">${t('Tu nombre sale en el saludo de Inicio. Si tienes pareja enlazada, verá esta ficha en Nosotros y vuestros cumpleaños saldrán como fechas especiales.')}</p>
           ${(d.perfil.trabaja || d.perfil.estudia) && !(d.horario?.bloques || []).length
             ? `<p class="aviso aviso--ok">${t('¿Añades tus horas de trabajo o clases en <a href="#/horario">Mi horario</a>? Así el organizador no te pondrá tareas encima.')}</p>` : ''}
         </form>

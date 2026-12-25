@@ -5,7 +5,6 @@
 //  - Con pareja enlazada, la ficha (sin el idioma de la app) se comparte
 //    en el documento común (nosotros.js, mapa `fichas`).
 //  - El cumpleaños sale solo como fecha especial (nosotros.js).
-//  - La lengua materna decide qué aprende cada uno en las frases (frases.js).
 // =========================================================
 
 import { datos } from './store.js';

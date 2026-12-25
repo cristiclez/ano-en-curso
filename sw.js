@@ -6,7 +6,7 @@
 //  Si cambias la lista de ARCHIVOS, sube VERSION.
 // =========================================================
 
-const VERSION = 'v51';
+const VERSION = 'v52';
 const CACHE = `ano-en-curso-${VERSION}`;
 
 const ARCHIVOS = [
@@ -38,17 +38,6 @@ const ARCHIVOS = [
   'js/metas.js',
   'js/retos.js',
   'js/juegos-datos.js',
-  'js/frases.js',
-  'js/vocabulario.js',
-  'js/vocabulario-datos.js',
-  'js/practica.js',
-  'js/practica-vista.js',
-  'js/conversaciones-datos.js',
-  'js/teoria-griego.js',
-  'js/teoria-espanol.js',
-  'js/secciones/idiomas.js',
-  'js/frases-datos.js',
-  'js/examen.js',
   'js/anio.js',
   'js/notas.js',
   'js/listas.js',
@@ -56,7 +45,6 @@ const ARCHIVOS = [
   'js/rutinas.js',
   'js/foco.js',
   'js/buscar.js',
-  'js/repaso.js',
   'js/pelis-datos.js',
   'js/celebrar.js',
   'js/google.js',
@@ -65,8 +53,6 @@ const ARCHIVOS = [
   'js/avisos.js',
   'js/tarjeta-avisos.js',
   'js/perfil.js',
-  'js/frases-notas.js',
-  'js/frases-notas-el.js',
   'js/secciones/dinero.js',
   'js/areas.js',
   'js/calculos.js',

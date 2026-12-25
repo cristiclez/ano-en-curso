@@ -1,5 +1,5 @@
 // INICIO · el día de un vistazo: «Tu día» (citas, eventos, planes y tareas por horas, y las
-// atrasadas), hábitos de hoy, «Hoy toca» (juego y frase), notas y objetivos en marcha.
+// atrasadas), hábitos de hoy, «Hoy toca» (el juego), notas y objetivos en marcha.
 
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
@@ -7,7 +7,6 @@ import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas } from '../tar
 import { planDelDia } from '../horario.js';
 import { nombrePareja } from '../pareja.js';
 import { JUEGOS, juegoDelDia, partida, puntosDe } from '../juegos.js';
-import { miFraseDeHoy, textoDe, significadoDe, loQueAprendo } from '../frases.js';
 import { asegurarRepetidas } from '../repetidas.js';
 import { semanaARevisar, ANIMOS } from './revision.js';
 import { hoyISO, fechaLarga, saludo, diasEntre } from '../fechas.js';
@@ -18,7 +17,6 @@ import { t, tn } from '../i18n.js';
 import { anioPlan, objetivosDelPlan, puedeEmpezar } from '../anio.js';
 import { COLORES_NOTA, todasLasNotas, crearNota, cambiarNota, borrarNota } from '../notas.js';
 import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
-import { paraRepasar } from '../repaso.js';
 import { listasParaTachar } from '../metas.js';
 import { TONOS } from '../ui.js';
 import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
@@ -137,7 +135,7 @@ function avisoBingo(d) {
     </section>`;
 }
 
-// El juego de hoy y, con pareja, la frase del día.
+// El juego de hoy.
 function hoyToca(hoy) {
   const id = juegoDelDia(hoy);
   const j = JUEGOS[id];
@@ -148,31 +146,10 @@ function hoyToca(hoy) {
       <span class="toca__textos"><span class="toca__que">${t('Juego de hoy')}</span><strong>${j.nombre}</strong></span>
       <span class="toca__estado">${p.terminado ? `✓ ${tn(p.total, '{n} punto', '{n} puntos')}` : partida(hoy) ? t('A medias') : t('Jugar')} ${icono('flecha')}</span>
     </a>`;
-  let frase = '';
-  const f = hayNosotros() ? miFraseDeHoy() : null;
-  if (f?.f) {
-    const lengua = loQueAprendo();
-    frase = `
-      <a class="toca" href="#/idiomas">
-        <span class="toca__emoji" aria-hidden="true">${lengua === 'el' ? '🇬🇷' : '🇪🇸'}</span>
-        <span class="toca__textos"><span class="toca__que">${t('Tu frase de hoy')}</span><strong lang="${lengua}">${esc(textoDe(f.f, lengua))}</strong>
-          <small>${esc(significadoDe(f.f, lengua))}</small></span>
-        <span class="toca__estado">${f.sabida ? '✓' : ''} ${icono('flecha')}</span>
-      </a>`;
-  }
-  const fila = (emoji, que, texto, estado) => `
-      <a class="toca" href="#/idiomas">
-        <span class="toca__emoji" aria-hidden="true">${emoji}</span>
-        <span class="toca__textos"><span class="toca__que">${que}</span><strong>${texto}</strong></span>
-        <span class="toca__estado">${estado} ${icono('flecha')}</span>
-      </a>`;
-  let repasar = '';
-  const n = paraRepasar(hoy).length;
-  if (n) repasar = fila('🔁', t('Repaso de idiomas'), tn(n, '{n} por repasar', '{n} por repasar'), '');
   return `
     <section class="tarjeta" aria-labelledby="titulo-toca">
       <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
-      <div class="tocas">${juego}${frase}${repasar}</div>
+      <div class="tocas">${juego}</div>
     </section>`;
 }
 

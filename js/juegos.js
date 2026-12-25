@@ -6,8 +6,7 @@
 //
 //  Qué toca cada día (0 = lunes): ROTACION. Lunes lógica, martes acertijos,
 //  miércoles la respuesta menos común, jueves porcentajes, viernes la cuenta
-//  escondida (js/cuenta.js), sábado el corral (js/corral.js) y domingo el examen
-//  de las frases y palabras de la semana (js/examen.js; si son pocas, lógica).
+//  escondida (js/cuenta.js), sábado el corral (js/corral.js) y domingo lógica.
 //  Hasta el 20-12-2026 el domingo era de acertijos, y hasta el 21-12-2026 el
 //  viernes era de lógica y el sábado de la menos común (TRAMOS).
 //  Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
@@ -29,7 +28,7 @@
 //    porcentajes: porcentajes: [ { valor } × 5 ]
 //    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
 //    cerca: cerca: { vallas: [índice…], entregado, area }
-//    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] }
+//    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] } (ya no se juega)
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
 //    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego }
 //    validaciones['uid_AAAA-MM-DD_i'] = 'rara' | 'comun' | 'no'  (lo que la pareja decide de mis dudas)
@@ -48,7 +47,6 @@ import {
   retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
   PREGUNTAS_RARA, PUNTOS_RARA, PUNTOS_RARA_ANTES, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
-import { hayExamen, crearExamen, puntosExamen, examenTerminado } from './examen.js';
 import { cuentaDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
 import { pradoDelDia, puntosCorral } from './corral.js';
 
@@ -99,23 +97,20 @@ export const JUEGOS = {
   cerca: { emoji: '🐑', get nombre() { return t('El corral'); } },
   examen: { emoji: '🎓', get nombre() { return t('Examen de la semana'); } },
 };
-export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'cuenta', 'cerca', 'examen'];
+export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'cuenta', 'cerca', 'logica'];
 // Cómo ha ido cambiando la rotación (para seguir la cuenta de preguntas sin repetir).
 const TRAMOS = [
   { desde: '2026-11-30', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'] },
-  { desde: '2026-12-14', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'examen'] }, // primer examen: domingo 20-12-2026
+  { desde: '2026-12-14', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'logica'] }, // el domingo era el examen de Idiomas (quitado)
   { desde: '2026-12-21', rotacion: ROTACION }, // viernes la cuenta escondida y sábado el corral
 ];
 const rotacionDe = (iso) => [...TRAMOS].reverse().find((x) => iso >= x.desde)?.rotacion || TRAMOS[0].rotacion;
 
 // El juego de un día: el de la partida si ya se empezó (por si cambia la rotación), si no el que toca.
-// El examen necesita frases: sin pareja o sin frases esa semana, lógica.
 export function juegoDelDia(iso) {
   const ya = datos().juegos?.partidas?.[iso]?.juego;
   if (ya && JUEGOS[ya]) return ya;
-  const toca = rotacionDe(iso)[(desdeISO(iso).getDay() + 6) % 7];
-  if (toca === 'examen' && !hayExamen(iso)) return 'logica'; // (lógica no gasta preguntas de ningún banco)
-  return toca;
+  return rotacionDe(iso)[(desdeISO(iso).getDay() + 6) % 7];
 }
 
 // Las preguntas de los juegos de palabras de un día (cada uno en su idioma).
@@ -263,7 +258,6 @@ function partidaNueva(iso) {
   if (juego === 'acertijos') return { ...base, acertijos: [0, 1, 2].map(() => ({ intentos: [], pistas: 0 })) };
   if (juego === 'rara') return { ...base, rara: Array.from({ length: PREGUNTAS_RARA }, () => ({})) };
   if (juego === 'porcentajes') return { ...base, porcentajes: Array.from({ length: PREGUNTAS_PORCENTAJE }, () => ({})) };
-  if (juego === 'examen') return { ...base, examen: crearExamen(iso) };
   if (juego === 'cuenta') return { ...base, cuenta: { intentos: [], acertado: false } };
   if (juego === 'cerca') return { ...base, cerca: { vallas: [], entregado: false } };
   return {
@@ -315,8 +309,9 @@ export function puntosDe(p) {
     return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: p.porcentajes.every((x) => x.valor !== undefined) };
   }
   if (p.juego === 'examen') {
-    const partes = puntosExamen(p.examen);
-    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: examenTerminado(p.examen) };
+    // Ya no se juega: los hechos conservan sus puntos (10 por acierto).
+    const partes = (p.examen?.respuestas || []).map((r) => (r?.ok ? 10 : 0));
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: true };
   }
   if (p.juego === 'cuenta') {
     const total = puntosCuenta(p.cuenta, cuentaDelDia(p.fecha));

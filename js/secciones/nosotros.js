@@ -31,7 +31,6 @@ import {
   fichaPropia, textoOcupacion, nombreLenguaMaterna, edad,
 } from '../perfil.js';
 import { IDIOMAS_COMUNES, nombreIdiomaComun } from '../tarjeta-pareja.js';
-import { miFraseDeHoy, fijarFrasesDeHoy, textoDe, significadoDe, loQueAprendo } from '../frases.js';
 
 // Franja en la que se buscan huecos para estar juntos y se mide lo ocupado.
 const VENTANA = { inicio: 8 * 60, fin: 23 * 60 };
@@ -371,20 +370,6 @@ function htmlSobreNosotros() {
     </section>`;
 }
 
-// Las frases del día viven en la sección Idiomas; aquí solo queda el camino (y a donde llevan sus avisos).
-function htmlFrases() {
-  const lengua = loQueAprendo();
-  const d = miFraseDeHoy();
-  return `
-    <a class="toca toca--frases" href="#/idiomas">
-      <span class="toca__emoji" aria-hidden="true">💬</span>
-      <span class="toca__textos"><span class="toca__que">${t('Vuestras frases del día')}</span>${d
-        ? `<strong lang="${lengua}">${esc(textoDe(d.f, lengua))}</strong><small>${esc(significadoDe(d.f, lengua))}</small>`
-        : `<strong>${t('Hoy, repaso de la semana')}</strong>`}</span>
-      <span class="toca__estado">${icono('flecha')}</span>
-    </a>`;
-}
-
 function html() {
   if (!hayNosotros()) return htmlSinPareja();
   const p = estadoPareja();
@@ -398,7 +383,6 @@ function html() {
     ${htmlAviso()}
     ${htmlGestos()}
     ${htmlPropuestas()}
-    ${htmlFrases()}
     <div class="nosotros">
       <div class="nosotros__calendario">${htmlMes()}</div>
       <div class="nosotros__dia">${htmlDia()}</div>
@@ -433,13 +417,11 @@ export default {
     // Lo que llega de la nube se pinta al momento, salvo si estás escribiendo.
     const repintar = () => {
       if (!lienzo.isConnected) { dejar1(); dejar2(); return; }
-      fijarFrasesDeHoy();
       if (lienzo.contains(document.activeElement) && document.activeElement.matches('input:not([type="checkbox"]), textarea, select')) return;
       pintar();
     };
     const dejar1 = alCambiarNosotros(repintar);
     const dejar2 = alCambiarPareja(repintar);
-    fijarFrasesDeHoy();
 
     lienzo.addEventListener('click', async (e) => {
       const b = (sel) => e.target.closest(sel);
