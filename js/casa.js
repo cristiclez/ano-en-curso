@@ -1,55 +1,77 @@
-// LA CASA · una habitación de cubitos que se decora con muebles (js/muebles.js) comprados con monedas (js/monedas.js).
-// Un mueble puesto: { t: tipo, x, y, g: cuartos de vuelta, c: índice de color, por?: uid, creado }. Con pareja, en el mapa
-// `casa` del documento común (y acuerdos.casaEstilo); sin ella, en datos().juegos.casa = { muebles: { id }, estilo }.
+// LA CASA · habitaciones de cubitos (HABITACIONES; el salón es gratis, las demás se abren con monedas) que se decoran con muebles (js/muebles.js) comprados con monedas (js/monedas.js).
+// Un mueble puesto: { t: tipo, h: habitación (sin h = salón), x, y, g: cuartos de vuelta, c: color (colorDe, js/muebles.js), por?: uid, creado }.
+// Con pareja, en el mapa `casa` del documento común (y acuerdos.casaEstilo, el del salón, y acuerdos.casaHab_<id>, el de las demás);
+// sin ella, en datos().juegos.casa = { muebles: { id }, estilo, habitaciones: { id: { pared, suelo, papel, creado } } }.
 // Lo gastado es la suma de lo que hay puesto: al devolver un mueble vuelven todas sus monedas.
 // Paredes: la g dice en cuál cuelga (0: y = 0 · 1: x = N · 2: y = N · 3: x = 0). Solo se dibujan las dos del fondo.
 
 import { datos, cambiar, nuevoId } from './store.js';
 import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
-import { MUEBLES, COLORES_MUEBLE } from './muebles.js';
+import { MUEBLES, colorDe, colorValido, ES_COLOR } from './muebles.js';
 import { monigoteEn, alLado, miMonigote, suMonigote } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { gastadoEnCiudad } from './ciudad.js';
 import { misMonedas, susMonedas, REGALO } from './monedas.js';
-import { hayNosotros, casaComun, guardarMuebleComun, guardarEstiloComun, yoSoy } from './nosotros.js';
+import { hayNosotros, casaComun, guardarMuebleComun, guardarEstiloComun, guardarHabitacionComun, yoSoy } from './nosotros.js';
 
 export const N = 8;
 const ALTO = 3.7;
 const A = 26;
 const TAM = 0.34; // un cubito del monigote (más pequeño si casi no hay sitio)
-export const MAX_MUEBLES = 45;
+export const MAX_MUEBLES = 45; // por habitación
 
-export const PAREDES = { crema: '#F3E6D0', rosa: '#F0CBD3', azul: '#C5DDE8', verde: '#CFDDB8', lila: '#DCD0E4', melocoton: '#F5D3BC', granate: '#9A4A5A', noche: '#4A5578' };
-export const SUELOS = { madera: ['#C99A6B', '#BD8D5E'], clara: ['#E6CFA8', '#DDC398'], baldosa: ['#F1EDE6', '#C9D8DC'], ajedrez: ['#F1EDE6', '#6B6268'], moqueta: ['#D9A5AF', '#D9A5AF'], cesped: ['#9CC777', '#92BD6D'] };
+export const HABITACIONES = {
+  salon: { nombre: 'Salón', icono: '🛋', precio: 0, pared: 'crema', suelo: 'madera' },
+  dormitorio: { nombre: 'Dormitorio', icono: '🛏', precio: 20, pared: 'lila', suelo: 'clara' },
+  cocina: { nombre: 'Cocina', icono: '🍳', precio: 20, pared: 'melocoton', suelo: 'ajedrez' },
+  bano: { nombre: 'Baño', icono: '🛁', precio: 15, pared: 'azul', suelo: 'baldosa' },
+  estudio: { nombre: 'Taller', icono: '🎨', precio: 25, pared: 'verde', suelo: 'madera' },
+  jardin: { nombre: 'Jardín', icono: '🌳', precio: 30, fuera: true, pared: 'crema', suelo: 'cesped' }, // sin paredes, con valla
+};
+
+export const PAREDES = { crema: '#F3E6D0', rosa: '#F0CBD3', azul: '#C5DDE8', verde: '#CFDDB8', lila: '#DCD0E4', melocoton: '#F5D3BC', granate: '#9A4A5A', noche: '#4A5578', blanca: '#F7F4EE', menta: '#BFE0D2', mostaza: '#DDB24C', terracota: '#C97B5D' };
+export const PAPELES = ['liso', 'rayas', 'lunares', 'flores', 'zocalo', 'azulejos', 'ladrillo'];
+export const SUELOS = { madera: ['#C99A6B', '#BD8D5E'], clara: ['#E6CFA8', '#DDC398'], baldosa: ['#F1EDE6', '#C9D8DC'], ajedrez: ['#F1EDE6', '#6B6268'], moqueta: ['#D9A5AF', '#D9A5AF'], cesped: ['#9CC777', '#92BD6D'], oscura: ['#8A5F42', '#7D543A'], hidraulico: ['#5C93B8', '#F1EDE6'], barro: ['#C97F5F', '#BD7354'], piedra: ['#C9C3B8', '#BDB6AA'] };
 
 // ---------- Datos ----------
 
 const guardada = () => (hayNosotros() ? casaComun() : datos().juegos?.casa) || {};
-// [{ id, t, x, y, g, c }] solo con valores conocidos, siempre en el mismo orden
-export function muebles() {
+// [{ id, t, h, x, y, g, c }] solo con valores conocidos, siempre en el mismo orden (de una habitación, o de todas)
+export function muebles(hab = '') {
   return Object.entries(guardada().muebles || {})
     .filter(([, m]) => m && Object.hasOwn(MUEBLES, m.t) && Number.isFinite(m.x) && Number.isFinite(m.y))
-    .map(([id, m]) => ({ id, t: m.t, x: m.x, y: m.y, g: (Number(m.g) || 0) % 4, c: Math.min(COLORES_MUEBLE.length - 1, Math.max(0, Number(m.c) || 0)), por: m.por || '', creado: Number(m.creado) || 0 }))
+    .map(([id, m]) => ({ id, t: m.t, x: m.x, y: m.y, g: (Number(m.g) || 0) % 4, c: colorValido(m.c), h: Object.hasOwn(HABITACIONES, m.h) ? m.h : 'salon', por: m.por || '', creado: Number(m.creado) || 0 }))
+    .filter((m) => !hab || m.h === hab)
     .sort((a, b) => a.creado - b.creado || a.id.localeCompare(b.id));
 }
-export function estilo() {
-  const e = guardada().estilo || {};
-  return { pared: Object.hasOwn(PAREDES, e.pared) ? e.pared : 'crema', suelo: Object.hasOwn(SUELOS, e.suelo) ? e.suelo : 'madera' };
+export const abierta = (hab) => hab === 'salon' || Boolean(guardada().habitaciones?.[hab]);
+// pared: una de PAREDES o '#rrggbb'
+export function estilo(hab = 'salon') {
+  const e = (hab === 'salon' ? guardada().estilo : guardada().habitaciones?.[hab]) || {}; const h = HABITACIONES[hab];
+  return { pared: Object.hasOwn(PAREDES, e.pared) || ES_COLOR.test(e.pared) ? e.pared : h.pared, suelo: Object.hasOwn(SUELOS, e.suelo) ? e.suelo : h.suelo, papel: PAPELES.includes(e.papel) ? e.papel : 'liso' };
 }
+export const colorPared = (p) => PAREDES[p] || p;
 function enMiCasa(fn) {
-  cambiar((d) => { d.juegos ||= {}; const casa = (d.juegos.casa ||= {}); casa.muebles ||= {}; casa.estilo ||= {}; fn(casa); });
+  cambiar((d) => { d.juegos ||= {}; const casa = (d.juegos.casa ||= {}); casa.muebles ||= {}; casa.estilo ||= {}; casa.habitaciones ||= {}; fn(casa); });
   return Promise.resolve(null);
 }
 export function guardarMueble(m) {
-  const { id = nuevoId(), t, x, y, g, c = 0 } = m;
-  const valor = { t, x, y, g, c, creado: m.creado || Date.now(), ...(hayNosotros() ? { por: m.por || yoSoy() } : {}) };
+  const { id = nuevoId(), t, h = 'salon', x, y, g, c = 0 } = m;
+  const valor = { t, h, x, y, g, c, creado: m.creado || Date.now(), ...(hayNosotros() ? { por: m.por || yoSoy() } : {}) };
   return hayNosotros() ? guardarMuebleComun(id, valor) : enMiCasa((casa) => { casa.muebles[id] = valor; });
 }
 export const quitarMueble = (id) => (hayNosotros() ? guardarMuebleComun(id, null) : enMiCasa((casa) => { delete casa.muebles[id]; }));
-export const guardarEstilo = (clave, valor) => (hayNosotros() ? guardarEstiloComun({ ...estilo(), [clave]: valor }) : enMiCasa((casa) => { casa.estilo[clave] = valor; }));
+const guardarHabitacion = (hab, valor) => (hayNosotros() ? guardarHabitacionComun(hab, valor) : enMiCasa((casa) => { casa.habitaciones[hab] = valor; }));
+export function guardarEstilo(hab, clave, valor) {
+  const nuevo = { ...estilo(hab), [clave]: valor };
+  if (hab !== 'salon') return guardarHabitacion(hab, { ...nuevo, creado: guardada().habitaciones?.[hab]?.creado || Date.now() });
+  return hayNosotros() ? guardarEstiloComun(nuevo) : enMiCasa((casa) => { casa.estilo = nuevo; });
+}
+export const abrirHabitacion = (hab) => guardarHabitacion(hab, { ...estilo(hab), creado: Date.now() });
 
-export const gastadas = () => muebles().reduce((s, m) => s + MUEBLES[m.t].precio, 0);
+export const gastadas = () => muebles().reduce((s, m) => s + MUEBLES[m.t].precio, 0)
+  + Object.keys(HABITACIONES).reduce((s, h) => s + (abierta(h) ? HABITACIONES[h].precio : 0), 0);
 // Las monedas son las mismas para los muebles y para la ciudad (js/ciudad.js).
 export const saldo = () => Math.max(0, REGALO + misMonedas() + susMonedas() - gastadas() - gastadoEnCiudad());
 
@@ -89,13 +111,14 @@ export function colocarDondeQuepa(m, demas, giro = 0) {
 }
 
 // El punto de la casa bajo el dedo: { x, y } en el suelo, { pared: { g, a } } en una pared, o null.
-export function puntoEnCasa(svg, clientX, clientY) {
+export function puntoEnCasa(svg, clientX, clientY, hab = 'salon') {
   const matriz = svg.getScreenCTM()?.inverse();
   if (!matriz) return null;
   const p = new DOMPoint(clientX, clientY).matrixTransform(matriz);
   const e = escena({ A, giro: Number(svg.dataset.giro) || 0, centro: [N / 2, N / 2] });
   const [x, y] = e.enSuelo(p.x, p.y, 0);
   if (x >= 0 && x <= N && y >= 0 && y <= N) return { x, y };
+  if (HABITACIONES[hab].fuera) return null;
   for (const g of [e.mira[1] >= 0 ? 0 : 2, e.mira[0] >= 0 ? 3 : 1]) {
     const en = (a, z) => (g === 0 ? e.P(a, 0, z) : g === 2 ? e.P(a, N, z) : g === 3 ? e.P(0, a, z) : e.P(N, a, z));
     const o = en(0, 0); const u = en(1, 0).map((v, i) => v - o[i]); const v = en(0, 1).map((q, i) => q - o[i]);
@@ -115,7 +138,7 @@ export const alternarLuzCasa = (id) => { if (!tocadas.delete(id)) tocadas.add(id
 const enciende = (m, noche) => MUEBLES[m.t].toca === 'luz' && noche !== tocadas.has(m.id);
 
 export const piezasMueble = (m, { luz = false, noche = false } = {}) => girarPiezas(
-  MUEBLES[m.t].piezas({ c: COLORES_MUEBLE[m.c || 0], luz, noche }).map((b) => ({ ...b, marcas: b.marcas || [] })), MUEBLES[m.t], m, MUEBLES[m.t].z || 0,
+  MUEBLES[m.t].piezas({ c: colorDe(m.c || 0), luz, noche }).map((b) => ({ ...b, marcas: b.marcas || [] })), MUEBLES[m.t], m, MUEBLES[m.t].z || 0,
 );
 
 // Dónde se ponen los monigotes: [{ x, y, tam }]. Juntos, en el hueco libre más cercano a la parte de delante del centro;
@@ -141,9 +164,27 @@ function sitiosLibres(lista, cuantos, lado) {
   return puestos.map(([x, y]) => ({ x: x + 0.7, y: y + 0.4, tam: 0.26 }));
 }
 
-export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false } = {}) {
-  const lista = muebles();
-  const { pared, suelo } = estilo();
+// El papel de la pared: marcas sobre la cara que se ve (u, a lo largo; v, de abajo arriba).
+function dibujoPared(papel, c, cara) {
+  const o = []; const m = (u0, u1, v0, v1, fill) => o.push({ cara, u0, u1, v0, v1, fill });
+  const [clara, oscura] = [sombra(c, 1.1), sombra(c, 0.9)];
+  if (papel === 'rayas') for (let i = 0; i < 12; i += 1) m(i / 12, (i + 0.5) / 12, 0, 1, clara);
+  if (papel === 'lunares') for (let j = 0; j < 5; j += 1) for (let i = 0; i < 10; i += 1) m((i + 0.3 + (j % 2) * 0.5) / 10.6, (i + 0.55 + (j % 2) * 0.5) / 10.6, 0.14 + j * 0.18, 0.2 + j * 0.18, clara);
+  if (papel === 'flores') for (let j = 0; j < 4; j += 1) for (let i = 0; i < 7; i += 1) {
+    const u = (i + 0.35 + (j % 2) * 0.45) / 7.6; const v = 0.2 + j * 0.22; const [a, b] = [0.012, 0.026];
+    m(u - a, u, v, v + b, '#D9707F'); m(u + a, u + 2 * a, v, v + b, '#D9707F'); m(u, u + a, v + b, v + 2 * b, '#D9707F'); m(u, u + a, v - 2 * b, v, '#6BA053'); m(u, u + a, v, v + b, '#F7E4A3');
+  }
+  if (papel === 'zocalo') { m(0, 1, 0, 0.36, '#F7F3EE'); for (let i = 1; i < 16; i += 1) m(i / 16 - 0.002, i / 16 + 0.002, 0.07, 0.34, '#D5CBBD'); m(0, 1, 0.34, 0.37, '#E3DACD'); }
+  if (papel === 'azulejos') { m(0, 1, 0, 0.55, '#EEF3F4'); for (let i = 1; i < 16; i += 1) m(i / 16 - 0.0015, i / 16 + 0.0015, 0.07, 0.55, '#BCCBD0'); for (let j = 1; j < 5; j += 1) m(0, 1, j * 0.11, j * 0.11 + 0.005, '#BCCBD0'); m(0, 1, 0.52, 0.56, oscura); }
+  if (papel === 'ladrillo') for (let j = 0; j < 9; j += 1) for (let i = -1; i < 7; i += 1) { const u = (i + (j % 2) * 0.5) / 7; if (u + 0.13 > 0 && u < 1) m(Math.max(0, u), Math.min(1, u + 0.13), 0.085 + j * 0.102, 0.17 + j * 0.102, (i + j) % 3 ? clara : oscura); }
+  return o;
+}
+
+export function casaSVG({ hab = 'salon', giro = 0, elegido = '', etiqueta = '', girando = false } = {}) {
+  const lista = muebles(hab);
+  const { pared, suelo, papel } = estilo(hab);
+  const { fuera } = HABITACIONES[hab];
+  const alto = fuera ? 2.7 : ALTO;
   const noche = esDeNoche('auto');
   const e = escena({ A, giro, centro: [N / 2, N / 2] });
   const { P, mira } = e;
@@ -151,21 +192,29 @@ export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false
   const G = 0.18;
 
   // Suelo
-  let fondo = e.pintar(caja(0, 0, -0.35, N, N, 0.35, '#A8825C'));
+  let fondo = e.pintar(caja(0, 0, -0.35, N, N, 0.35, fuera ? '#8A6B4F' : '#A8825C'));
   const [c1, c2] = SUELOS[suelo];
-  if (suelo === 'madera' || suelo === 'clara') for (let i = 0; i < N * 2; i += 1) fondo += plano(0, i / 2, N, 0.5, 0, i % 2 ? c1 : c2);
+  if (['madera', 'clara', 'oscura'].includes(suelo)) for (let i = 0; i < N * 2; i += 1) fondo += plano(0, i / 2, N, 0.5, 0, i % 2 ? c1 : c2);
   else if (c1 === c2) fondo += plano(0, 0, N, N, 0, c1);
   else for (let i = 0; i < N; i += 1) for (let j = 0; j < N; j += 1) fondo += plano(i, j, 1, 1, 0, (i + j) % 2 ? c1 : c2);
 
   // Las dos paredes del fondo, con su rodapié
-  const cp = PAREDES[pared];
+  const cp = colorPared(pared);
   const visibles = [mira[1] >= 0 ? 0 : 2, mira[0] >= 0 ? 3 : 1];
   const muro = {
     0: caja(-G, -G, 0, N + 2 * G, G, ALTO, cp), 2: caja(-G, N, 0, N + 2 * G, G, ALTO, cp),
     3: caja(-G, 0, 0, G, N, ALTO, cp), 1: caja(N, 0, 0, G, N, ALTO, cp),
   };
   const CARA = { 0: 'f', 1: 'i', 2: 't', 3: 'd' };
-  fondo += e.ordenar(visibles.map((g) => { muro[g].marcas = [{ cara: CARA[g], u0: 0, u1: 1, v0: 0, v1: 0.07, fill: sombra(cp, 1.08) }]; return muro[g]; })).map(e.pintar).join('');
+  if (!fuera) fondo += e.ordenar(visibles.map((g) => { muro[g].marcas = [...dibujoPared(papel, cp, CARA[g]), { cara: CARA[g], u0: 0, u1: 1, v0: 0, v1: 0.07, fill: sombra(cp, 1.08) }]; return muro[g]; })).map(e.pintar).join('');
+  else {
+    // El jardín: una valla blanca al fondo.
+    const valla = visibles.flatMap((g) => {
+      const largo = (a, z, w, h) => (g % 2 ? caja(g === 1 ? N : -0.1, a, z, 0.1, w, h, '#F7F3EE') : caja(a, g === 2 ? N : -0.1, z, w, 0.1, h, '#F7F3EE'));
+      return [...Array.from({ length: 16 }, (_, i) => largo(i * 0.5 + 0.1, 0, 0.28, i % 2 ? 0.95 : 1.05))];
+    });
+    fondo += e.ordenar(valla).map(e.pintar).join('');
+  }
 
   const pinta = (x) => `<g data-cosa="${x.clave}">${e.ordenar(x.cajas).map(e.pintar).join('')}</g>`;
   const cosa = (m) => { const cajas = piezasMueble(m, { luz: enciende(m, noche), noche }); return { ...envolver(cajas), cajas, clave: `${m.t}:${m.id}` }; };
@@ -202,7 +251,7 @@ export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false
   });
 
   const cy = (N * A) / 2;
-  return `<svg data-giro="${giro.toFixed(4)}" class="casa" viewBox="${-N * A - 10} ${(cy - (N * A) / 2 - ALTO * A - 12).toFixed(0)} ${2 * N * A + 20} ${(N * A + ALTO * A + 32).toFixed(0)}" role="img" aria-label="${etiqueta}">
+  return `<svg data-giro="${giro.toFixed(4)}" class="casa" viewBox="${-N * A - 10} ${(cy - (N * A) / 2 - alto * A - 12).toFixed(0)} ${2 * N * A + 20} ${(N * A + alto * A + 32).toFixed(0)}" role="img" aria-label="${etiqueta}">
     <defs><radialGradient id="casa-luz"><stop offset="0" stop-color="#FFD979" stop-opacity=".5"/><stop offset="1" stop-color="#FFD979" stop-opacity="0"/></radialGradient></defs>
     <g stroke="rgba(40,20,25,.12)" stroke-width=".6" stroke-linejoin="round">${fondo}${enPared ? cerco : ''}${de('pared').filter((m) => visibles.includes(m.g)).map(cosa).map(pinta).join('')}${de('alfombra').map(cosa).map(pinta).join('')}${enPared ? '' : cerco}${e.ordenar([...de('suelo').map(cosa), ...gente]).map(pinta).join('')}</g>${brillo}</svg>`;
 }

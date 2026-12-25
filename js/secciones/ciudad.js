@@ -9,8 +9,8 @@ import { hayNosotros, alCambiarNosotros } from '../nosotros.js';
 import { conectarGiro, VUELTA } from '../cubos.js';
 import { sinMovimiento } from '../monigote.js';
 import { cosaCerca, mover, soltar, lluvia } from '../rio-vivo.js';
-import { COLORES_MUEBLE } from '../muebles.js';
-import { EDIFICIOS, GRUPOS_CIUDAD } from '../edificios.js';
+import { paleta } from '../paleta.js';
+import { EDIFICIOS, GRUPOS_CIUDAD, colorCiudad, admiteColor } from '../edificios.js';
 import { misMonedas, susMonedas, REGALO } from '../monedas.js';
 import { saldo } from '../casa.js';
 import {
@@ -28,7 +28,8 @@ let pasos = [];        // para deshacer: [[{ id, antes, ahora }]]
 let aviso = null;      // { tipo: 'error' | 'ok', texto }
 
 const sePinta = (tipo) => { const x = EDIFICIOS[tipo]; return x.capa === 'base' || (x.grupo === 'detalles' && x.precio <= 5); };
-const nueva = (tipo) => ({ t: tipo, g: 0, c: EDIFICIOS[tipo].c || 0, n: 1 });
+const nueva = (tipo) => ({ t: tipo, g: 0, c: EDIFICIOS[tipo].c || 0, n: 1, v: 0 });
+const CAMBIOS = ['x', 'y', 'g', 'c', 'n', 'v'];
 const moneda = (n) => `<span class="moneda" aria-hidden="true"></span>${n}`;
 const nombreDe = (tipo) => t(EDIFICIOS[tipo].nombre);
 const nombreGrupo = () => ({
@@ -57,11 +58,12 @@ function htmlBoceto(tengo) {
   const caro = coste > tengo;
   return `
     <p class="obra__guia ${no || caro ? 'obra__guia--no' : ''}" role="status">${no ? MOTIVOS()[no] : caro ? t('No hay monedas suficientes.') : t('{x}: arrástralo o toca otra casilla para moverlo.', { x: nombreDe(boceto.t) })}</p>
+    ${admiteColor(boceto.t) ? paleta('color', colorCiudad(boceto), def.tinte || '') : ''}
     <div class="obra__botones">
       ${boceto.id === 'hogar' ? `<a class="boton-mini" href="#/casa">🚪 ${t('Entrar en casa')}</a>` : ''}
       ${def.plantas && boceto.n < def.plantas ? `<button type="button" class="boton-mini" data-subir ${coste + def.mejora > tengo ? 'disabled' : ''}>⬆ ${t('Una planta más')} ${moneda(def.mejora)}</button>` : ''}
       ${def.capa === 'base' ? '' : `<button type="button" class="boton-mini" data-girar-cosa>↻ ${t('Girar')}</button>`}
-      ${def.color ? `<button type="button" class="boton-mini" data-color-cosa><span class="muestra" style="background:${COLORES_MUEBLE[(boceto.c + 1) % COLORES_MUEBLE.length]}"></span>${t('Otro color')}</button>` : ''}
+      ${def.formas ? `<button type="button" class="boton-mini" data-forma>◆ ${t('Otra forma')} ${boceto.v + 1}/${def.formas}</button>` : ''}
       ${boceto.id && boceto.id !== 'hogar' ? `<button type="button" class="boton-mini" data-devolver>🗑 ${t('Quitar')} +${moneda(valorDe(cosas().find((x) => x.id === boceto.id) || boceto))}</button>` : ''}
     </div>
     <div class="obra__decidir">
@@ -217,7 +219,7 @@ export default {
       const cambios = pasos.pop();
       if (!cambios) { pintar(); return; }
       const lista = cosas();
-      const igual = (a, b) => (!a && !b) || (a && b && ['t', 'x', 'y', 'g', 'c', 'n'].every((k) => a[k] === b[k]));
+      const igual = (a, b) => (!a && !b) || (a && b && ['t', ...CAMBIOS].every((k) => a[k] === b[k]));
       const resto = lista.filter((x) => !cambios.some((c) => c.id === x.id));
       const coste = cambios.reduce((s, c) => s + (c.antes ? valorDe(c.antes) : 0) - (c.ahora ? valorDe(c.ahora) : 0), 0);
       // Puede que la otra persona haya tocado lo mismo, o que ese sitio ya no esté libre.
@@ -243,7 +245,7 @@ export default {
         if (typeof r === 'string') { if (!trazo.puestas.length && !lista.some((c) => c.t === pincel && c.x === x && c.y === y)) trazo.motivo = MOTIVOS()[r]; }
         else if (lista.length >= MAX_COSAS_CIUDAD) trazo.motivo = t('Ya no cabe nada más: quita algo primero.');
         else if ((trazo.puestas.length + 1) * EDIFICIOS[pincel].precio > trazo.tengo) trazo.motivo = t('No hay monedas suficientes.');
-        else trazo.puestas.push({ ...r, id: nuevoId(), creado: Date.now() + trazo.puestas.length });
+        else trazo.puestas.push({ ...r, v: Math.floor(Math.random() * (EDIFICIOS[pincel].formas || 1)), id: nuevoId(), creado: Date.now() + trazo.puestas.length });
         const [fx, fy] = [hasta[0] - x, hasta[1] - y];
         if (!fx && !fy) break;
         if (Math.abs(fx) >= Math.abs(fy)) x += Math.sign(fx); else y += Math.sign(fy);
@@ -332,7 +334,7 @@ export default {
         const punto = puntoEnCiudad(svg(), x, y);
         const deNadie = (k) => !/^(yo|pareja|vecino):/.test(k);
         const real = boceto?.id && lista.find((c) => c.id === boceto.id);
-        const sinTocar = real && ['x', 'y', 'g', 'c', 'n'].every((k) => real[k] === boceto[k]);
+        const sinTocar = real && CAMBIOS.every((k) => real[k] === boceto[k]);
         if (!boceto || sinTocar) {
           // Sin nada a medias: se elige lo que se ha tocado.
           const id = (boceto ? document.elementFromPoint(x, y)?.closest?.('[data-cosa]') : cosaCerca(svg(), x, y, deNadie))?.dataset.cosa.split(':')[1];
@@ -427,7 +429,7 @@ export default {
         const antes = boceto.id ? lista.find((x) => x.id === boceto.id) || null : null;
         if (estorbo(boceto, lista) || costeBoceto() > saldo()) { pintarObra(); return; }
         const ahora = { ...boceto, id: boceto.id || nuevoId(), creado: boceto.creado || (boceto.id ? 0 : Date.now()) };
-        const cambia = !antes || ['x', 'y', 'g', 'c', 'n'].some((k) => antes[k] !== ahora[k]);
+        const cambia = !antes || CAMBIOS.some((k) => antes[k] !== ahora[k]);
         soltarTodo();
         construir(cambia ? [{ id: ahora.id, antes, ahora }] : [], `[data-grupo="${grupo}"]`);
       } else if (boceto && b('[data-devolver]')) {
@@ -435,10 +437,11 @@ export default {
         soltarTodo();
         construir(antes ? [{ id: antes.id, antes, ahora: null }] : [], '[data-deshacer]');
       } else if (boceto) {
-        const foco = ['[data-subir]', '[data-girar-cosa]', '[data-color-cosa]'].find((s) => b(s));
+        const foco = ['[data-subir]', '[data-girar-cosa]', '[data-forma]', '[data-color]'].find((s) => b(s));
         if (!foco) return;
+        if (foco === '[data-color]') { const { color } = b(foco).dataset; pintarColor(color === '0' ? 0 : color, `[data-color="${color}"]`); return; }
         if (foco === '[data-subir]') boceto = { ...boceto, n: Math.min(EDIFICIOS[boceto.t].plantas, boceto.n + 1) };
-        else if (foco === '[data-color-cosa]') boceto = { ...boceto, c: (boceto.c + 1) % COLORES_MUEBLE.length };
+        else if (foco === '[data-forma]') boceto = { ...boceto, v: (boceto.v + 1) % EDIFICIOS[boceto.t].formas };
         else {
           // Si girado no cabe de una forma, se prueba la siguiente.
           const giros = [1, 2, 3].map((n) => encajar({ ...boceto, g: (boceto.g + n) % 4 }, centroDe(boceto)));
@@ -447,6 +450,8 @@ export default {
         aviso = null; pintarCapas(); pintarObra(foco);
       }
     });
+    function pintarColor(c, foco) { boceto = { ...boceto, c }; aviso = null; pintarBoceto(); pintarObra(foco); }
+    lienzo.addEventListener('change', (e) => { if (boceto && e.target.matches('[data-color-libre]')) pintarColor(e.target.value, '[data-color-libre]'); });
     // Con el teclado: las flechas mueven el boceto y Esc lo cancela.
     lienzo.addEventListener('keydown', (e) => {
       const FLECHAS = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 };

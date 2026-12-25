@@ -236,7 +236,12 @@ export const gestoVisto = (uid) => Number(actual().acuerdos[`gestos_${uid}`]) ||
 export const marcarGestoVisto = (creado) => escribir('acuerdos', `gestos_${yoSoy()}`, creado);
 
 // La casa de los dos (js/casa.js): cada mueble es una entrada, para que no se pisen. Y lo que ha ganado cada uno.
-export const casaComun = () => ({ muebles: actual().casa, estilo: actual().acuerdos.casaEstilo || {} });
+// Cada habitación abierta va en su propia entrada: acuerdos.casaHab_<id>.
+export const casaComun = () => ({
+  muebles: actual().casa, estilo: actual().acuerdos.casaEstilo || {},
+  habitaciones: Object.fromEntries(Object.entries(actual().acuerdos).filter(([k]) => k.startsWith('casaHab_')).map(([k, v]) => [k.slice(8), v])),
+});
+export const guardarHabitacionComun = (id, valor) => escribir('acuerdos', `casaHab_${id}`, valor);
 export const guardarMuebleComun = (id, mueble) => escribir('casa', id, mueble);
 export const guardarEstiloComun = (estilo) => escribir('acuerdos', 'casaEstilo', estilo);
 // La ciudad de los dos (js/ciudad.js): cada cosa construida, una entrada; el terreno, en los acuerdos.

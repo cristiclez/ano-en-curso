@@ -2880,6 +2880,13 @@ button.toca { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .obra__tira::-webkit-scrollbar { display: none; }
 @media (hover: hover) { .obra__tira { scrollbar-width: thin; padding-bottom: 6px; } .obra__tira::-webkit-scrollbar { display: initial; } }
 .obra__tira > * { flex: none; }
+.habitaciones { margin: 0 0 8px; }
+.obra__estilo { display: grid; gap: 4px; }
+.obra__estilo .monigote-opcion { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.obra__estilo .obra__tira { align-items: center; }
+.tira-colores { display: flex; gap: 8px; overflow-x: auto; padding: 4px; scrollbar-width: none; }
+.tira-colores > * { flex: none; }
+.obra select.boton-mini { max-width: 150px; }
 .obra__tira .cosa { width: 90px; align-content: space-between; }
 @media (max-width: 860px) {
   .tarjeta--obra { scroll-margin-top: 66px; }

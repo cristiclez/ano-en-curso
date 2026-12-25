@@ -1,5 +1,5 @@
 // LA MINI CIUDAD · un terreno de casillas que crece y en el que se construye con monedas (js/edificios.js, js/monedas.js).
-// Una cosa puesta: { t: tipo, x, y (casillas), g: cuartos de vuelta, c: índice de color, n: plantas, por?: uid, creado }.
+// Una cosa puesta: { t: tipo, x, y (casillas), g: cuartos de vuelta, c: color, n: plantas, v: forma, por?: uid, creado }.
 // Con pareja, en el mapa `ciudad` del documento común (y acuerdos.ciudadTerreno); sin ella, en datos().juegos.ciudad = { cosas, terreno }.
 // «hogar» es vuestra casa: está aunque no se haya guardado nada, y al tocarla se entra (js/casa.js).
 // Lo gastado es la suma de lo que hay puesto, las plantas y el terreno; al quitar algo vuelven sus monedas.
@@ -7,8 +7,8 @@
 import { datos, cambiar, nuevoId } from './store.js';
 import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
-import { COLORES_MUEBLE } from './muebles.js';
-import { EDIFICIOS } from './edificios.js';
+import { colorValido } from './muebles.js';
+import { EDIFICIOS, colorCiudad } from './edificios.js';
 import { monigoteEn, alLado, miMonigote, suMonigote, temporadaDe } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { azar } from './azar.js';
@@ -38,9 +38,9 @@ export const lado = () => TERRENOS[nivelTerreno()].lado;
 export function cosas() {
   const lista = Object.entries(guardada().cosas || {})
     .filter(([id, x]) => x && Object.hasOwn(EDIFICIOS, x.t) && (x.t === 'hogar') === (id === 'hogar') && Number.isFinite(x.x) && Number.isFinite(x.y))
-    .map(([id, x]) => ({ id, t: x.t, x: entero(x.x, 99), y: entero(x.y, 99), g: entero(x.g, 3), c: entero(x.c, COLORES_MUEBLE.length - 1), n: Math.max(1, entero(x.n, EDIFICIOS[x.t].plantas || 1)), por: x.por || '', creado: Number(x.creado) || 0 }))
+    .map(([id, x]) => ({ id, t: x.t, x: entero(x.x, 99), y: entero(x.y, 99), g: entero(x.g, 3), c: colorValido(x.c), v: entero(x.v, (EDIFICIOS[x.t].formas || 1) - 1), n: Math.max(1, entero(x.n, EDIFICIOS[x.t].plantas || 1)), por: x.por || '', creado: Number(x.creado) || 0 }))
     .sort((a, b) => a.creado - b.creado || a.id.localeCompare(b.id));
-  return lista.some((x) => x.id === 'hogar') ? lista : [{ id: 'hogar', t: 'hogar', x: 2, y: 2, g: 0, c: 0, n: 1, por: '', creado: 0 }, ...lista];
+  return lista.some((x) => x.id === 'hogar') ? lista : [{ id: 'hogar', t: 'hogar', x: 2, y: 2, g: 0, c: 0, n: 1, v: 0, por: '', creado: 0 }, ...lista];
 }
 
 function enLaMia(fn) {
@@ -48,8 +48,8 @@ function enLaMia(fn) {
   return Promise.resolve(null);
 }
 export function guardarCosa(x) {
-  const { id = nuevoId(), t, g = 0, c = 0, n = 1 } = x;
-  const valor = { t, x: x.x, y: x.y, g, c, n, creado: x.creado || Date.now(), ...(hayNosotros() ? { por: x.por || yoSoy() } : {}) };
+  const { id = nuevoId(), t, g = 0, c = 0, n = 1, v = 0 } = x;
+  const valor = { t, x: x.x, y: x.y, g, c, n, v, creado: x.creado || Date.now(), ...(hayNosotros() ? { por: x.por || yoSoy() } : {}) };
   return hayNosotros() ? guardarEnCiudadComun(id, valor) : enLaMia((ciudad) => { ciudad.cosas[id] = valor; });
 }
 // Varios cambios de una vez: [{ id, ahora: la cosa, o null para quitarla }].
@@ -57,8 +57,8 @@ export function guardarVarias(cambios) {
   if (hayNosotros()) return Promise.all(cambios.map(({ id, ahora }) => (ahora ? guardarCosa({ ...ahora, id }) : quitarCosa(id)))).then((r) => r.find(Boolean) || null);
   return enLaMia((ciudad) => cambios.forEach(({ id, ahora }) => {
     if (!ahora) { delete ciudad.cosas[id]; return; }
-    const { t, x, y, g = 0, c = 0, n = 1, creado } = ahora;
-    ciudad.cosas[id] = { t, x, y, g, c, n, creado: creado || Date.now() };
+    const { t, x, y, g = 0, c = 0, n = 1, v = 0, creado } = ahora;
+    ciudad.cosas[id] = { t, x, y, g, c, n, v, creado: creado || Date.now() };
   }));
 }
 export const quitarCosa = (id) => (hayNosotros() ? guardarEnCiudadComun(id, null) : enLaMia((ciudad) => { delete ciudad.cosas[id]; }));
@@ -161,7 +161,7 @@ const tocadas = new Set(); // luces tocadas: al revés de como estarían
 export const alternarLuzCiudad = (id) => { if (!tocadas.delete(id)) tocadas.add(id); };
 
 const piezasCosa = (x, { luz = false, est = 'verano', z = 0 } = {}) => girarPiezas(
-  EDIFICIOS[x.t].piezas({ c: COLORES_MUEBLE[x.c || 0], n: x.n || 1, luz, est }), EDIFICIOS[x.t], x, z,
+  EDIFICIOS[x.t].piezas({ c: colorCiudad(x), n: x.n || 1, v: x.v || 0, luz, est }), EDIFICIOS[x.t], x, z,
 );
 
 // Una casilla de suelo: calle con acera donde no sigue, agua con orilla, plaza con baldosas.
@@ -181,6 +181,11 @@ function casillaSuelo(x, y, t, igual, plana) {
     lados.forEach((sigue, i) => { if (!sigue) s.push(plana(...borde(i, 0.09), '#E9DDBB')); });
   } else if (t === 'arena') {
     s.push(plana(x, y, 1, 1, '#EFDDAE'), plana(x + 0.2, y + 0.25, 0.08, 0.08, '#DDC78F'), plana(x + 0.65, y + 0.6, 0.08, 0.08, '#DDC78F'), plana(x + 0.4, y + 0.8, 0.06, 0.06, '#FFFFFF'));
+  } else if (t === 'camino') {
+    s.push(plana(x, y, 1, 1, '#DCC095'), ...[[0.2, 0.3], [0.62, 0.18], [0.7, 0.66], [0.3, 0.72]].map(([a, b]) => plana(x + a, y + b, 0.09, 0.09, '#C7A878')));
+    lados.forEach((sigue, i) => { if (!sigue) s.push(plana(...borde(i, 0.08), '#B9CF8F')); });
+  } else if (t === 'prado') {
+    s.push(plana(x, y, 1, 1, '#8FC46A'), ...[[0.15, 0.2, '#F7F3EE'], [0.5, 0.12, '#F2C53D'], [0.78, 0.35, '#E59AAE'], [0.3, 0.5, '#F2C53D'], [0.62, 0.62, '#F7F3EE'], [0.18, 0.8, '#E59AAE'], [0.82, 0.82, '#C9B4DC']].map(([a, b, k]) => plana(x + a, y + b, 0.09, 0.09, k)));
   } else {
     [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]].forEach(([a, b], i) => s.push(plana(x + a, y + b, 0.5, 0.5, i % 3 ? '#E0D3C2' : '#EDE3D5')));
   }
@@ -190,7 +195,7 @@ function casillaSuelo(x, y, t, igual, plana) {
 // Vecinos que pasean: siempre los mismos en el mismo día.
 function paseantes(lista, mapa, ocupadas) {
   const r = azar(`vecinos-${hoyISO()}`);
-  const sitios = lista.filter((x) => ['via', 'plaza', 'arena'].includes(x.t)).filter((x) => { const k = `${x.x},${x.y}`; return !mapa.get(k)?.objeto && !mapa.get(k)?.edificio && !ocupadas.has(k); });
+  const sitios = lista.filter((x) => ['via', 'plaza', 'arena', 'camino'].includes(x.t)).filter((x) => { const k = `${x.x},${x.y}`; return !mapa.get(k)?.objeto && !mapa.get(k)?.edificio && !ocupadas.has(k); });
   const ROPAS = ['#C9707F', '#7FB0CC', '#8DB36A', '#E3B94F', '#A98BC0', '#E0956A']; const PIELES = ['#F2D3B3', '#E2B48C', '#B98058', '#8A5A3C']; const PELOS = ['#3B2A24', '#7A4F33', '#D9A441', '#B8B2AA'];
   return sitios.map((x) => [r(), r(), r(), r(), x]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(12, Math.ceil(vecinos() / 5)))
     .map(([, a, b, k, s], i) => {
