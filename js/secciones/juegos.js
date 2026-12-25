@@ -1,6 +1,6 @@
 // Sección «Juegos»: arriba el río de hoy (los monigotes saltan una piedra
 // cada 10 puntos; se gira con el dedo y se decora), debajo la parte del reto que toca, y el marcador y el monigote.
-// Cada día toca un juego: lógica, acertijos, la respuesta menos común o porcentajes.
+// Cada día toca un juego (ROTACION en js/juegos.js).
 // La lógica está en js/juegos.js y js/retos.js; los dibujos, en js/monigote.js y js/rio.js.
 
 import { cabecera, esc } from '../ui.js';
@@ -17,9 +17,9 @@ import {
   escaleraSVG, figurasSVG, escalonDe, ganadorDelDia, OPCIONES_RIO, miRio, guardarRio, sinMovimiento,
   MAX_COSAS, cosasRio, guardarCosasRio, colocar, colocarSola, puntoEnRio, iconoDeCosa,
   ROPA, COLOR_LIBRE, conjuntos, guardarConjunto, borrarConjunto, MAX_CONJUNTOS,
-  acertijosDe, raraDe, porcentajesDe, acertijoAcabado, veredictoRara, puntosRara,
+  acertijosDe, raraDe, porcentajesDe, ordenDe, acertijoAcabado, veredictoRara, puntosRara,
 } from '../juegos.js';
-import { conectarGiro, VUELTA } from '../cubos.js';
+import { conectarGiro, escena, VUELTA } from '../cubos.js';
 import { COSAS, medidas } from '../rio-cosas.js';
 import { tocarRio, cosaCerca } from '../rio-vivo.js';
 import {
@@ -31,6 +31,9 @@ import {
   LARGO_CUENTA, INTENTOS_CUENTA, TECLAS, verSimbolo, verCuenta, deTecla, revisarCuenta, coloresCuenta,
   coloresTeclado, cuentaDelDia, puntosCuenta, cuentaTerminada,
 } from '../cuenta.js';
+import { PUNTOS_VISTAS, edificiosDelDia, comparar, cubitos, puntosEdificio } from '../vistas.js';
+import { INTENTOS_ORDEN, fijas, rondaAcabada, puntosRonda } from '../orden.js';
+import { caja, cubo } from '../rio-cosas.js';
 import { ANCHO_CORRAL, pradoDelDia, recorrido, puntosCorral, enBorde } from '../corral.js';
 
 let seleccion = { a: null, op: null }; // número del día: ficha y operación elegidas
@@ -52,6 +55,7 @@ let cosaElegida = -1;                    // cosa ya colocada que se está cambia
 let borradorCuenta = '';                 // la cuenta escondida: lo que se está escribiendo
 let avisoCuenta = '';
 let avisoCorral = '';
+let borradorOrden = [];                  // ponlo en orden: lo colocado en cada hueco (null = vacío)
 
 const yoNombre = () => esc(datos().perfil.nombre?.trim() || t('Yo'));
 const suNombre = () => esc(nombrePareja() || t('tu pareja'));
@@ -479,6 +483,143 @@ function resumenCorral(iso, p) {
       ${tableroCorral(prado, prado.solucion.vallas, { tocable: false, solucion: true })}` : ''}`;
 }
 
+// ---------- Las dos vistas ----------
+
+const COLORES_ALTURA = ['#F7E4A3', '#F2C68A', '#E89C7C', '#C9707F'];
+const FRENTE = '#C9707F'; const LADO = '#5E9CBF';
+
+// El edificio en 3D. Delante va el borde rosa; a la derecha, el azul.
+function edificioSVG(reto, alturas, giro = 0, tam = 0) {
+  const { n, arbol, alto } = reto;
+  const A = 30; const e = escena({ A, giro, centro: [n / 2, n / 2] });
+  const suelo = e.pintar(caja(-0.1, -0.1, -0.25, n + 0.2, n + 0.2, 0.25, '#D9CDB8', [{ cara: 'f', u0: 0, u1: 1, v0: 0, v1: 1, fill: FRENTE }, { cara: 'd', u0: 0, u1: 1, v0: 0, v1: 1, fill: LADO }]));
+  let casillas = ''; const cajas = [];
+  for (let i = 0; i < n * n; i += 1) {
+    const x = i % n; const y = Math.floor(i / n);
+    casillas += e.poligono([e.P(x, y, 0), e.P(x + 1, y, 0), e.P(x + 1, y + 1, 0), e.P(x, y + 1, 0)], (x + y) % 2 ? '#EFE6D6' : '#E6DAC6');
+    if (arbol[i]) cajas.push(caja(x + 0.4, y + 0.4, 0, 0.2, 0.2, 0.3, '#7A5B42'), caja(x + 0.2, y + 0.2, 0.3, 0.6, 0.6, 0.55, '#6BA053'));
+    for (let z = 0; z < (alturas[i] || 0); z += 1) cajas.push(cubo(x + 0.04, y + 0.04, z, 0.96, COLORES_ALTURA[z]));
+  }
+  const m = n * A * 1.42; const y0 = (n * A) / 2 + 0 - m / 2 - alto * A;
+  return `<svg class="edificio" viewBox="${(-m - 4).toFixed(0)} ${y0.toFixed(0)} ${(2 * m + 8).toFixed(0)} ${(m + alto * A + 14).toFixed(0)}" ${tam ? `width="${tam}"` : ''} role="img" aria-label="${t('El edificio, con {n} cubitos', { n: cubitos(alturas) })}"><g stroke="rgba(40,20,25,.18)" stroke-width=".7" stroke-linejoin="round">${suelo}${casillas}${e.ordenar(cajas).map(e.pintar).join('')}</g></svg>`;
+}
+
+// Una silueta: pilas de cuadritos. Las que ya están bien llevan ✓; lo que sobra, un aviso.
+function pilas(objetivo, hay, alto, clase, nombre) {
+  return objetivo.map((x, i) => {
+    const estado = hay[i] === x ? 'bien' : hay[i] > x ? 'mas' : '';
+    const texto = `${nombre} ${i + 1}: ${x}. ${estado === 'bien' ? t('Bien') : t('Ahora hay {n}', { n: hay[i] })}`;
+    return `<span class="pila pila--${clase} ${estado ? `pila--${estado}` : ''}" role="img" aria-label="${esc(texto)}">
+      <span class="pila__cubos" style="--alto: ${alto}">${Array.from({ length: x }, (_, k) => `<i class="${k < hay[i] ? 'lleno' : ''}"></i>`).join('')}</span>
+      <b>${estado === 'bien' ? '✓' : estado === 'mas' ? '!' : x}</b></span>`;
+  }).join('');
+}
+
+const linea3D = (i, reto, alturas) => {
+  const p = puntosEdificio(reto, alturas, PUNTOS_VISTAS[i]); const de = cubitos(alturas);
+  const bien = comparar(reto, alturas).bien;
+  return `<p class="${p === PUNTOS_VISTAS[i] ? 'reto__ok' : 'reto__mal'}">${bien
+    ? de === reto.justos ? t('¡Con los cubitos justos: {n}!', { n: de }) : t('Bien, con {n} cubitos. Se podía con {m}.', { n: de, m: reto.justos })
+    : t('Las vistas no estaban bien del todo.')} · +${p}</p>`;
+};
+
+function htmlVistas(iso, p) {
+  const retos = edificiosDelDia(iso);
+  const partes = p?.vistas || [{}, {}, {}];
+  const i = partes.findIndex((x) => !x.entregado);
+  const reto = retos[i];
+  const alturas = partes[i].alturas || [];
+  const c = comparar(reto, alturas);
+  const usados = cubitos(alturas);
+  const { n } = reto;
+  const celdas = reto.arbol.map((arbol, k) => {
+    const sitio = t('fila {f}, columna {c}', { f: Math.floor(k / n) + 1, c: (k % n) + 1 }); const a = alturas[k] || 0;
+    return arbol ? `<span class="solar__celda solar__celda--arbol" role="img" aria-label="${esc(`${t('árbol')}, ${sitio}`)}">🌳</span>`
+      : `<button type="button" class="solar__celda" data-solar="${k}" ${a ? `style="background:${COLORES_ALTURA[a - 1]}"` : ''} aria-label="${esc(`${sitio}: ${a}`)}">${a || ''}</button>`;
+  }).join('');
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-vistas">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-vistas" tabindex="-1">${t('Edificio {n} de 3', { n: i + 1 })}</h2>
+        <span class="reto__puntos">${t('Se puede con {n} cubitos', { n: reto.justos })}</span>
+      </div>
+      ${i ? `<div class="solar__antes">${linea3D(i - 1, retos[i - 1], partes[i - 1].alturas || [])}</div>` : ''}
+      <details class="como-se-juega" ${i || usados ? '' : 'open'}>
+        <summary>${t('Cómo se juega')}</summary>
+        <p>${t('Levanta un edificio que se vea como piden las dos siluetas: la rosa, mirándolo desde delante; la azul, desde la derecha.')}</p>
+        <p>${t('Toca una casilla para poner un cubito encima; al llegar a {n}, se vacía. Cada número es lo más alto que se ve en esa columna o en esa fila. En los árboles no se construye.', { n: reto.alto })}</p>
+        <p>${t('Una torre puede servir para las dos vistas a la vez: usa los menos cubitos que puedas. Cada uno de más quita un 10 % de los puntos.')}</p>
+      </details>
+      <div class="solar" style="--n: ${n}">
+        <div class="solar__pilas solar__pilas--delante">${pilas(reto.delante, c.hay.delante, reto.alto, 'delante', t('Columna'))}</div>
+        <div class="solar__casillas">${celdas}</div>
+        <div class="solar__pilas solar__pilas--lado">${pilas(reto.lado, c.hay.lado, reto.alto, 'lado', t('Fila'))}</div>
+      </div>
+      <p class="corral__cuenta" role="status"><strong>${tn(usados, '{n} cubito', '{n} cubitos')}</strong> · ${c.bien ? `<span class="reto__ok">${usados <= reto.justos ? t('¡Perfecto!') : t('Las dos vistas están bien. ¿Se puede con menos?')}</span>` : t('Te faltan vistas por cuadrar.')}</p>
+      <div class="girar girar--edificio" data-girar="vistas">${edificioSVG(reto, alturas, giros.vistas)}</div>
+      ${botonesGirar('vistas')}
+      <div class="ajuste-botones">
+        <button class="boton" type="button" data-entregar-vista ${c.bien ? '' : 'disabled'}>${t('Ya está')}</button>
+        <button class="boton boton--suave" type="button" data-vaciar-solar ${usados ? '' : 'disabled'}>${t('Empezar de nuevo')}</button>
+        ${c.bien ? '' : `<button class="boton boton--suave" type="button" data-dejar-vista>${t('Dejarlo así')}</button>`}
+      </div>
+    </section>`;
+}
+
+function resumenVistas(iso, p) {
+  return `<ol class="resumen-edificios">${edificiosDelDia(iso).map((reto, i) => {
+    const alturas = p.vistas[i].alturas || [];
+    const lleno = puntosEdificio(reto, alturas, PUNTOS_VISTAS[i]) === PUNTOS_VISTAS[i];
+    return `<li>${edificioSVG(reto, alturas)}${linea3D(i, reto, alturas)}${lleno ? '' : `<details><summary>${t('Ver una solución')}</summary>${edificioSVG(reto, reto.solucion)}</details>`}</li>`;
+  }).join('')}</ol>`;
+}
+
+// ---------- Ponlo en orden ----------
+
+// Lo colocado: lo fijo del primer intento y el borrador.
+function huecosOrden(ronda) {
+  const f = fijas(ronda);
+  return [0, 1, 2, 3, 4].map((i) => (f.includes(i) ? i : borradorOrden[i] ?? null));
+}
+function solucionOrden(r, ronda) {
+  const [a, b] = ronda.intentos;
+  return `<ol class="orden__solucion">${r.cosas.map((c, i) => {
+    const ok = a?.[i] === i ? 5 : b?.[i] === i ? 3 : 0;
+    return `<li class="${ok ? 'orden__bien' : 'orden__mal'}"><span>${esc(c.texto)}</span><small>${c.valor}</small><b>${ok ? `+${ok}` : '·'}</b></li>`;
+  }).join('')}</ol>`;
+}
+function htmlOrden(iso, p) {
+  const retos = ordenDe(iso);
+  const partes = p?.orden || [{}, {}, {}, {}];
+  const i = partes.findIndex((x) => !rondaAcabada(x));
+  const r = retos[i]; const ronda = partes[i];
+  const f = fijas(ronda); const puestos = huecosOrden(ronda);
+  const segunda = (ronda.intentos?.length || 0) > 0;
+  const primeraVez = !i && !segunda && !puestos.some((x) => x !== null);
+  return `
+    <section class="tarjeta reto" aria-labelledby="titulo-orden">
+      <div class="tarjeta__cabecera">
+        <h2 class="tarjeta__titulo" id="titulo-orden" tabindex="-1">${t('Ponlo en orden')}</h2>
+        <span class="reto__puntos">${t('Ronda {n} de 4', { n: i + 1 })}</span>
+      </div>
+      <details class="como-se-juega" ${primeraVez ? 'open' : ''}>
+        <summary>${t('Cómo se juega')}</summary>
+        <p>${t('Toca las cosas en orden y se van colocando en los huecos. Toca una ya colocada para devolverla.')}</p>
+        <p>${t('Tienes dos intentos: cada una en su sitio vale 5 puntos a la primera y 3 a la segunda.')}</p>
+      </details>
+      <p class="orden__pregunta">${esc(r.pregunta)}</p>
+      <ol class="orden__huecos">${puestos.map((x, k) => (x === null
+    ? `<li><span class="orden__hueco"><b>${k + 1}</b></span></li>`
+    : `<li>${f.includes(k) ? `<span class="orden__hueco orden__hueco--fijo"><b>✓</b>${esc(r.cosas[x].texto)}</span>` : `<button type="button" class="orden__hueco orden__hueco--lleno" data-orden-quitar="${k}" aria-label="${esc(t('Quitar {x} del puesto {n}', { x: r.cosas[x].texto, n: k + 1 }))}"><b>${k + 1}</b>${esc(r.cosas[x].texto)}</button>`}</li>`)).join('')}</ol>
+      <div class="orden__fichas">${r.mezcla.filter((x) => !puestos.includes(x)).map((x) => `<button type="button" class="orden__ficha" data-orden-poner="${x}">${esc(r.cosas[x].texto)}</button>`).join('')}</div>
+      ${segunda ? `<p class="numero__aviso" role="status">${tn(f.length, '{n} está en su sitio y se queda. Recoloca las demás.', '{n} están en su sitio y se quedan. Recoloca las demás.')}</p>` : ''}
+      <button class="boton" type="button" data-comprobar-orden ${puestos.includes(null) ? 'disabled' : ''}>${segunda ? t('Comprobar') : t('Comprobar (queda otro intento)')}</button>
+      ${i ? `<div class="orden__antes"><p class="lista-sub">${t('La ronda anterior')} · +${puntosRonda(partes[i - 1])}</p><p class="texto-suave">${esc(retos[i - 1].pregunta)}</p>${solucionOrden(retos[i - 1], partes[i - 1])}</div>` : ''}
+    </section>`;
+}
+const resumenOrden = (iso, p) => ordenDe(iso).map((r, i) => `
+  <div class="orden__antes"><p class="lista-sub">${esc(r.pregunta)} · ${puntosRonda(p.orden[i])}/25</p>${solucionOrden(r, p.orden[i])}</div>`).join('');
+
 // ---------- La escalera de hoy ----------
 
 function figurasDeHoy(iso) {
@@ -618,6 +759,8 @@ function htmlFases(p, juego) {
     if (juego === 'acertijos') { hechas = (p?.acertijos || [{}, {}, {}]).map(acertijoAcabado); maximos = PUNTOS_ACERTIJO; }
     if (juego === 'rara') { hechas = (p?.rara || [{}, {}, {}, {}]).map((r) => !!r.nivel); maximos = hechas.map(() => PUNTOS_RARA[3]); }
     if (juego === 'porcentajes') { hechas = (p?.porcentajes || [{}, {}, {}, {}, {}]).map((r) => r.valor !== undefined); maximos = hechas.map(() => 20); }
+    if (juego === 'vistas') { hechas = (p?.vistas || [{}, {}, {}]).map((x) => !!x.entregado); maximos = PUNTOS_VISTAS; }
+    if (juego === 'orden') { hechas = (p?.orden || [{}, {}, {}, {}]).map(rondaAcabada); maximos = hechas.map(() => 25); }
     const partes = puntosDe(p).partes || [];
     const actual = hechas.indexOf(false);
     const nombre = (i) => (juego === 'acertijos' ? NIVELES()[i] : String(i + 1));
@@ -648,6 +791,8 @@ function htmlRetoActual(iso, p, juego) {
       if (juego === 'rara') return htmlRara(iso, p);
       if (juego === 'cuenta') return htmlCuenta(iso, p);
       if (juego === 'cerca') return htmlCorral(iso, p);
+      if (juego === 'vistas') return htmlVistas(iso, p);
+      if (juego === 'orden') return htmlOrden(iso, p);
       return htmlPorcentaje(iso, p);
     }
     let resumen = '';
@@ -656,6 +801,8 @@ function htmlRetoActual(iso, p, juego) {
     if (juego === 'porcentajes') resumen = resumenPorcentajes(iso, p);
     if (juego === 'cuenta') resumen = resumenCuenta(iso, p);
     if (juego === 'cerca') resumen = resumenCorral(iso, p);
+    if (juego === 'vistas') resumen = resumenVistas(iso, p);
+    if (juego === 'orden') resumen = resumenOrden(iso, p);
     return `
       <section class="tarjeta reto reto--fin" aria-labelledby="titulo-fin">
         <h2 class="tarjeta__titulo" id="titulo-fin">${t('¡Reto de hoy terminado! Mañana, otro.')}</h2>
@@ -903,7 +1050,8 @@ export default {
     aviso = '';
     editandoMonigote = false;
     vistos = {};
-    giros = { rio: 0, monigote: DE_CARA };
+    giros = { rio: 0, monigote: DE_CARA, vistas: 0 };
+    borradorOrden = [];
     decorando = false;
     avisoRio = '';
     enMano = '';
@@ -958,6 +1106,9 @@ export default {
       if (que === 'rio') {
         cancelAnimationFrame(animacion); // si estaban saltando, se quedan ya en su piedra
         zona.innerHTML = dibujoRio(hoyISO(), { girando, etiqueta: esc(zona.querySelector('svg')?.getAttribute('aria-label') || '') });
+      } else if (que === 'vistas') {
+        const partes = partida(hoyISO())?.vistas || [{}]; const i = Math.max(0, partes.findIndex((x) => !x.entregado));
+        zona.innerHTML = edificioSVG(edificiosDelDia(hoyISO())[i], partes[i].alturas || [], giros.vistas);
       } else zona.innerHTML = dibujoMonigote(editandoMonigote ? borradorMonigote : miMonigote());
     };
     conectarGiro(lienzo, (que, cambio, fin) => {
@@ -1203,6 +1354,46 @@ export default {
         if (!r.cerrado) return;
         cambiarPartida(iso, (p) => { if (!p.cerca.entregado) { p.cerca.entregado = true; p.cerca.area = r.zona.length; } });
         pintar('#titulo-fin');
+        return;
+      }
+      if (b('[data-solar]') || b('[data-vaciar-solar]')) {
+        const k = b('[data-solar]') ? Number(b('[data-solar]').dataset.solar) : -1;
+        cambiarPartida(iso, (p) => {
+          const i = p.vistas.findIndex((x) => !x.entregado); if (i < 0) return;
+          const reto = edificiosDelDia(iso)[i];
+          const alturas = Array.from({ length: reto.n ** 2 }, (_, j) => p.vistas[i].alturas?.[j] || 0);
+          if (k >= 0) alturas[k] = (alturas[k] + 1) % (reto.alto + 1);
+          p.vistas[i].alturas = k >= 0 ? alturas : [];
+        });
+        pintar(k >= 0 ? `[data-solar="${k}"]` : '[data-solar]');
+        return;
+      }
+      if (b('[data-entregar-vista]') || b('[data-dejar-vista]')) {
+        if (b('[data-dejar-vista]') && !confirm(t('Las vistas aún no están bien. ¿Pasar al siguiente de todas formas?'))) return;
+        cambiarPartida(iso, (p) => { const x = p.vistas.find((y) => !y.entregado); if (x) x.entregado = true; });
+        giros.vistas = 0;
+        pintar(puntosDe(partida(iso)).terminado ? '#titulo-fin' : '#titulo-vistas');
+        return;
+      }
+      if (b('[data-orden-poner]') || b('[data-orden-quitar]')) {
+        const ronda = (partida(iso)?.orden || [{}]).find((x) => !rondaAcabada(x));
+        const puestos = huecosOrden(ronda);
+        if (b('[data-orden-quitar]')) puestos[Number(b('[data-orden-quitar]').dataset.ordenQuitar)] = null;
+        else { const k = puestos.indexOf(null); if (k >= 0) puestos[k] = Number(b('[data-orden-poner]').dataset.ordenPoner); }
+        borradorOrden = puestos;
+        pintar(puestos.includes(null) ? '[data-orden-poner]' : '[data-comprobar-orden]');
+        return;
+      }
+      if (b('[data-comprobar-orden]')) {
+        cambiarPartida(iso, (p) => {
+          const ronda = p.orden.find((x) => !rondaAcabada(x)); if (!ronda) return;
+          const puestos = huecosOrden(ronda);
+          if (puestos.includes(null) || ronda.intentos.length >= INTENTOS_ORDEN) return;
+          // Una lista dentro de otra vale: la partida se guarda como texto.
+          ronda.intentos.push(puestos);
+        });
+        borradorOrden = [];
+        pintar(puntosDe(partida(iso)).terminado ? '#titulo-fin' : '#titulo-orden');
         return;
       }
       if (b('[data-ajustar]')) {

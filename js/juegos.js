@@ -4,11 +4,10 @@
 //  Los retos se generan a partir de la fecha (con un azar «con semilla»),
 //  así que los dos jugáis exactamente al mismo reto ese día.
 //
-//  Qué toca cada día (0 = lunes): ROTACION. Lunes lógica, martes acertijos,
-//  miércoles la respuesta menos común, jueves porcentajes, viernes la cuenta
-//  escondida (js/cuenta.js), sábado el corral (js/corral.js) y domingo lógica.
-//  Hasta el 20-12-2026 el domingo era de acertijos, y hasta el 21-12-2026 el
-//  viernes era de lógica y el sábado de la menos común (TRAMOS).
+//  Qué toca cada día: ROTACION, dos semanas que se van turnando (desde el
+//  lunes 28-12-2026; antes, una semana fija: TRAMOS). La cuenta escondida está
+//  en js/cuenta.js, el corral en js/corral.js, las dos vistas en js/vistas.js
+//  y ponlo en orden en js/orden.js.
 //  Los tres de palabras están en js/retos.js. Cada día, 100 puntos.
 //
 //  Reto de lógica y números (100 puntos):
@@ -28,6 +27,8 @@
 //    porcentajes: porcentajes: [ { valor } × 5 ]
 //    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
 //    cerca: cerca: { vallas: [índice…], entregado, area }
+//    vistas: vistas: [ { alturas: [n…], entregado } × 3 ]
+//    orden: orden: [ { intentos: [[puestos]] } × 4 ]
 //    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] } (ya no se juega)
 //  Compartido con la pareja (parejas/{id}, ver js/nosotros.js):
 //    marcador['uid_AAAA-MM-DD'] = { uid, fecha, puntos, terminado, juego }
@@ -37,7 +38,7 @@
 
 import { datos, cambiar } from './store.js';
 import { t } from './i18n.js';
-import { hoyISO, aISO, sumarDias, inicioSemana, desdeISO } from './fechas.js';
+import { hoyISO, aISO, sumarDias, inicioSemana, desdeISO, diasEntre } from './fechas.js';
 import { monigoteSVG, miMonigote, suMonigote } from './monigote.js';
 import {
   hayNosotros, yoSoy, marcador, monigotes, guardarPuntos, guardarMonigoteCompartido,
@@ -49,6 +50,8 @@ import {
 } from './retos.js';
 import { cuentaDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
 import { pradoDelDia, puntosCorral } from './corral.js';
+import { puntosVistas } from './vistas.js';
+import { retoOrden, puntosRonda, rondaAcabada, RONDAS_ORDEN } from './orden.js';
 
 // El monigote y el río tienen sus archivos; se siguen pudiendo pedir desde aquí.
 export * from './monigote.js';
@@ -95,28 +98,40 @@ export const JUEGOS = {
   porcentajes: { emoji: '📊', get nombre() { return t('Adivina el porcentaje'); } },
   cuenta: { emoji: '🔢', get nombre() { return t('La cuenta escondida'); } },
   cerca: { emoji: '🐑', get nombre() { return t('El corral'); } },
+  vistas: { emoji: '🏗️', get nombre() { return t('Las dos vistas'); } },
+  orden: { emoji: '📏', get nombre() { return t('Ponlo en orden'); } },
   examen: { emoji: '🎓', get nombre() { return t('Examen de la semana'); } },
 };
-export const ROTACION = ['logica', 'acertijos', 'rara', 'porcentajes', 'cuenta', 'cerca', 'logica'];
+// Dos semanas, de lunes a domingo; después, vuelta a empezar.
+export const ROTACION = [
+  'logica', 'acertijos', 'rara', 'orden', 'cuenta', 'cerca', 'vistas',
+  'logica', 'acertijos', 'orden', 'porcentajes', 'vistas', 'cerca', 'cuenta',
+];
 // Cómo ha ido cambiando la rotación (para seguir la cuenta de preguntas sin repetir).
 const TRAMOS = [
   { desde: '2026-11-30', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'acertijos'] },
   { desde: '2026-12-14', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'logica', 'rara', 'logica'] }, // el domingo era el examen de Idiomas (quitado)
-  { desde: '2026-12-21', rotacion: ROTACION }, // viernes la cuenta escondida y sábado el corral
+  { desde: '2026-12-21', rotacion: ['logica', 'acertijos', 'rara', 'porcentajes', 'cuenta', 'cerca', 'logica'] },
+  { desde: '2026-12-28', rotacion: ROTACION }, // con las dos vistas y ponlo en orden
 ];
-const rotacionDe = (iso) => [...TRAMOS].reverse().find((x) => iso >= x.desde)?.rotacion || TRAMOS[0].rotacion;
+function tocaEse(iso) {
+  const { desde, rotacion } = [...TRAMOS].reverse().find((x) => iso >= x.desde) || TRAMOS[0];
+  const dia = diasEntre(desdeISO(desde), desdeISO(iso)) % rotacion.length;
+  return rotacion[(dia + rotacion.length) % rotacion.length];
+}
 
 // El juego de un día: el de la partida si ya se empezó (por si cambia la rotación), si no el que toca.
 export function juegoDelDia(iso) {
   const ya = datos().juegos?.partidas?.[iso]?.juego;
   if (ya && JUEGOS[ya]) return ya;
-  return rotacionDe(iso)[(desdeISO(iso).getDay() + 6) % 7];
+  return tocaEse(iso);
 }
 
 // Las preguntas de los juegos de palabras de un día (cada uno en su idioma).
 export const acertijosDe = (iso) => retoAcertijos(iso, TRAMOS);
 export const raraDe = (iso) => retoRara(iso, TRAMOS);
 export const porcentajesDe = (iso) => retoPorcentajes(iso, TRAMOS);
+export const ordenDe = (iso) => retoOrden(iso, TRAMOS);
 
 // ---------- Secuencias ----------
 
@@ -260,6 +275,8 @@ function partidaNueva(iso) {
   if (juego === 'porcentajes') return { ...base, porcentajes: Array.from({ length: PREGUNTAS_PORCENTAJE }, () => ({})) };
   if (juego === 'cuenta') return { ...base, cuenta: { intentos: [], acertado: false } };
   if (juego === 'cerca') return { ...base, cerca: { vallas: [], entregado: false } };
+  if (juego === 'vistas') return { ...base, vistas: [0, 1, 2].map(() => ({ alturas: [], entregado: false })) };
+  if (juego === 'orden') return { ...base, orden: Array.from({ length: RONDAS_ORDEN }, () => ({ intentos: [] })) };
   return {
     ...base,
     secuencias: [{ intentos: [] }, { intentos: [] }, { intentos: [] }],
@@ -320,6 +337,14 @@ export function puntosDe(p) {
   if (p.juego === 'cerca') {
     const total = p.cerca?.entregado ? puntosCorral(pradoDelDia(p.fecha).meta, p.cerca.area) : 0;
     return { total, partes: [total], terminado: !!p.cerca?.entregado };
+  }
+  if (p.juego === 'vistas') {
+    const partes = puntosVistas(p.fecha, p.vistas);
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: (p.vistas || []).every((x) => x.entregado) };
+  }
+  if (p.juego === 'orden') {
+    const partes = (p.orden || []).map(puntosRonda);
+    return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: (p.orden || []).every(rondaAcabada) };
   }
   const secuencias = (p.secuencias || []).reduce((s, x) => s + (x.puntos || 0), 0);
   const numero = p.numero?.entregado ? p.numero.puntos || 0 : 0;
