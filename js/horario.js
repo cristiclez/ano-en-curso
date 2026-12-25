@@ -5,6 +5,7 @@ import { desdeISO } from './fechas.js';
 import { t } from './i18n.js';
 import { planesOcupados } from './nosotros.js';
 import { eventosGoogle } from './google.js';
+import { citasDelDia } from './varios-dias.js';
 
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
 export const DURACION_POR_DEFECTO = 30;
@@ -24,6 +25,9 @@ export const aMin = (hhmm) => {
   return h * 60 + (m || 0);
 };
 export const deMin = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+// '10:00–11:30', o «todo el día» si lo ocupa entero
+export const horasTexto = (inicio, fin) => (inicio <= 0 && fin >= 24 * 60 ? t('todo el día') : `${deMin(inicio)}–${deMin(fin)}`);
 
 // 30 → «30 min», 90 → «1 h 30», 120 → «2 h»
 export function durTexto(min) {
@@ -63,9 +67,8 @@ export function planDelDia(d, iso) {
 
   const fijos = bloquesActivos(h, iso, excepcion)
     .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque', clase: b.tipo || '' }));
-  const citas = h.puntuales
-    .filter((p) => p.fecha === iso)
-    .map((p) => ({ id: p.id, nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita' }));
+  const citas = citasDelDia(h, iso)
+    .map((p) => ({ id: p.id, nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita', cuando: p.cuando }));
   // Planes juntos ya aceptados (js/nosotros.js)
   const planes = planesOcupados(iso).map((p) => ({ ...p, inicio: aMin(p.inicio), fin: aMin(p.fin) }));
 

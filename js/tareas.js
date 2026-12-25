@@ -252,7 +252,7 @@ function item(t, { detalles, dia }) {
 
 const filaOcupada = (o, dia) => `
   <li class="ocupado ${o.tipo === 'cita' ? 'ocupado--cita' : ''} ${o.tipo === 'pareja' ? 'ocupado--pareja' : ''} ${o.tipo === 'plan' ? 'ocupado--plan' : ''} ${o.tipo === 'google' ? 'ocupado--google' : ''}">
-    <span class="tarea__hora">${deMin(o.inicio)}<small>${deMin(o.fin)}</small></span>
+    <span class="tarea__hora">${o.inicio <= 0 && o.fin >= 24 * 60 ? `<small>${tr('todo el día')}</small>` : `${deMin(o.inicio)}<small>${deMin(o.fin)}</small>`}</span>
     <button class="ocupado__nombre boton-plano" type="button" ${o.tipo === 'cita' && o.id ? `data-ficha="c:${o.id}"` : `data-info="${datosInfo(o, dia)}"`}>${esc(o.nombre)}</button>
   </li>`;
 
@@ -264,11 +264,11 @@ export function htmlTareas(tareas, {
   const sinHora = tareas.filter((t) => !t.hora);
   const agenda = [
     ...conHora.map((t) => ({ inicio: aMin(t.hora), html: item(t, { detalles, dia }) })),
-    ...(conHora.length || ocupados.length ? ocupados.map((o) => ({ inicio: o.inicio, html: filaOcupada(o, dia) })) : []),
+    ...ocupados.map((o) => ({ inicio: o.inicio, html: filaOcupada(o, dia) })),
   ].sort((a, b) => a.inicio - b.inicio);
-  const hayAgenda = conHora.length > 0;
+  const hayAgenda = agenda.length > 0;
 
-  const lista = !tareas.length
+  const lista = !tareas.length && !hayAgenda
     ? `<p class="vacio">${vacio}</p>`
     : `${hayAgenda ? `<ul class="lista-tareas agenda">${agenda.map((x) => x.html).join('')}</ul>` : ''}
        ${sinHora.length ? `

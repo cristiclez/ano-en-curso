@@ -5,7 +5,7 @@
 //  Un documento para los dos en Firestore:
 //    parejas/{uidMenor_uidMayor} = {
 //      miembros: [uidMenor, uidMayor],
-//      planes: { id: { id, titulo, fecha, inicio: 'HH:MM', fin: 'HH:MM', nota,
+//      planes: { id: { id, titulo, fecha, fechaFin? (si dura varios días: el último), inicio: 'HH:MM', fin: 'HH:MM', nota,
 //                      creadoPor: uid, estado: 'propuesto' | 'aceptado' | 'rechazado', creado } },
 //      fechas: { id: { id, titulo, fecha: 'AAAA-MM-DD', tipo: 'cumple' | 'aniversario' | 'otra',
 //                      anual: true | false, creadoPor } },
@@ -31,6 +31,7 @@
 import { datos, alCambiar, nuevoId } from './store.js';
 import { t } from './i18n.js';
 import { fichaPropia } from './perfil.js';
+import { ultimoDia, cuandoEs, trozosDelDia, tramo } from './varios-dias.js';
 
 const CLAVE_CACHE = 'ano-en-curso:nosotros';
 
@@ -93,12 +94,17 @@ const porHora = (a, b) => a.fecha.localeCompare(b.fecha) || a.inicio.localeCompa
 
 export const todosLosPlanes = () => Object.values(actual().planes).sort(porHora);
 
-export const planesDelDia = (iso, { soloAceptados = false } = {}) => todosLosPlanes()
-  .filter((p) => p.fecha === iso && p.estado !== 'rechazado' && (!soloAceptados || p.estado === 'aceptado'));
+// Un plan puede durar varios días seguidos: va de «fecha» a las «inicio» hasta «fechaFin» a las «fin».
+export { ultimoDia as finDelPlan, cuandoEs as cuandoEsPlan };
+
+// El trozo de cada plan que cae en ese día (los de varios días, cortados: ver js/varios-dias.js).
+export const planesDelDia = (iso, { soloAceptados = false } = {}) => trozosDelDia(
+  todosLosPlanes().filter((p) => p.estado !== 'rechazado' && (!soloAceptados || p.estado === 'aceptado')), iso, 'titulo',
+);
 
 // Para planDelDia (horario.js): los aceptados cuentan como ocupados.
 export const planesOcupados = (iso) => planesDelDia(iso, { soloAceptados: true })
-  .map((p) => ({ nombre: `♥ ${p.titulo}`, inicio: p.inicio, fin: p.fin, tipo: 'plan' }));
+  .map((p) => ({ nombre: `♥ ${p.titulo}`, inicio: p.inicio, fin: p.fin, tipo: 'plan', cuando: p.cuando }));
 
 // Las fechas guardadas y los cumpleaños de las fichas (el mío, aunque no haya pareja).
 function cumpleanos() {
@@ -164,11 +170,14 @@ async function yContarlo(promesa, tipo, detalle = '') {
   return error;
 }
 
-export function proponerPlan({ titulo, fecha, inicio, fin, nota = '' }) {
+// Con fechaFin posterior a fecha dura varios días; entonces las horas pueden ir vacías (días enteros).
+export function proponerPlan({ titulo, fecha, fechaFin = fecha, inicio, fin, nota = '' }) {
   const id = nuevoId();
+  const cuando = tramo({ fecha, fechaFin, inicio, fin });
+  const ultimo = ultimoDia(cuando);
   return yContarlo(escribir('planes', id, {
-    id, titulo, fecha, inicio, fin, nota, creadoPor: yoSoy(), estado: 'propuesto', creado: Date.now(),
-  }), 'propuesta', `${titulo} · ${fecha.slice(8)}/${fecha.slice(5, 7)} ${inicio}`);
+    id, titulo, ...cuando, nota, creadoPor: yoSoy(), estado: 'propuesto', creado: Date.now(),
+  }), 'propuesta', `${titulo} · ${fecha.slice(8)}/${fecha.slice(5, 7)}${ultimo > fecha ? `–${ultimo.slice(8)}/${ultimo.slice(5, 7)}` : ` ${cuando.inicio}`}`);
 }
 
 const cambiarPlan = (id, cambios) => {

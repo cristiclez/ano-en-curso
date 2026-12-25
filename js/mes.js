@@ -8,6 +8,7 @@ import { aISO, hoyISO, sumarDias, inicioSemana, fechaLarga, DIAS_CORTOS } from '
 import { aMin, deMin, excepcionDe } from './horario.js';
 import { planesDelDia, fechasDelDia, hayNosotros } from './nosotros.js';
 import { cabezasDelDia } from './juegos.js';
+import { citasDelDia } from './varios-dias.js';
 import { eventosGoogle, todoElDiaGoogle } from './google.js';
 
 export const primerDia = (f) => new Date(f.getFullYear(), f.getMonth(), 1);
@@ -20,7 +21,7 @@ function delDia(d, iso) {
     tareas,
     pendientes: tareas.filter((x) => !x.hecha).length,
     hechas: tareas.filter((x) => x.hecha).length,
-    citas: d.horario.puntuales.filter((p) => p.fecha === iso),
+    citas: citasDelDia(d.horario, iso),
     excepcion: excepcionDe(d.horario, iso),
     habitos: d.habitos.filter((h) => d.registrosHabitos[h.id]?.[iso]),
     planes: planesDelDia(iso, { soloAceptados: true }),
@@ -35,8 +36,8 @@ function cosasDelDia(x) {
   const cosas = [
     ...x.fechas.map((f) => ({ h: -2, texto: f.titulo, clase: 'fecha' })),
     ...x.googleDia.map((g) => ({ h: -1, texto: g, clase: 'google' })),
-    ...x.citas.map((c) => ({ h: aMin(c.inicio), texto: `${c.inicio} ${c.nombre}`, clase: 'cita' })),
-    ...x.planes.map((p) => ({ h: aMin(p.inicio), texto: `${p.inicio} ♥ ${p.titulo}`, clase: 'plan' })),
+    ...x.citas.map((c) => ({ h: c.dia > 1 || c.entero ? -1 : aMin(c.inicio), texto: `${c.dia > 1 || c.entero ? '' : `${c.inicio} `}${c.nombre}`, clase: 'cita' })),
+    ...x.planes.map((p) => ({ h: p.dia > 1 || p.entero ? -1 : aMin(p.inicio), texto: `${p.dia > 1 || p.entero ? '' : `${p.inicio} `}♥ ${p.titulo}`, clase: 'plan' })),
     ...x.google.map((g) => ({ h: g.inicio, texto: `${deMin(g.inicio)} ${g.nombre}`, clase: 'google' })),
     ...x.tareas.map((y) => ({ h: y.hecha ? 5000 : y.hora ? aMin(y.hora) : 3000, texto: `${y.hora ? `${y.hora} ` : ''}${y.texto}`, clase: y.hecha ? 'hecha' : 'tarea' })),
   ].sort((a, b) => a.h - b.h);

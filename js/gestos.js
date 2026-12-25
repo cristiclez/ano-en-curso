@@ -10,7 +10,7 @@
 import { esc } from './ui.js';
 import { nuevoId } from './store.js';
 import { t, locale } from './i18n.js';
-import { monigoteSVG, miMonigote, suMonigote, sinMovimiento } from './monigote.js';
+import { monigoteSVG, deLaManoSVG, miMonigote, suMonigote, sinMovimiento } from './monigote.js';
 import { nombrePareja } from './pareja.js';
 import { hayNosotros, alCambiarNosotros, gestosDe, guardarGestos, gestoVisto, marcarGestoVisto, yoSoy, otroEs } from './nosotros.js';
 
@@ -58,10 +58,12 @@ export function escenaGesto(tipo, manda, recibe) {
 
 // Los dos juntos, sin moverse.
 function escenaQuieta() {
+  const [yo, otro] = [miMonigote(), suMonigote()];
+  if (yo.pose === 'mano' || otro.pose === 'mano') return `<div class="gesto gesto--quieto gesto--mano" role="img" aria-label="${t('Los dos, de la mano')}">${deLaManoSVG(yo, otro)}</div>`;
   const uno = (m, lado) => monigoteSVG(m, { tam: 170, fijo: true, mascota: false, giro: lado ? 0 : -CUARTO });
   return `
     <div class="gesto gesto--quieto" role="img" aria-label="${t('Los dos')}">
-      <div class="gesto__pareja"><div class="gesto__uno">${uno(miMonigote(), 0)}</div><div class="gesto__dos">${uno(suMonigote(), 1)}</div></div>
+      <div class="gesto__pareja"><div class="gesto__uno">${uno(yo, 0)}</div><div class="gesto__dos">${uno(otro, 1)}</div></div>
     </div>`;
 }
 

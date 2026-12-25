@@ -8,6 +8,7 @@
 //  Dos tipos:
 //   - Tarea: va a d.tareas[día] y se tacha cuando la haces (con o sin hora).
 //   - Evento: va a d.horario.puntuales (las «citas sueltas»): solo ocupa su hueco.
+//     Puede durar varios días («Varios días» → fechaFin; las horas, opcionales).
 //
 //  Claves: 't:<id>' tarea, 'c:<id>' evento.
 //  abrirApunte({ iso, hora, duracion, clave, entenderTexto })
@@ -18,8 +19,9 @@
 import { datos, cambiar, nuevoId } from './store.js';
 import { esc } from './ui.js';
 import { t } from './i18n.js';
-import { hoyISO, aISO, sumarDias, desdeISO, fechaLarga } from './fechas.js';
+import { hoyISO, aISO, sumarDias, desdeISO, diasEntre, fechaLarga } from './fechas.js';
 import { aMin, deMin, durTexto } from './horario.js';
+import { tramo, cuandoEs, cuantosDias } from './varios-dias.js';
 import { entender } from './texto-rapido.js';
 
 const DURS = [15, 30, 45, 60, 90, 120, 180];
@@ -71,11 +73,16 @@ export function moverAlgo(clave, iso, inicio, fin) {
         (d.tareas[iso] ||= []).push(r.x);
       }
     } else {
+      delete r.x.fechaFin;
       Object.assign(r.x, { fecha: iso, inicio: deMin(inicio), fin: deMin(fin) });
     }
   });
   avisarCambio();
 }
+
+// ¿Dura varios días? (solo los eventos)
+const varios = (x) => x.tipo === 'evento' && !!x.fechaFin && x.fechaFin > x.iso;
+const tramoDe = (x) => tramo({ fecha: x.iso, fechaFin: x.fechaFin, inicio: x.hora, fin: x.horaFin });
 
 function guardar(e) {
   const fin = e.hora ? Math.min(24 * 60, aMin(e.hora) + e.dur) : null;
@@ -111,8 +118,8 @@ function guardar(e) {
         if (paso) paso.hecho = x.hecha;
       }
     } else {
-      const datosEvento = { nombre: e.texto, fecha: e.iso, inicio: e.hora, fin: deMin(fin) };
-      if (mismoTipo) Object.assign(antes.x, datosEvento);
+      const datosEvento = { nombre: e.texto, ...(varios(e) ? tramoDe(e) : { fecha: e.iso, inicio: e.hora, fin: deMin(fin) }) };
+      if (mismoTipo) { delete antes.x.fechaFin; Object.assign(antes.x, datosEvento); }
       else {
         const id = nuevoId();
         d.horario.puntuales.push({ id, ...datosEvento, ...(antes?.x.nota ? { nota: antes.x.nota } : {}) });
@@ -139,7 +146,7 @@ const diaTexto = (iso) => {
 
 function resumen() {
   if (!e.texto.trim()) return t('Escribe qué es, y si quieres el día y la hora: «Dentista mañana a las 10».');
-  const cuando = e.hora
+  const cuando = varios(e) ? cuandoEs({ fechaFin: e.fechaFin, ...tramoDe(e) }) : e.hora
     ? `${diaTexto(e.iso)} · ${e.hora}–${deMin(Math.min(24 * 60, aMin(e.hora) + e.dur))}`
     : `${diaTexto(e.iso)} · ${t('sin hora')}`;
   return `${e.tipo === 'tarea' ? `✓ ${t('Tarea')}` : `📅 ${t('Evento')}`} · ${cuando}`;
@@ -166,7 +173,7 @@ function htmlDialogo() {
         : 'Un evento solo ocupa su hueco: dentista, cena, clase…')}</p>
 
       <div class="apunte__fila">
-        <span class="campo-etiqueta">${t('Día')}</span>
+        <span class="campo-etiqueta">${varios(e) ? t('Empieza') : t('Día')}</span>
         <div class="apunte__opciones">
           <button class="filtro" type="button" data-apunte-dia="${hoyISO()}" aria-pressed="${e.iso === hoyISO()}">${t('Hoy')}</button>
           <button class="filtro" type="button" data-apunte-dia="${manana}" aria-pressed="${e.iso === manana}">${t('Mañana')}</button>
@@ -175,16 +182,26 @@ function htmlDialogo() {
         </div>
       </div>
       <div class="apunte__fila">
-        <label class="campo-etiqueta" for="apunte-hora">${t('Hora')}</label>
+        <label class="campo-etiqueta" for="apunte-hora">${varios(e) ? t('Hora a la que empieza (si quieres)') : t('Hora')}</label>
         <div class="apunte__opciones">
           <input class="campo campo--corto" type="time" id="apunte-hora" name="hora" step="300" value="${e.hora || ''}">
           ${e.tipo === 'tarea' && e.hora ? `<button class="boton-mini" type="button" data-apunte-sin-hora>${t('Sin hora')}</button>` : ''}
         </div>
       </div>
+      ${varios(e) ? `
+        <div class="apunte__fila">
+          <span class="campo-etiqueta">${t('Termina')} · ${t('{n} días seguidos', { n: cuantosDias({ fecha: e.iso, fechaFin: e.fechaFin }) })}</span>
+          <div class="apunte__opciones">
+            <input class="campo campo--fecha" type="date" name="diaFin" value="${e.fechaFin}" min="${aISO(sumarDias(desdeISO(e.iso), 1))}" aria-label="${t('Día en que termina')}">
+            <input class="campo campo--corto" type="time" name="horaFin" step="300" value="${e.horaFin || ''}" aria-label="${t('Hora a la que termina')}">
+          </div>
+          <p class="nota-pie apunte__ayuda">${t('Las horas puedes dejarlas vacías: serán días enteros.')}</p>
+        </div>` : ''}
       <div class="apunte__fila">
         <span class="campo-etiqueta">${t('Duración')}</span>
         <div class="apunte__opciones">
-          ${[...new Set([...DURS, e.dur])].sort((a, b) => a - b).map((m) => `<button class="filtro" type="button" data-apunte-dur="${m}" aria-pressed="${e.dur === m}">${durTexto(m)}</button>`).join('')}
+          ${[...new Set([...DURS, e.dur])].sort((a, b) => a - b).map((m) => `<button class="filtro" type="button" data-apunte-dur="${m}" aria-pressed="${!varios(e) && e.dur === m}">${durTexto(m)}</button>`).join('')}
+          <button class="filtro" type="button" data-apunte-varios aria-pressed="${varios(e)}">${t('Varios días')}</button>
         </div>
       </div>
       ${e.clave && e.tipo === 'tarea' ? `
@@ -219,7 +236,18 @@ function leerTexto(valor) {
   e.texto = (r.texto || valor).trim();
   if (!e.tocado.dia) e.iso = r.fecha || e.base.iso;
   if (!e.tocado.hora) e.hora = r.hora || e.base.hora;
+  if (!e.tocado.fin) {
+    e.fechaFin = r.fechaFin || null;
+    if (e.fechaFin && e.tipo === 'tarea' && !e.clave) e.tipo = 'evento'; // «del 3 al 6 de enero»
+  }
   if (!e.tocado.dur) e.dur = r.duracion || e.base.dur || (e.tipo === 'tarea' ? 30 : 60);
+}
+
+// Al cambiar el día en que empieza, lo de varios días sigue durando lo mismo.
+function ponerDia(iso) {
+  if (varios(e) && iso) e.fechaFin = aISO(sumarDias(desdeISO(iso), diasEntre(desdeISO(e.iso), desdeISO(e.fechaFin))));
+  e.iso = iso;
+  e.tocado.dia = true;
 }
 
 function crearDialogo() {
@@ -229,22 +257,26 @@ function crearDialogo() {
 
   dialogo.addEventListener('input', (ev) => {
     if (ev.target.id === 'apunte-texto') {
+      const antes = `${e.tipo}|${e.fechaFin}`;
       leerTexto(ev.target.value);
       e.error = '';
+      if (antes !== `${e.tipo}|${e.fechaFin}`) { pintar(); return; } // salen o se van los campos de «Termina»
       dialogo.querySelector('.apunte__resumen').textContent = resumen();
       // Se cambian los campos sin redibujar (así el teclado del móvil no se cierra)
       const f = dialogo.querySelector('form');
       f.dia.value = e.iso;
       f.hora.value = e.hora || '';
       dialogo.querySelectorAll('[data-apunte-dia]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.apunteDia === e.iso)));
-      dialogo.querySelectorAll('[data-apunte-dur]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.apunteDur) === e.dur)));
+      dialogo.querySelectorAll('[data-apunte-dur]').forEach((x) => x.setAttribute('aria-pressed', String(!varios(e) && Number(x.dataset.apunteDur) === e.dur)));
     }
   });
   dialogo.addEventListener('change', (ev) => {
     const f = ev.target.form;
     if (!f) return;
-    if (ev.target.name === 'dia' && ev.target.value) { e.iso = ev.target.value; e.tocado.dia = true; pintar(); }
+    if (ev.target.name === 'dia' && ev.target.value) { ponerDia(ev.target.value); pintar(); }
     if (ev.target.name === 'hora') { e.hora = ev.target.value || null; e.tocado.hora = true; pintar(); }
+    if (ev.target.name === 'diaFin' && ev.target.value) { e.fechaFin = ev.target.value > e.iso ? ev.target.value : null; e.tocado.fin = true; pintar(); }
+    if (ev.target.name === 'horaFin') { e.horaFin = ev.target.value || null; pintar(); }
     if (ev.target.name === 'hecha') e.hecha = ev.target.checked;
   });
   dialogo.addEventListener('click', (ev) => {
@@ -257,11 +289,18 @@ function crearDialogo() {
       if (!e.tocado.dur && !e.base.dur) e.dur = e.tipo === 'tarea' ? 30 : 60;
       pintar(`[data-apunte-tipo="${e.tipo}"]`);
     } else if (b('[data-apunte-dia]')) {
-      e.iso = b('[data-apunte-dia]').dataset.apunteDia; e.tocado.dia = true;
+      ponerDia(b('[data-apunte-dia]').dataset.apunteDia);
       pintar(`[data-apunte-dia="${e.iso}"]`);
     } else if (b('[data-apunte-dur]')) {
       e.dur = Number(b('[data-apunte-dur]').dataset.apunteDur); e.tocado.dur = true;
+      e.fechaFin = null; e.tocado.fin = true; // vuelve a ser de un día
       pintar(`[data-apunte-dur="${e.dur}"]`);
+    } else if (b('[data-apunte-varios]')) {
+      e.iso ||= diaSugerido();
+      const ya = varios(e);
+      e.tipo = 'evento'; // una tarea es de un solo día
+      e.fechaFin = ya ? null : aISO(sumarDias(desdeISO(e.iso), 1)); e.tocado.fin = true;
+      pintar(e.fechaFin ? '[name="diaFin"]' : '[data-apunte-varios]');
     } else if (b('[data-apunte-sin-hora]')) {
       e.hora = null; e.tocado.hora = true;
       pintar('#apunte-hora');
@@ -283,7 +322,7 @@ function crearDialogo() {
     ev.preventDefault();
     leerTexto(dialogo.querySelector('#apunte-texto').value);
     if (!e.texto) { e.error = t('Escribe qué es.'); pintar('#apunte-texto'); return; }
-    if (e.tipo === 'evento' && !e.hora) { e.error = t('Pon una hora para el evento (o apúntalo como tarea).'); pintar('#apunte-hora'); return; }
+    if (e.tipo === 'evento' && !e.hora && !varios(e)) { e.error = t('Pon una hora para el evento (o apúntalo como tarea).'); pintar('#apunte-hora'); return; }
     const nuevo = !e.clave;
     guardar(e);
     dialogo.close();
@@ -317,18 +356,20 @@ export function abrirApunte({ iso = null, hora = null, duracion = null, clave = 
   const r = clave ? buscar(datos(), clave) : null;
   if (clave && !r) return;
   if (r) {
-    const inicio = r.tipo === 'tarea' ? r.x.hora : r.x.inicio;
-    const dur = r.tipo === 'tarea' ? (Number(r.x.duracion) || 30) : Math.max(5, aMin(r.x.fin) - aMin(r.x.inicio));
+    const largo = r.tipo === 'evento' && r.x.fechaFin > r.x.fecha;
+    const inicio = r.tipo === 'tarea' ? r.x.hora : largo && r.x.inicio === '00:00' ? null : r.x.inicio;
+    const dur = largo ? 60 : r.tipo === 'tarea' ? (Number(r.x.duracion) || 30) : Math.max(5, aMin(r.x.fin) - aMin(r.x.inicio));
     const nombre = r.tipo === 'tarea' ? r.x.texto : r.x.nombre;
     e = {
       clave, tipo: r.tipo, iso: r.iso, hora: hora || inicio || null, dur: duracion || dur, hecha: !!r.x.hecha,
-      texto: nombre, textoEscrito: nombre, entender: false, tocado: { dia: true, hora: true, dur: true }, base: {}, error: '', avisar: false,
+      texto: nombre, textoEscrito: nombre, entender: false, tocado: { dia: true, hora: true, dur: true, fin: true },
+      fechaFin: largo ? r.x.fechaFin : null, horaFin: largo && r.x.fin !== '24:00' ? r.x.fin : null, base: {}, error: '', avisar: false,
     };
   } else {
     const tipo = guardado;
     e = {
       clave: null, tipo, iso: iso || diaSugerido(), hora, dur: duracion || (tipo === 'tarea' ? 30 : 60), hecha: false,
-      texto: '', textoEscrito: '', entender: entenderTexto, tocado: {}, error: '', avisar,
+      texto: '', textoEscrito: '', entender: entenderTexto, tocado: {}, error: '', avisar, fechaFin: null, horaFin: null,
       base: { iso: iso || diaSugerido(), hora, dur: duracion },
     };
   }

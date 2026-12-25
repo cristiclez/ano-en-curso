@@ -25,6 +25,7 @@
 import { datos, cambiar, alCambiar } from './store.js';
 import { aMin, duracionDe, excepcionDe, bloquesActivos } from './horario.js';
 import { eventosGoogle } from './google.js';
+import { citasDelDia } from './varios-dias.js';
 import {
   aISO, sumarDias, hoyISO, desdeISO,
 } from './fechas.js';
@@ -80,7 +81,7 @@ export function ocupadoDelDia(d, iso) {
   if (excepcion?.modo === 'nada') return [[0, 24 * 60]]; // viaje o vacaciones: todo el día
   const tramos = [];
   bloquesActivos(h, iso, excepcion).forEach((b) => tramos.push([aMin(b.inicio), aMin(b.fin)]));
-  h.puntuales.filter((p) => p.fecha === iso).forEach((p) => tramos.push([aMin(p.inicio), aMin(p.fin)]));
+  citasDelDia(h, iso).forEach((p) => tramos.push([aMin(p.inicio), aMin(p.fin)]));
   eventosGoogle(d, iso).forEach((e) => tramos.push([e.inicio, e.fin])); // solo la hora, nunca el título
   (d.tareas[iso] || []).filter((t) => t.hora).forEach((t) => {
     const inicio = aMin(t.hora);
@@ -97,7 +98,7 @@ function conNombreDelDia(d, iso) {
   const linea = (a, b, texto) => (b > a ? `${a}|${b}|${String(texto || '').slice(0, 60)}` : '');
   return [
     ...bloquesActivos(h, iso, excepcion).map((b) => linea(aMin(b.inicio), aMin(b.fin), b.nombre)),
-    ...h.puntuales.filter((p) => p.fecha === iso).map((p) => linea(aMin(p.inicio), aMin(p.fin), p.nombre)),
+    ...citasDelDia(h, iso).map((p) => linea(aMin(p.inicio), aMin(p.fin), p.nombre)),
     ...eventosGoogle(d, iso).map((e) => linea(e.inicio, e.fin, '')),
     ...(d.tareas[iso] || []).filter((x) => x.hora).map((x) => linea(aMin(x.hora), Math.min(24 * 60, aMin(x.hora) + duracionDe(x)), x.texto)),
   ].filter(Boolean);

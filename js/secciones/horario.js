@@ -6,6 +6,7 @@ import { cabecera, esc } from '../ui.js';
 import { datos, cambiar, nuevoId } from '../store.js';
 import { DIAS_CORTOS, hoyISO, desdeISO, nombreDiaSemana } from '../fechas.js';
 import { aMin, durTexto, restar, minutosLibres } from '../horario.js';
+import { ultimoDia, cuandoEs } from '../varios-dias.js';
 import { icono } from '../iconos.js';
 import { tr, locale } from '../i18n.js';
 
@@ -154,12 +155,12 @@ function bloques(h) {
 
 function puntuales(h) {
   const hoy = hoyISO();
-  const futuras = h.puntuales.filter((p) => p.fecha >= hoy)
+  const futuras = h.puntuales.filter((p) => ultimoDia(p) >= hoy)
     .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio));
   const lista = futuras.map((p) => `
     <li class="elemento-horario">
       <span class="elemento-horario__nombre">${esc(p.nombre)}</span>
-      <span class="elemento-horario__detalle">${fechaBonita(p.fecha)} · ${p.inicio}–${p.fin}</span>
+      <span class="elemento-horario__detalle">${ultimoDia(p) > p.fecha ? cuandoEs(p) : `${fechaBonita(p.fecha)} · ${p.inicio}–${p.fin}`}</span>
       <button class="boton-icono" type="button" data-quitar="puntuales" data-id="${p.id}" aria-label="${tr('Quitar «{x}»', { x: esc(p.nombre) })}">${icono('cerrar')}</button>
     </li>`).join('');
 

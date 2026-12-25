@@ -9,6 +9,7 @@
 //  localStorage['ano-en-curso:avisos'] = la dirección de este dispositivo (cada uno se enciende aparte).
 // =========================================================
 
+import { citasDelDia } from './varios-dias.js';
 import { datos, cambiar, alCambiar } from './store.js';
 import { GOOGLE_SERVIDOR } from './google-config.js';
 import { tokenFirebase, estadoCuenta, alCambiarCuenta } from './sync.js';
@@ -135,6 +136,9 @@ function habitosPendientes(d, iso) {
   }).length;
 }
 
+// Lo de varios días solo avisa al empezar, y si tiene hora.
+const sigue = (x) => x.dia > 1 || (!!x.cuando && x.inicio === '00:00');
+
 export function proximosAvisos(d = datos(), ahora = Date.now()) {
   const a = ajustesAvisos(d);
   const hoy = hoyISO();
@@ -144,20 +148,23 @@ export function proximosAvisos(d = datos(), ahora = Date.now()) {
     const tareas = tareasDe(d, iso).filter((x) => !x.hecha);
     const conHora = [
       ...tareas.filter((x) => x.hora).map((x) => ({ id: x.id, texto: x.texto, inicio: x.hora, fin: deMin(Math.min(aMin(x.hora) + duracionDe(x), 1439)) })),
-      ...d.horario.puntuales.filter((x) => x.fecha === iso).map((x) => ({ id: x.id || x.nombre, texto: x.nombre, inicio: x.inicio, fin: x.fin })),
-      ...planesDelDia(iso, { soloAceptados: true }).map((x) => ({ id: x.id, texto: `♥ ${x.titulo}`, inicio: x.inicio, fin: x.fin })),
+      ...citasDelDia(d.horario, iso).map((x) => ({ id: x.id || x.nombre, texto: x.nombre, inicio: x.inicio, fin: x.fin, cuando: x.cuando, sigue: sigue(x) })),
+      ...planesDelDia(iso, { soloAceptados: true }).map((x) => ({
+        id: x.id, texto: `♥ ${x.titulo}`, inicio: x.inicio, fin: x.fin, cuando: x.cuando,
+        sigue: sigue(x),
+      })),
     ].sort((x, y) => x.inicio.localeCompare(y.inicio));
 
     if (a.antes !== null) {
-      conHora.forEach((x) => lista.push({
+      conHora.filter((x) => !x.sigue).forEach((x) => lista.push({
         cuando: momento(iso, aMin(x.inicio) - a.antes), id: `${x.id}-${iso}`, titulo: x.texto,
-        cuerpo: `${x.inicio}–${x.fin}${a.antes ? ` · ${a.antes < 60 ? t('en {n} min', { n: a.antes }) : t('en 1 hora')}` : ''}`, url: '#/planner',
+        cuerpo: `${x.cuando || `${x.inicio}–${x.fin}`}${a.antes ? ` · ${a.antes < 60 ? t('en {n} min', { n: a.antes }) : t('en 1 hora')}` : ''}`, url: '#/planner',
       }));
     }
     if (a.manana && (tareas.length || conHora.length)) {
       lista.push({
         cuando: momento(iso, aMin(a.manana)), id: `manana-${iso}`, titulo: t('Tu día de hoy'),
-        cuerpo: [tareas.length ? tn(tareas.length, '{n} tarea', '{n} tareas') : '', ...conHora.slice(0, 3).map((x) => `${x.inicio} ${x.texto}`)].filter(Boolean).join(' · '),
+        cuerpo: [tareas.length ? tn(tareas.length, '{n} tarea', '{n} tareas') : '', ...conHora.slice(0, 3).map((x) => (x.sigue ? x.texto : `${x.inicio} ${x.texto}`))].filter(Boolean).join(' · '),
         url: '#/planner',
       });
     }

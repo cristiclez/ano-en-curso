@@ -13,7 +13,7 @@ import { hayNosotros, alCambiarNosotros, marcador } from '../nosotros.js';
 import {
   JUEGOS, juegoDelDia, retoLogica, partida, cambiarPartida, puntosDe, calculoTerminado, SEGUNDOS_CALCULO,
   fichasTras, operar, OPERADORES, puntosNumero, puntosDelDia, resumenSemana, resumenTotal, lunesDe,
-  miMonigote, suMonigote, guardarMonigote, monigoteSVG, OPCIONES_MONIGOTE, MONIGOTE_POR_DEFECTO, ponerAlDia,
+  miMonigote, suMonigote, guardarMonigote, monigoteSVG, DE_CARA, OPCIONES_MONIGOTE, MONIGOTE_POR_DEFECTO, ponerAlDia,
   escaleraSVG, figurasSVG, escalonDe, ganadorDelDia, OPCIONES_RIO, miRio, guardarRio, sinMovimiento,
   MAX_COSAS, cosasRio, guardarCosasRio, colocar, colocarSola, puntoEnRio, iconoDeCosa,
   ROPA, COLOR_LIBRE, conjuntos, guardarConjunto, borrarConjunto, MAX_CONJUNTOS,
@@ -37,7 +37,7 @@ let seleccion = { a: null, op: null }; // número del día: ficha y operación e
 let aviso = '';                          // mensaje corto del número del día
 let editandoMonigote = false;
 let borradorMonigote = null;
-let grupoMonigote = 'pelo';               // pestaña abierta del editor del monigote
+let grupoMonigote = 'pose';               // pestaña abierta del editor del monigote
 let vistos = {};                         // escalón que se ve de cada monigote (para animar la subida)
 let animacion = 0;
 let giros = { rio: 0, monigote: 0 };      // cuánto se ha girado cada dibujo (no se guarda)
@@ -487,8 +487,8 @@ function figurasDeHoy(iso) {
   const mios = hoy.yo?.puntos || 0;
   const suyos = hoy.pareja?.puntos || 0;
   const lider = enlazados && mios !== suyos ? (mios > suyos ? 'yo' : 'pareja') : null;
-  const figuras = [{ id: 'yo', m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? -0.45 : 0, corona: lider === 'yo' }];
-  if (enlazados) figuras.push({ id: 'pareja', m: suMonigote(), escalon: escalonDe(suyos), bx: 0.45, corona: lider === 'pareja' });
+  const figuras = [{ id: 'yo', m: miMonigote(), escalon: escalonDe(mios), bx: enlazados ? -0.8 : 0, corona: lider === 'yo' }];
+  if (enlazados) figuras.push({ id: 'pareja', m: suMonigote(), escalon: escalonDe(suyos), bx: 0.8, corona: lider === 'pareja' });
   return figuras;
 }
 
@@ -748,41 +748,56 @@ function htmlHistorial(iso) {
 const ETIQUETAS_OPCION = {
   piel: 'Piel', color: 'Color de la ropa', pelo: 'Peinado', colorPelo: 'Color de pelo', cara: 'Expresión', ojos: 'Ojos',
   cejas: 'Cejas', mejillas: 'Mejillas', barba: 'Bigote o barba', prenda: 'Prenda', estampado: 'Estampado',
-  abajo: 'Pantalón o falda', zapatos: 'Zapatos', accesorio: 'Accesorio', mascota: 'Mascota', temporada: 'Ropa de temporada',
+  abajo: 'Pantalón o falda', zapatos: 'Zapatos', mascota: 'Mascota', temporada: 'Ropa de temporada',
+  pose: 'Pose', colorOjos: 'Color de ojos', colorDibujo: 'Color del dibujo', cabeza: 'En la cabeza', colorCabeza: 'Color de lo de la cabeza', gafas: 'Gafas',
+  pendientes: 'En las orejas', cuello: 'En el cuello', colorCuello: 'Color de lo del cuello', espalda: 'En la espalda', colorEspalda: 'Color de lo de la espalda',
   colorAbajo: 'Color de abajo', calzado: 'Tipo de calzado', altura: 'Altura', mano: 'En la mano',
 };
 const NOMBRES_OPCION = {
-  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', media: 'Media melena', coletas: 'Dos coletas', monitos: 'Dos moñitos', tupe: 'Tupé', afro: 'Afro', ninguno: 'Sin pelo' },
-  cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila', risa: 'Risa', enamorada: 'Enamorada', pensando: 'Pensando' },
+  pelo: { corto: 'Corto', largo: 'Largo', mono: 'Moño', rizos: 'Rizos', coleta: 'Coleta', flequillo: 'Flequillo', trenzas: 'Trenzas', cresta: 'Cresta', media: 'Media melena', coletas: 'Dos coletas', monitos: 'Dos moñitos', tupe: 'Tupé', afro: 'Afro', puntas: 'De punta', bob: 'Melena corta', ninguno: 'Sin pelo' },
+  cara: { sonrisa: 'Sonrisa', guino: 'Guiño', sorpresa: 'Sorpresa', tranquila: 'Tranquila', risa: 'Risa', enamorada: 'Enamorada', pensando: 'Pensando', lengua: 'Sacando la lengua', timida: 'Timidez', dormida: 'Con sueño', triste: 'Tristeza', enfadada: 'Enfado' },
+  pose: { normal: 'De pie', saluda: 'Saludando', arriba: 'Brazos arriba', jarras: 'Manos en la cintura', sentada: 'En el suelo', baila: 'Bailando', corazon: 'Con un corazón', mano: 'Dando la mano' },
+  colorOjos: {}, colorDibujo: { claro: 'Blanco' }, colorCabeza: { suyo: 'El suyo' }, colorCuello: { suyo: 'El suyo' }, colorEspalda: { suyo: 'El suyo' },
   temporada: { si: 'Según la estación', no: 'No, gracias' },
   ojos: { redondos: 'Redondos', grandes: 'Grandes', puntitos: 'Puntitos', pestanas: 'Con pestañas' },
   cejas: { nada: 'Sin cejas', finas: 'Finas', gruesas: 'Gruesas' },
   mejillas: { nada: 'Nada', coloretes: 'Coloretes', pecas: 'Pecas', 'las-dos': 'Coloretes y pecas' },
   barba: { nada: 'Nada', bigote: 'Bigote', perilla: 'Perilla', barba: 'Barba' },
-  prenda: { camiseta: 'Camiseta', jersey: 'Jersey', vestido: 'Vestido', tirantes: 'De tirantes', chaqueta: 'Chaqueta', peto: 'Peto', sudadera: 'Sudadera' },
-  estampado: { liso: 'Liso', rayas: 'Rayas', lunares: 'Lunares' },
+  prenda: { camiseta: 'Camiseta', jersey: 'Jersey', vestido: 'Vestido', tirantes: 'De tirantes', chaqueta: 'Chaqueta', peto: 'Peto', sudadera: 'Sudadera', camisa: 'Camisa', abrigo: 'Abrigo' },
+  estampado: { liso: 'Liso', rayas: 'Rayas', lunares: 'Lunares', cuadros: 'Cuadros', corazon: 'Corazón', estrella: 'Estrella' },
   abajo: { pantalon: 'Pantalón', corto: 'Pantalón corto', falda: 'Falda', 'falda-larga': 'Falda larga', campana: 'De campana' },
   colorAbajo: { igual: 'A juego' },
   calzado: { zapatos: 'Zapatos', botas: 'Botas', zapatillas: 'Zapatillas' },
   altura: { bajo: 'Bajito', medio: 'Normal', alto: 'Alto' },
-  mano: { nada: 'Nada', globo: 'Globo', helado: 'Helado', cafe: 'Café', ramo: 'Ramo de flores', libro: 'Libro', paraguas: 'Paraguas' },
+  mano: { nada: 'Nada', globo: 'Globo', helado: 'Helado', cafe: 'Café', ramo: 'Ramo de flores', libro: 'Libro', paraguas: 'Paraguas', varita: 'Varita', camara: 'Cámara de fotos', guitarra: 'Guitarra' },
   zapatos: { ninguno: 'Sin zapatos' },
-  accesorio: { nada: 'Nada', gafas: 'Gafas', gorro: 'Gorro', pajarita: 'Pajarita', flor: 'Flor', pendientes: 'Pendientes de oro', bufanda: 'Bufanda', 'corona-flores': 'Corona de flores', auriculares: 'Auriculares', 'gafas-sol': 'Gafas de sol', lazo: 'Lazo', sombrero: 'Sombrero', mochila: 'Mochila', capa: 'Capa' },
-  mascota: { nada: 'Ninguna', gato: 'Gato', perro: 'Perro', pollito: 'Pollito', conejo: 'Conejo', zorro: 'Zorro', tortuga: 'Tortuga', pinguino: 'Pingüino', dragon: 'Dragón' },
+  cabeza: { nada: 'Nada', gorro: 'Gorro', gorra: 'Gorra', boina: 'Boina', sombrero: 'Sombrero', chistera: 'Chistera', corona: 'Corona', 'corona-flores': 'Corona de flores', flor: 'Flor', lazo: 'Lazo', orejas: 'Orejas de gato', auriculares: 'Auriculares' },
+  gafas: { nada: 'Sin gafas', gafas: 'Gafas', sol: 'Gafas de sol', corazones: 'De corazones', parche: 'Parche pirata' },
+  pendientes: { nada: 'Nada', oro: 'Pendientes de oro', plata: 'De plata', perlas: 'Perlas', corazones: 'Corazones' },
+  cuello: { nada: 'Nada', bufanda: 'Bufanda', panuelo: 'Pañuelo', pajarita: 'Pajarita', corbata: 'Corbata', collar: 'Collar' },
+  espalda: { nada: 'Nada', mochila: 'Mochila', capa: 'Capa', alas: 'Alas de ángel', mariposa: 'Alas de mariposa' },
+  mascota: { nada: 'Ninguna', gato: 'Gato', perro: 'Perro', pollito: 'Pollito', conejo: 'Conejo', zorro: 'Zorro', tortuga: 'Tortuga', pinguino: 'Pingüino', panda: 'Panda', rana: 'Rana', unicornio: 'Unicornio', dragon: 'Dragón' },
 };
 // Las opciones van en pestañas, para que el editor no sea eterno en el móvil.
 const GRUPOS_MONIGOTE = [
+  { id: 'pose', nombre: 'Pose', claves: ['pose', 'mano', 'mascota'] },
+  { id: 'cara', nombre: 'Cara', claves: ['cara', 'ojos', 'colorOjos', 'cejas', 'mejillas', 'barba', 'piel', 'altura'] },
   { id: 'pelo', nombre: 'Pelo', claves: ['pelo', 'colorPelo'] },
-  { id: 'cara', nombre: 'Cuerpo', claves: ['piel', 'altura', 'cara', 'ojos', 'cejas', 'mejillas', 'barba'] },
-  { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'abajo', 'colorAbajo', 'calzado', 'zapatos'] },
-  { id: 'extras', nombre: 'Extras', claves: ['accesorio', 'mano', 'mascota', 'temporada'] },
+  { id: 'ropa', nombre: 'Ropa', claves: ['prenda', 'color', 'estampado', 'colorDibujo', 'abajo', 'colorAbajo', 'calzado', 'zapatos'] },
+  { id: 'extras', nombre: 'Complementos', claves: ['cabeza', 'colorCabeza', 'gafas', 'pendientes', 'cuello', 'colorCuello', 'espalda', 'colorEspalda', 'temporada'] },
   { id: 'conjuntos', nombre: 'Conjuntos', claves: [] },
 ];
+// Los colores que no pintan nada con lo que llevas puesto no se enseñan.
+const SIN_USO = {
+  colorDibujo: (m) => m.estampado === 'liso', colorCabeza: (m) => m.cabeza === 'nada' && !['coleta', 'coletas', 'trenzas'].includes(m.pelo),
+  colorCuello: (m) => m.cuello === 'nada', colorEspalda: (m) => m.espalda === 'nada', calzado: (m) => m.zapatos === 'ninguno',
+};
 // Las opciones de color se pintan como círculos.
+const complemento = (v) => (v.startsWith('#') ? v : null);
 const COLOR_OPCION = {
   piel: (v) => v,
   color: (v) => `var(--${v}-fuerte)`,
-  colorPelo: (v) => v,
+  colorPelo: (v) => v, colorOjos: (v) => v, colorDibujo: complemento, colorCabeza: complemento, colorCuello: complemento, colorEspalda: complemento,
   colorAbajo: (v) => (v === 'igual' ? null : v),
   zapatos: (v) => (v === 'ninguno' ? null : v),
 };
@@ -838,16 +853,23 @@ function htmlMonigote() {
   return `
     <section class="tarjeta tarjeta--monigote" aria-labelledby="titulo-monigote">
       <h2 class="tarjeta__titulo" id="titulo-monigote">${t('Mi monigote')}</h2>
-      <div class="monigote-vista monigote-vista--editar girar" data-girar="monigote">${dibujoMonigote(m)}</div>
-      ${botonesGirar('monigote')}
+      <div class="monigote-editor">
+      <div class="monigote-editor__vista">
+        <div class="monigote-vista girar" data-girar="monigote">${dibujoMonigote(m)}</div>
+        ${botonesGirar('monigote')}
+      </div>
+      <div>
       <div class="filtros monigote-grupos" role="group" aria-label="${t('Qué quieres cambiar')}">
         ${GRUPOS_MONIGOTE.map((g) => `<button type="button" class="filtro" data-grupo-monigote="${g.id}" aria-pressed="${g.id === grupo.id}">${t(g.nombre)}</button>`).join('')}
       </div>
-      ${grupo.id === 'conjuntos' ? panelConjuntos() : grupo.claves.map(muestras).join('')}
+      ${grupo.id === 'conjuntos' ? panelConjuntos() : grupo.claves.filter((c) => !SIN_USO[c]?.(m)).map(muestras).join('')}
+      ${grupo.id === 'pose' && hayNosotros() ? `<p class="nota-pie">${t('«Dando la mano»: en Inicio salís cogidos de la mano, basta con que lo elija uno de los dos.')}</p>` : ''}
       <div class="ajuste-botones">
         <button class="boton" type="button" data-guardar-monigote>${t('Guardar')}</button>
         <button class="boton boton--suave" type="button" data-cancelar-monigote>${t('Cancelar')}</button>
         <button class="boton boton--suave" type="button" data-monigote-azar>🎲 ${t('Al azar')}</button>
+      </div>
+      </div>
       </div>
     </section>`;
 }
@@ -862,16 +884,16 @@ function html() {
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: 'Jugamos, *cada día*' })}
     <div class="juegos">
-      ${htmlEscalera(iso, info)}
       <div class="juegos__reto">
         ${htmlFases(p, juego)}
         ${htmlRetoActual(iso, p, juego)}
       </div>
+      ${htmlEscalera(iso, info)}
       <div class="juegos__lado">
         ${htmlMarcador(iso)}
         ${htmlHistorial(iso)}
-        ${htmlMonigote()}
       </div>
+      ${htmlMonigote()}
     </div>`;
 }
 
@@ -881,7 +903,7 @@ export default {
     aviso = '';
     editandoMonigote = false;
     vistos = {};
-    giros = { rio: 0, monigote: 0 };
+    giros = { rio: 0, monigote: DE_CARA };
     decorando = false;
     avisoRio = '';
     enMano = '';
@@ -1320,7 +1342,8 @@ export default {
       } else if (b('[data-monigote-azar]')) {
         // La piel y la altura son suyas: no cambian al azar.
         const uno = (lista) => lista[Math.floor(Math.random() * lista.length)];
-        borradorMonigote = Object.fromEntries(Object.entries(OPCIONES_MONIGOTE).map(([k, lista]) => [k, ['piel', 'altura', 'barba', 'temporada'].includes(k) ? borradorMonigote[k] : uno(lista)]));
+        borradorMonigote = Object.fromEntries(Object.entries(OPCIONES_MONIGOTE).map(([k, lista]) => [k, ['piel', 'altura', 'barba', 'temporada', 'pose'].includes(k) || (['gafas', 'cuello', 'espalda', 'cabeza', 'pendientes', 'mano'].includes(k) && Math.random() < 0.5)
+          ? (['piel', 'altura', 'barba', 'temporada', 'pose'].includes(k) ? borradorMonigote[k] : 'nada') : uno(lista)]));
         pintar('[data-monigote-azar]');
       } else if (b('[data-guardar-monigote]')) {
         guardarMonigote(borradorMonigote);

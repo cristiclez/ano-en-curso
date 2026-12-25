@@ -18,7 +18,7 @@
 //    repetidas:         [ reglas de las tareas que se repiten ] (forma en js/repetidas.js)
 //    horario:           { jornadas: [7 × { inicio, fin } | null] (0 = lunes; null = no hago tareas),
 //                         bloques: [ { id, nombre, tipo?: 'trabajo'|'estudio'|'', dias: [0-6], inicio, fin } ]   ocupaciones fijas,
-//                         puntuales: [ { id, nombre, fecha, inicio, fin, nota? } ]       citas sueltas,
+//                         puntuales: [ { id, nombre, fecha, fechaFin?, inicio, fin, nota? } ]       citas sueltas,
 //                         excepciones: [ { id, nombre, desde, hasta, modo: 'nada'|'libre',
 //                                          horas?: { inicio, fin } (viaje en el que sí hace tareas),
 //                                          quitar?: [idBloque] (festivo: qué ocupaciones fijas no cuentan; sin lista, ninguna) } ],

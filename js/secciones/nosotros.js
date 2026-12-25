@@ -8,7 +8,7 @@ import { icono } from '../iconos.js';
 import { datos } from '../store.js';
 import { t, tn, locale } from '../i18n.js';
 import {
-  aISO, desdeISO, hoyISO, sumarDias, inicioSemana, fechaLarga, fechaCorta, nombreMes, DIAS_CORTOS,
+  aISO, desdeISO, hoyISO, sumarDias, inicioSemana, fechaLarga, fechaCorta, nombreMes, diasEntre, DIAS_CORTOS,
 } from '../fechas.js';
 import {
   aMin, deMin, durTexto, restar,
@@ -17,7 +17,7 @@ import { htmlDiaDeDos, bloquesDelDia } from '../dia-horas.js';
 import { conectarAgenda } from '../agenda.js';
 import { conectarFichas } from '../ficha.js';
 import { sugerirDia } from '../apunte.js';
-import { enlaceGoogle } from '../calendario.js';
+import { enlaceGoogle, enlaceGoogleVarios } from '../calendario.js';
 import { cabezasDelDia } from '../juegos.js';
 import {
   estadoPareja, nombrePareja, ocupadoPareja, diaPareja, compartoNombres, compartirNombres, hayDatosPareja, ocupadoDelDia, alCambiarPareja,
@@ -25,7 +25,7 @@ import {
 import {
   hayNosotros, yoSoy, todosLosPlanes, planesDelDia, fechasDelDia, todasLasFechas, tocaFecha, aniosDe,
   proponerPlan, aceptarPlan, rechazarPlan, borrarPlan, anadirFecha, borrarFecha, alCambiarNosotros,
-  fichaPareja, idiomaComun, guardarIdiomaComun,
+  fichaPareja, idiomaComun, guardarIdiomaComun, finDelPlan, cuandoEsPlan,
 } from '../nosotros.js';
 import {
   fichaPropia, textoOcupacion, nombreLenguaMaterna, edad,
@@ -49,12 +49,13 @@ let mensaje = null;  // { tipo, texto }
 let borrador = null; // { fecha, inicio, fin } para el formulario de plan
 
 const otro = () => esc(nombrePareja() || t('tu pareja'));
-const textoHoras = (p) => `${p.inicio}–${p.fin}`;
+const textoHoras = (p) => (p.cuando ? `(${p.cuando})` : `${p.inicio}–${p.fin}`);
 
 // ---------- Cálculos del día ----------
 
+const sinPlanes = (iso) => ocupadoDelDia(datos(), iso).map(([inicio, fin]) => ({ inicio, fin }));
 function ocupadoMio(iso) {
-  const mio = ocupadoDelDia(datos(), iso).map(([inicio, fin]) => ({ inicio, fin }));
+  const mio = sinPlanes(iso);
   const planes = planesDelDia(iso, { soloAceptados: true }).map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin) }));
   return [...mio, ...planes];
 }
@@ -99,11 +100,11 @@ function htmlAviso() {
 
 function htmlPropuestas() {
   const yo = yoSoy();
-  const pendientes = todosLosPlanes().filter((p) => p.fecha >= hoyISO() || p.estado === 'rechazado')
+  const pendientes = todosLosPlanes().filter((p) => finDelPlan(p) >= hoyISO() || p.estado === 'rechazado')
     .filter((p) => p.estado === 'propuesto' || (p.estado === 'rechazado' && p.creadoPor === yo));
   if (!pendientes.length) return '';
   const fila = (p) => {
-    const cuando = `${fechaCorta(desdeISO(p.fecha))} · ${textoHoras(p)}`;
+    const cuando = cuandoEsPlan(p);
     const nota = p.nota ? `<span class="plan__nota">${esc(p.nota)}</span>` : '';
     let texto; let botones;
     if (p.estado === 'rechazado') {
@@ -152,7 +153,7 @@ function htmlMes() {
       ...planes.map((p) => `<span class="marca-dia marca-dia--plan ${p.estado === 'propuesto' ? 'marca-dia--propuesto' : ''}"></span>`),
       ...fechas.map(() => '<span class="marca-dia marca-dia--fecha"></span>'),
     ].slice(0, 4).join('');
-    const viaje = todoElDia(mio) || (sabe && todoElDia(suyo)) ? `<span class="cal__viaje" aria-hidden="true">✈</span>` : '';
+    const viaje = todoElDia(sinPlanes(iso)) || (sabe && todoElDia(suyo)) ? `<span class="cal__viaje" aria-hidden="true">✈</span>` : '';
     const barra = (lista, clase) => `<span class="cal__barra ${clase}"><span style="width:${Math.round(fraccion(lista) * 100)}%"></span></span>`;
     const etiqueta = [
       fechaLarga(dia),
@@ -198,16 +199,16 @@ function htmlDosDias(iso, libres) {
   const sabe = hayDatosPareja(iso);
   const mio = ocupadoMio(iso);
   const suyo = ocupadoPareja(iso);
-  const planes = planesDelDia(iso).map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: `♥ ${p.titulo}`, tipo: p.estado === 'aceptado' ? 'plan' : 'propuesta', origen: 'plan' }));
+  const planes = planesDelDia(iso).map((p) => ({ inicio: aMin(p.inicio), fin: aMin(p.fin), texto: `♥ ${p.titulo}`, tipo: p.estado === 'aceptado' ? 'plan' : 'propuesta', origen: 'plan', cuando: p.cuando }));
   const propuestas = planes.filter((p) => p.tipo === 'propuesta');
-  const fueraYo = todoElDia(mio); const fueraEl = sabe && todoElDia(suyo);
+  const fueraYo = todoElDia(sinPlanes(iso)); const fueraEl = sabe && todoElDia(suyo);
   const sinHora = (datos().tareas[iso] || []).filter((x) => !x.hora && !x.hecha).length;
   const n = new Date();
   const cabeza = (clase, nombre, nota) => `<strong><span class="punto punto--${clase}" aria-hidden="true"></span> ${nombre}</strong><small>${nota}</small>`;
   return `
     ${htmlDiaDeDos([
     { iso, cabecera: cabeza('yo', t('Yo'), fueraYo ? `✈ ${t('fuera todo el día')}` : sinHora ? t('+{n} sin hora', { n: sinHora }) : !mio.length ? t('libre todo el día') : ''), bloques: [...bloquesDelDia(datos(), iso), ...propuestas] },
-    { dia: iso, cabecera: cabeza('pareja', otro(), !sabe ? t('aún no sé su horario de este día') : fueraEl ? `✈ ${t('fuera todo el día')}` : !suyo.length ? t('libre todo el día') : ''), bloques: [...(fueraEl ? [] : diaPareja(iso).map((o) => ({ ...o, texto: o.texto || t('Ocupado'), tipo: 'pareja', origen: o.texto ? 'pareja-nombre' : 'pareja' }))), ...planes] },
+    { dia: iso, cabecera: cabeza('pareja', otro(), !sabe ? t('aún no sé su horario de este día') : fueraEl ? `✈ ${t('fuera todo el día')}` : !suyo.length && !planes.some((p) => p.tipo === 'plan') ? t('libre todo el día') : ''), bloques: [...(fueraEl ? [] : diaPareja(iso).map((o) => ({ ...o, texto: o.texto || t('Ocupado'), tipo: 'pareja', origen: o.texto ? 'pareja-nombre' : 'pareja' }))), ...planes] },
   ], { ahora: iso === hoyISO() ? n.getHours() * 60 + n.getMinutes() : null, libres: libres || [] })}
     <p class="nota-pie">${libres?.length ? `<span class="muestra-libre" aria-hidden="true"></span> ${t('En verde, cuando estáis libres los dos.')} ` : ''}${t('Toca una hora de tu columna para apuntar algo.')}</p>
     <label class="campo-linea"><input type="checkbox" data-con-nombres ${compartoNombres() ? 'checked' : ''}> ${t('Que {nombre} vea también qué hago, no solo las horas', { nombre: otro() })}</label>
@@ -224,14 +225,15 @@ function htmlDia() {
     return `<li class="dia-fecha">${TIPOS_FECHA[f.tipo]?.emoji || '⭐'} <strong>${esc(f.titulo)}</strong>${extra}</li>`;
   }).join('');
   const planes = planesDelDia(iso).map((p) => {
+    const entero = todosLosPlanes().find((x) => x.id === p.id); // sin cortar por días
     const tarea = { texto: p.titulo, hora: p.inicio, duracion: Math.max(15, aMin(p.fin) - aMin(p.inicio)) };
     const google = p.estado === 'aceptado' && !pasado
-      ? `<a class="boton-mini" href="${enlaceGoogle(tarea, iso)}" target="_blank" rel="noopener">📅 ${t('Al calendario')}</a>` : '';
+      ? `<a class="boton-mini" href="${esc(p.dias ? enlaceGoogleVarios(entero) : enlaceGoogle(tarea, iso))}" target="_blank" rel="noopener">📅 ${t('Al calendario')}</a>` : '';
     const estado = p.estado === 'propuesto' ? `<span class="chip chip--propuesta">${t('propuesta')}</span>` : '';
     return `
       <li class="plan">
-        <span class="tarea__hora">${p.inicio}<small>${p.fin}</small></span>
-        <span class="plan__texto"><strong>♥ ${esc(p.titulo)}</strong> ${estado}${p.nota ? `<span class="plan__nota">${esc(p.nota)}</span>` : ''}</span>
+        <span class="tarea__hora">${p.entero ? `<small>${t('todo el día')}</small>` : `${p.inicio}<small>${p.fin}</small>`}</span>
+        <span class="plan__texto"><strong>♥ ${esc(p.titulo)}</strong> ${estado}${p.cuando ? `<span class="plan__nota">${p.cuando}</span>` : ''}${p.nota ? `<span class="plan__nota">${esc(p.nota)}</span>` : ''}</span>
         <span class="plan__botones">${google}
           <button class="boton-icono boton-icono--visible" type="button" data-cancelar-plan="${p.id}" aria-label="${t('Cancelar plan')}">${icono('cerrar')}</button>
         </span>
@@ -269,14 +271,15 @@ function htmlFormularioPlan(iso) {
     <form class="form-plan" data-accion="plan" id="form-plan">
       <h3 class="subtitulo">${t('Proponer un plan')}</h3>
       <input class="campo" name="titulo" id="plan-titulo" maxlength="80" required placeholder="${t('¿Qué hacemos? (cena, cine, paseo…)')}" aria-label="${t('Plan')}">
-      <div class="form-plan__fila">
-        <input class="campo campo--fecha" type="date" name="fecha" value="${b.fecha}" min="${hoyISO()}" required aria-label="${t('Día')}">
+      <div class="form-plan__cuando">
+        <span>${t('Desde')}</span>
+        <input class="campo campo--fecha" type="date" name="fecha" value="${b.fecha}" min="${hoyISO()}" required aria-label="${t('Día en que empieza')}">
+        <input class="campo campo--hora" type="time" name="inicio" value="${b.inicio}" required aria-label="${t('Hora a la que empieza')}">
+        <span>${t('Hasta')}</span>
+        <input class="campo campo--fecha" type="date" name="fechaFin" value="${b.fecha}" min="${b.fecha}" required aria-label="${t('Día en que termina')}">
+        <input class="campo campo--hora" type="time" name="fin" value="${b.fin}" required aria-label="${t('Hora a la que termina')}">
       </div>
-      <div class="form-plan__fila">
-        <input class="campo campo--hora" type="time" name="inicio" value="${b.inicio}" required aria-label="${t('Desde')}">
-        <span aria-hidden="true">–</span>
-        <input class="campo campo--hora" type="time" name="fin" value="${b.fin}" required aria-label="${t('Hasta')}">
-      </div>
+      <p class="nota-pie" data-ayuda-dias aria-live="polite">${t('¿Dura varios días? Cambia el día de «Hasta».')}</p>
       <input class="campo" name="nota" maxlength="140" placeholder="${t('Una nota, si quieres (dónde, qué llevar…)')}" aria-label="${t('Nota')}">
       <button class="boton" type="submit">${t('Proponer plan')}</button>
       <p class="nota-pie">${t('{nombre} lo verá como propuesta y podrá aceptarlo. Cuando lo acepte, saldrá en la agenda de los dos.', { nombre: otro() })}</p>
@@ -398,6 +401,22 @@ const ERRORES = {
   error: 'No se ha podido guardar. Revisa tu internet e inténtalo de nuevo.',
 };
 
+// El día de «Hasta» sigue al de «Desde». Con varios días, las horas son opcionales.
+function ajustarDias(f, tocado) {
+  f.fin.setCustomValidity('');
+  if (tocado === 'fecha' && f.fecha.value) {
+    const seguia = !f.fechaFin.value || f.fechaFin.value === f.fechaFin.min;
+    f.fechaFin.min = f.fecha.value;
+    if (seguia || f.fechaFin.value < f.fecha.value) f.fechaFin.value = f.fecha.value;
+  }
+  const varios = f.fechaFin.value > f.fecha.value;
+  f.inicio.required = !varios;
+  f.fin.required = !varios;
+  f.querySelector('[data-ayuda-dias]').textContent = varios
+    ? t('{n} días seguidos. Las horas puedes dejarlas vacías.', { n: diasEntre(desdeISO(f.fecha.value), desdeISO(f.fechaFin.value)) + 1 })
+    : t('¿Dura varios días? Cambia el día de «Hasta».');
+}
+
 export default {
   render(lienzo) {
     if (!mes) { const h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); }
@@ -467,6 +486,8 @@ export default {
     conectarFichas(lienzo);
     lienzo.addEventListener('change', (e) => {
       if (e.target.matches('[data-con-nombres]')) { compartirNombres(e.target.checked); pintar('[data-con-nombres]'); }
+      const f = e.target.form;
+      if (f?.dataset.accion === 'plan') ajustarDias(f, e.target.name);
     });
 
     lienzo.addEventListener('submit', async (e) => {
@@ -475,11 +496,17 @@ export default {
         e.preventDefault();
         const titulo = f.titulo.value.trim();
         const { value: fecha } = f.fecha;
+        const fechaFin = f.fechaFin.value > fecha ? f.fechaFin.value : fecha;
         const inicio = f.inicio.value; const fin = f.fin.value;
-        if (!titulo || !fecha || !inicio || !fin) return;
-        if (aMin(fin) <= aMin(inicio)) { mensaje = { tipo: 'error', texto: t('La hora de fin tiene que ser después de la de inicio.') }; pintar(); return; }
+        if (!titulo || !fecha || (fechaFin === fecha && (!inicio || !fin))) return;
+        if (fechaFin === fecha && aMin(fin) <= aMin(inicio)) {
+          // Sin volver a pintar, para no perder lo escrito.
+          f.fin.setCustomValidity(t('La hora de fin tiene que ser después de la de inicio.'));
+          f.fin.reportValidity();
+          return;
+        }
         borrador = null;
-        const error = await proponerPlan({ titulo, fecha, inicio, fin, nota: f.nota.value.trim() });
+        const error = await proponerPlan({ titulo, fecha, fechaFin, inicio, fin, nota: f.nota.value.trim() });
         if (!error) {
           elegido = fecha;
           const d = desdeISO(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);

@@ -8,7 +8,7 @@ import { datos, cambiar, nuevoId } from './store.js';
 import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
 import { MUEBLES, COLORES_MUEBLE } from './muebles.js';
-import { cubitosMonigote, miMonigote, suMonigote } from './monigote.js';
+import { monigoteEn, alLado, miMonigote, suMonigote } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { gastadoEnCiudad } from './ciudad.js';
 import { misMonedas, susMonedas, REGALO } from './monedas.js';
@@ -17,7 +17,7 @@ import { hayNosotros, casaComun, guardarMuebleComun, guardarEstiloComun, yoSoy }
 export const N = 8;
 const ALTO = 3.7;
 const A = 26;
-const TAM = 0.27; // un cubito del monigote
+const TAM = 0.34; // un cubito del monigote (más pequeño si casi no hay sitio)
 export const MAX_MUEBLES = 45;
 
 export const PAREDES = { crema: '#F3E6D0', rosa: '#F0CBD3', azul: '#C5DDE8', verde: '#CFDDB8', lila: '#DCD0E4', melocoton: '#F5D3BC', granate: '#9A4A5A', noche: '#4A5578' };
@@ -118,9 +118,18 @@ export const piezasMueble = (m, { luz = false, noche = false } = {}) => girarPie
   MUEBLES[m.t].piezas({ c: COLORES_MUEBLE[m.c || 0], luz, noche }).map((b) => ({ ...b, marcas: b.marcas || [] })), MUEBLES[m.t], m, MUEBLES[m.t].z || 0,
 );
 
-// Dónde se ponen los monigotes: en el hueco libre más cercano a la parte de delante del centro.
-function sitiosLibres(lista, cuantos) {
+// Dónde se ponen los monigotes: [{ x, y, tam }]. Juntos, en el hueco libre más cercano a la parte de delante del centro;
+// si no caben juntos, cada uno donde pueda.
+function sitiosLibres(lista, cuantos, lado) {
   const llenos = lista.filter((m) => MUEBLES[m.t].donde === 'suelo').map(hueco);
+  const libre = (s) => !llenos.some((o) => seTocan(s, o));
+  const L = cuantos > 1 ? 2.5 : 1.5;
+  const juntos = [];
+  for (let x = 0; x <= N - L; x += 0.25) for (let y = 0; y <= N - L; y += 0.25) if (libre([x, y, L, L])) juntos.push([x + L / 2, y + L / 2]);
+  if (juntos.length) {
+    const [cx, cy] = juntos.sort((a, b) => Math.hypot(a[0] - 4, a[1] - 4.6) - Math.hypot(b[0] - 4, b[1] - 4.6))[0];
+    return [...Array(cuantos)].map((_, i) => { const d = cuantos > 1 ? (i ? 0.85 : -0.85) : 0; return { x: cx + d * lado[0], y: cy + d * lado[1], tam: TAM }; });
+  }
   const sitios = [];
   for (let x = 0.2; x <= N - 1.6; x += 0.35) for (let y = 0.2; y <= N - 1; y += 0.35) sitios.push([x, y, 1.4, 0.8]);
   sitios.sort((a, b) => Math.hypot(a[0] - 3.4, a[1] - 4.6) - Math.hypot(b[0] - 3.4, b[1] - 4.6));
@@ -129,7 +138,7 @@ function sitiosLibres(lista, cuantos) {
     if (puestos.length === cuantos) break;
     if (![...llenos, ...puestos].some((o) => seTocan(s, o))) { puestos.push(s); }
   }
-  return puestos;
+  return puestos.map(([x, y]) => ({ x: x + 0.7, y: y + 0.4, tam: 0.26 }));
 }
 
 export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false } = {}) {
@@ -179,10 +188,9 @@ export function casaSVG({ giro = 0, elegido = '', etiqueta = '', girando = false
 
   // Los monigotes, donde haya sitio
   const quienes = [['yo', miMonigote()], ...(hayNosotros() ? [['pareja', suMonigote()]] : [])];
-  const sitios = sitiosLibres(lista, quienes.length);
+  const sitios = sitiosLibres(lista, quienes.length, alLado(e));
   const gente = quienes.slice(0, sitios.length).map(([id, m], i) => {
-    const cajas = cubitosMonigote(m, { mascota: false })
-      .map((v) => ({ ...v, x: sitios[i][0] + (v.x + 1) * TAM, y: sitios[i][1] + v.y * TAM, z: 0.05 + v.z * TAM, w: v.w * TAM, d: v.d * TAM, h: v.h * TAM }));
+    const cajas = monigoteEn(m, [sitios[i].x, sitios[i].y, 0.05], sitios[i].tam);
     return { ...envolver(cajas), cajas, clave: `${id}:0` };
   });
 

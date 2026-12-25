@@ -15,7 +15,7 @@
 // =========================================================
 
 import { esc } from './ui.js';
-import { aMin, deMin, duracionDe, planDelDia } from './horario.js';
+import { aMin, deMin, duracionDe, planDelDia, horasTexto } from './horario.js';
 import { tr } from './i18n.js';
 import { datosInfo } from './ficha.js';
 
@@ -41,7 +41,8 @@ function enColumnas(bloques) {
 export function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
   return [
     ...plan.ocupados.map((o) => ({
-      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, mover: o.tipo === 'cita' && o.id ? `c:${o.id}` : null,
+      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, mover: o.tipo === 'cita' && o.id && !o.cuando ? `c:${o.id}` : null, cuando: o.cuando,
+      ficha: o.tipo === 'cita' && o.id && o.cuando ? `c:${o.id}` : null, // de varios días: se toca, pero no se arrastra
     })),
     ...plan.google.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'google' })),
     ...(d.tareas[iso] || []).filter((x) => x.hora).map((x) => ({
@@ -50,14 +51,21 @@ export function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
   ];
 }
 
+// Los planes de varios días: el que ocupa el día entero va como una tira arriba (así debajo se puede apuntar);
+// y lo que viene del día anterior o sigue al siguiente no obliga a enseñar la madrugada.
+const esEntero = (b) => !!b.cuando && b.inicio <= 0 && b.fin >= 24 * 60;
+
 // De 7:00 a 22:00, o más si hay algo antes o después. Con «empieza», desde esa hora
 // (lo que acaba antes no se ve; lo que empieza antes se corta arriba).
-function rango(bloques, empieza = null) {
+function rango(todos, empieza = null) {
+  const bloques = todos.filter((b) => !esEntero(b)).map((b) => (b.cuando || String(b.tipo).startsWith('pareja')
+    ? { inicio: b.inicio <= 0 ? Math.min(7 * 60, b.fin - 60) : b.inicio, fin: b.fin >= 24 * 60 ? Math.max(22 * 60, b.inicio + 60) : b.fin } : b));
+  const tira = todos.some(esEntero) ? 60 : 0; // sitio para la tira
   if (empieza !== null) {
     return { desde: empieza, hasta: Math.max(22 * 60, empieza + 4 * 60, ...bloques.map((b) => Math.ceil(b.fin / 60) * 60)) };
   }
   return {
-    desde: Math.min(7 * 60, ...bloques.map((b) => Math.floor(b.inicio / 60) * 60)),
+    desde: Math.max(0, Math.min(7 * 60, ...bloques.map((b) => Math.floor(b.inicio / 60) * 60)) - tira),
     hasta: Math.max(22 * 60, ...bloques.map((b) => Math.ceil(b.fin / 60) * 60)),
   };
 }
@@ -69,12 +77,15 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     lineas += `<div class="horas__linea" style="top:${y(h)}px">${etiquetas ? `<span>${deMin(h)}</span>` : ''}</div>`;
   }
   const huecos = libres.map((l) => `<div class="horas__libre" style="top:${y(l.inicio)}px;height:${y(l.fin) - y(l.inicio)}px"></div>`).join('');
-  const piezas = enColumnas(bloques).map((b) => {
-    const alto = Math.max(20, y(b.fin) - y(b.inicio) - 2);
+  const enteros = bloques.filter(esEntero);
+  const tiras = enteros.map((b, i) => `<button type="button" class="horas__bloque horas__bloque--${b.tipo} horas__bloque--bajo" style="top:1px;height:24px;left:calc(${(i * 100) / enteros.length}% + 2px);width:calc(${100 / enteros.length}% - 4px)" title="${esc(b.texto)} · ${tr('todo el día')}" ${b.ficha ? `data-ficha="${b.ficha}"` : `data-info="${datosInfo(b, dia)}"`}><strong>${esc(b.texto)}</strong></button>`).join('');
+  const piezas = enColumnas(bloques.filter((b) => !esEntero(b))).map((b) => {
+    const arriba = Math.max(b.inicio, desde);
+    const alto = Math.max(20, y(Math.min(b.fin, hasta)) - y(arriba) - 2);
     const ancho = 100 / b.cols;
     const etiqueta = `${deMin(b.inicio)}–${deMin(b.fin)} · ${esc(b.texto)}`;
     const dentro = `<strong>${b.hecha ? '✓ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
-    const estilo = `top:${y(b.inicio) + 1}px;height:${alto}px;left:calc(${b.col * ancho}% + 2px);width:calc(${ancho}% - 4px)`;
+    const estilo = `top:${y(arriba) + 1}px;height:${alto}px;left:calc(${b.col * ancho}% + 2px);width:calc(${ancho}% - 4px)`;
     const clases = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
     return b.mover
       ? `<button type="button" class="${clases} horas__bloque--movible" style="${estilo}" data-agenda-mover="${b.mover}" data-inicio="${b.inicio}" data-fin="${b.fin}" title="${etiqueta}">${dentro}<span class="horas__estirar" aria-hidden="true"></span></button>`
@@ -86,13 +97,13 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     <div class="horas ${iso ? 'horas--tocable' : ''} ${clase}" style="height:${y(hasta) + 8}px" ${iso ? `data-agenda-dia="${iso}" data-desde="${desde}"` : ''}
       role="group" aria-label="${tr('El día por horas')}">
       ${lineas}
-      <div class="horas__bloques">${huecos}${piezas}${marcaAhora}</div>
+      <div class="horas__bloques">${huecos}${enteros.length ? `<div class="horas__entero"></div>` : ''}${piezas}${tiras}${marcaAhora}</div>
     </div>`;
 }
 
 export function htmlDiaPorHoras(bloques, { ahora = null, iso = null, desde = null } = {}) {
   const validos = bloques.filter((b) => b.fin > b.inicio && (desde === null || b.fin > desde))
-    .map((b) => (desde !== null && b.inicio < desde ? { ...b, inicio: desde, mover: null, ficha: b.mover } : b)); // cortado: no se arrastra
+    .map((b) => (desde !== null && b.inicio < desde && !esEntero(b) ? { ...b, inicio: desde, mover: null, ficha: b.mover || b.ficha } : b)); // cortado: no se arrastra
   return columna(validos, { ...rango(validos, desde), ahora, iso });
 }
 

@@ -11,7 +11,7 @@ import { hoyISO } from './fechas.js';
 import { hayNosotros, rioComun, guardarRioComun, rioCosasComun, guardarRioCosasComun } from './nosotros.js';
 import { escena, sombra, envolver } from './cubos.js';
 import { COSAS, caja, cubo, medidas, piezasDe, iconoCosa } from './rio-cosas.js';
-import { cubitosMonigote, temporadaDe, sinMovimiento } from './monigote.js';
+import { monigoteEn, alLado, temporadaDe, sinMovimiento } from './monigote.js';
 
 export const ESCALONES = 10;           // una piedra cada 10 puntos; al otro lado, 100
 export const escalonDe = (puntos) => Math.max(0, Math.min(ESCALONES, Math.floor((puntos || 0) / 10)));
@@ -112,7 +112,7 @@ export const esDeNoche = (momento, hora = new Date().getHours()) => momento === 
 // ---------- Medidas ----------
 
 const A_RIO = 20;
-const TAM_CUBITO = 0.25;               // un cubito del monigote, en unidades del río
+const TAM_CUBITO = 0.4;                // un cubito del monigote, en unidades del río
 const FONDO_PIEDRA = 1.75;             // distancia entre piedras
 const ALTO_PIEDRA = 0.5;
 const AGUA_X = [-2.2, 3];              // de orilla a orilla
@@ -293,7 +293,7 @@ function jardin(tipo, noche) {
 
 const nuevaEscena = (giro) => escena({ A: A_RIO, giro, centro: CENTRO });
 
-// Figuras sobre las piedras: [{ m, escalon (con decimales mientras salta), bx (−0.5 a 0.5 dentro de la piedra), corona }]
+// Figuras sobre las piedras: [{ m, escalon (con decimales mientras salta), bx (a la izquierda, −, o a la derecha, +, de quien mira), corona }]
 export function figurasSVG(figuras, giro = 0) {
   const e = nuevaEscena(giro);
   const piezas = figuras.map((f) => {
@@ -302,11 +302,11 @@ export function figurasSVG(figuras, giro = 0) {
     const cx = piedraX(k) + (piedraX(k2) - piedraX(k)) * t;
     const cy = piedraY(k) + (piedraY(k2) - piedraY(k)) * t;
     const salto = t > 0 ? Math.sin(Math.PI * t) * 1.1 : 0;
-    // El monigote mide 3 cubitos de ancho y 2 de fondo: se centra en su sitio de la piedra.
-    const bx = cx + f.bx - 1.5 * TAM_CUBITO; const by = cy - TAM_CUBITO; const bz = ALTO_PIEDRA + salto;
-    const cajas = cubitosMonigote(f.m, { corona: f.corona, mascota: false, expresion: f.escalon >= ESCALONES ? 'risa' : '' })
-      .map((v) => ({ ...v, x: bx + v.x * TAM_CUBITO, y: by + v.y * TAM_CUBITO, z: bz + v.z * TAM_CUBITO, w: v.w * TAM_CUBITO, d: v.d * TAM_CUBITO, h: v.h * TAM_CUBITO }));
-    return { x: cx + f.bx, y: cy, cajas, id: `${f.id || 'yo'}:${Math.round(f.escalon)}` };
+    // Los dos se ponen uno al lado del otro tal como se ven, se gire como se gire.
+    const [lx, ly] = alLado(e);
+    const px = cx + f.bx * lx; const py = cy + f.bx * ly;
+    const cajas = monigoteEn(f.m, [px, py, ALTO_PIEDRA + salto], TAM_CUBITO, { corona: f.corona, expresion: f.escalon >= ESCALONES ? 'risa' : '', quieta: t > 0 });
+    return { x: px, y: py, cajas, id: `${f.id || 'yo'}:${Math.round(f.escalon)}` };
   });
   const lejos = (q) => q.x * e.mira[0] + q.y * e.mira[1];
   return piezas.sort((a, b) => lejos(a) - lejos(b)).map((q) => `<g data-cosa="${q.id}">${e.ordenar(q.cajas).map(e.pintar).join('')}</g>`).join('');

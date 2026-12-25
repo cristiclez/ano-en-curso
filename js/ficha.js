@@ -11,7 +11,8 @@ import { esc } from './ui.js';
 import { icono } from './iconos.js';
 import { t } from './i18n.js';
 import { hoyISO, aISO, sumarDias, desdeISO, fechaLarga } from './fechas.js';
-import { aMin, deMin, durTexto, duracionDe, importanciaDe, IMPORTANCIAS } from './horario.js';
+import { aMin, deMin, durTexto, horasTexto, duracionDe, importanciaDe, IMPORTANCIAS } from './horario.js';
+import { ultimoDia, cuandoEs, cuantosDias } from './varios-dias.js';
 import { reglaDe, describir } from './repetidas.js';
 import { buscar, abrirApunte } from './apunte.js';
 import { textoLimite } from './tareas.js';
@@ -54,8 +55,10 @@ function htmlFicha() {
   const hoy = hoyISO();
   const lineas = [];
   if (tipo === 'sin-dia') lineas.push(linea('📅', x.algunDia ? t('Algún día') : t('Sin día: cuando haya hueco')));
+  else if (evento && ultimoDia(x) > iso) lineas.push(linea('📅', esc(cuandoEs(x))));
   else lineas.push(linea('📅', diaTexto(iso)));
-  if (evento) lineas.push(linea('🕐', `${x.inicio}–${x.fin} · ${durTexto(aMin(x.fin) - aMin(x.inicio))}`));
+  if (evento && ultimoDia(x) > iso) lineas.push(linea('🕐', t('{n} días seguidos', { n: cuantosDias(x) })));
+  else if (evento) lineas.push(linea('🕐', `${x.inicio}–${x.fin} · ${durTexto(aMin(x.fin) - aMin(x.inicio))}`));
   else {
     const dur = duracionDe(x);
     lineas.push(x.hora
@@ -113,8 +116,8 @@ function htmlInfo() {
   return `
     ${cabeza(etiqueta, esc(info.nombre))}
     <ul class="ficha-tarea__datos">
-      ${linea('📅', diaTexto(info.iso))}
-      ${linea('🕐', `${deMin(info.inicio)}–${deMin(info.fin)} · ${durTexto(info.fin - info.inicio)}`)}
+      ${linea('📅', info.cuando ? esc(info.cuando) : diaTexto(info.iso))}
+      ${info.cuando ? linea('🕐', `${diaTexto(info.iso)}: ${horasTexto(info.inicio, info.fin)}`) : linea('🕐', `${deMin(info.inicio)}–${deMin(info.fin)} · ${durTexto(info.fin - info.inicio)}`)}
     </ul>
     <p class="nota-pie">${nota}</p>
     ${enlace ? `<a class="boton boton--suave" href="${enlace}" data-ficha-cerrar>${texto}</a>` : ''}`;
@@ -250,7 +253,7 @@ export function abrirFicha(cual, { propuesta: hora = null } = {}) { info = null;
 export function abrirInfo(x) { info = x; clave = null; abrir(); }
 
 // Para poner en data-info lo que solo se ve.
-export const datosInfo = (o, iso) => esc(JSON.stringify({ nombre: o.nombre ?? o.texto, inicio: o.inicio, fin: o.fin, tipo: o.origen ?? o.tipo, iso }));
+export const datosInfo = (o, iso) => esc(JSON.stringify({ nombre: o.nombre ?? o.texto, inicio: o.inicio, fin: o.fin, tipo: o.origen ?? o.tipo, iso, cuando: o.cuando }));
 
 export function conectarFichas(lienzo) {
   lienzo.addEventListener('click', (e) => {

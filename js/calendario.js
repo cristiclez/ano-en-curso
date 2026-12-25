@@ -12,7 +12,7 @@
 //  hora: si la tarea se mueve, es un evento nuevo.
 // =========================================================
 
-import { desdeISO } from './fechas.js';
+import { desdeISO, aISO } from './fechas.js';
 import { aMin, duracionDe } from './horario.js';
 import { tr } from './i18n.js';
 
@@ -92,6 +92,21 @@ export function enlaceGoogle(t, iso) {
     details: tr('Tarea de Año en curso'),
   });
   return `https://calendar.google.com/calendar/render?${p}`;
+}
+
+// Lo mismo para un plan de varios días: { titulo, nota, fecha, fechaFin, inicio, fin }. Sin horas, van los días enteros.
+export function enlaceGoogleVarios(p) {
+  const enteros = p.inicio === '00:00' && p.fin === '24:00';
+  const siguiente = desdeISO(p.fechaFin);
+  siguiente.setDate(siguiente.getDate() + 1); // Google no cuenta el último día
+  const dia = (iso) => iso.replace(/-/g, '');
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: p.titulo,
+    dates: enteros ? `${dia(p.fecha)}/${dia(aISO(siguiente))}` : `${utc(p.fecha, aMin(p.inicio))}/${utc(p.fechaFin, aMin(p.fin))}`,
+    details: p.nota || '',
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
 }
 
 // Descarga un texto como archivo.

@@ -1965,7 +1965,10 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .form-plan, .form-fecha { display: grid; gap: 8px; }
 .form-fecha { margin-top: 14px; }
 .form-plan__fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.form-plan__cuando { display: grid; grid-template-columns: auto minmax(0, 170px) minmax(0, 108px); align-items: center; gap: 8px; justify-content: start; font-size: 14px; color: var(--tinta-suave); }
+.form-plan__cuando .campo { width: 100%; min-width: 0; }
 .form-plan .boton, .form-fecha .boton { justify-self: start; }
+.horas__entero { position: absolute; inset: 0; background: var(--granate-suave); opacity: .35; pointer-events: none; }
 
 /* Fechas especiales */
 .fechas-esp { display: grid; gap: 6px; }
@@ -2008,7 +2011,8 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
    JUEGOS: reto del día, escalera, marcador y monigote
    ========================================================= */
 .juegos { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.tarjeta--escalera { grid-column: 1 / -1; }
+.tarjeta--escalera, .juegos > .tarjeta--monigote { grid-column: 1 / -1; }
+@media (min-width: 1101px) { .juegos__reto, .juegos__lado { grid-row: 1; } }
 .escalera__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
 .escalera__cabecera .lista-sub { margin: 0 0 2px; }
 .escalera__chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2095,8 +2099,16 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 
 .monigote-vista { display: flex; justify-content: center; padding: 18px 0 6px; margin-bottom: 10px; background: var(--pista); border-radius: var(--radio-peque); }
 /* Mientras se diseña, el monigote se queda a la vista. */
-.monigote-vista--editar { position: sticky; top: 8px; z-index: 3; box-shadow: var(--sombra-peque); }
-@media (max-width: 860px) { .monigote-vista--editar { top: 64px; } .monigote-vista--editar .monigote { height: 170px; width: auto; } }
+.monigote-editor { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.monigote-editor__vista { position: sticky; top: 8px; z-index: 3; background: var(--papel); }
+.monigote-editor .monigote-vista { margin-bottom: 4px; }
+@media (max-width: 860px) {
+  .monigote-editor { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .monigote-editor__vista { top: 60px; padding-top: 4px; }
+  .monigote-editor .monigote-vista { padding: 6px 0 2px; }
+  .monigote-editor .monigote { height: 175px; width: auto; }
+}
+.gesto--mano { display: grid; justify-items: center; align-content: end; padding-bottom: 10px; }
 .monigote-opcion { display: grid; gap: 6px; margin-bottom: 12px; }
 .monigote-opcion__nombre { font-size: 12px; color: var(--tinta-suave); }
 .monigote-opcion__valores { display: flex; flex-wrap: wrap; gap: 6px; }

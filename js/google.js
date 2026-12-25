@@ -35,7 +35,8 @@
 import { datos, cambiar, alCambiar } from './store.js';
 import { GOOGLE_CLIENT_ID, GOOGLE_SERVIDOR } from './google-config.js';
 import { tokenFirebase, estadoCuenta, alCambiarCuenta } from './sync.js';
-import { aISO, sumarDias, hoyISO } from './fechas.js';
+import { aISO, desdeISO, sumarDias, hoyISO } from './fechas.js';
+import { ultimoDia, cuantosDias } from './varios-dias.js';
 
 const ALCANCE = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -197,14 +198,20 @@ function trocear(inicio, fin, titulo, cal, eventos) {
 // ---------- Tareas y eventos de la app ↔ Google ----------
 // Cada cosa se reconoce por su clave: 't:<id>' (tarea) o 'c:<id>' (evento: una cita suelta de Mi horario).
 
+const DIA = 24 * 60;
 const duracion = (t) => Number(t.duracion) || 30;
+// Un evento de días enteros va a Google como «todo el día».
+const diasEnteros = (c) => c.clave.startsWith('c:') && c.hora === '00:00' && c.duracion % DIA === 0;
+// Minutos de reloj entre dos momentos (sin que cuente el cambio de hora).
+const deReloj = (f) => Date.UTC(f.getFullYear(), f.getMonth(), f.getDate(), f.getHours(), f.getMinutes()) / 60000;
 const firma = (c) => [c.iso, c.hora, c.duracion, c.texto, c.hecha ? 1 : 0].join('|');
 const aHHMM = (min) => `${dos(Math.floor(min / 60))}:${dos(min % 60)}`;
 
 const deTarea = (iso, t) => ({ clave: `t:${t.id}`, iso, hora: t.hora, duracion: duracion(t), texto: t.texto, hecha: !!t.hecha });
 const deCita = (p) => ({
   clave: `c:${p.id}`, iso: p.fecha, hora: p.inicio,
-  duracion: Math.max(5, aMinutos(p.fin) - aMinutos(p.inicio)), texto: p.nombre, hecha: false,
+  // Si dura varios días, los minutos desde que empieza hasta que acaba (cada día, 24 h).
+  duracion: Math.max(5, (cuantosDias(p) - 1) * DIA + aMinutos(p.fin) - aMinutos(p.inicio)), texto: p.nombre, hecha: false,
 });
 
 // Lo que hay ahora en la app con esa clave (o null si ya no está o no tiene hora).
@@ -230,7 +237,7 @@ function cosasParaGoogle(d) {
   Object.entries(d.tareas || {}).forEach(([iso, lista]) => {
     if (dentro(iso)) lista.filter((t) => t.hora).forEach((t) => r.push(deTarea(iso, t)));
   });
-  (d.horario?.puntuales || []).filter((p) => p.id && dentro(p.fecha)).forEach((p) => r.push(deCita(p)));
+  (d.horario?.puntuales || []).filter((p) => p.id && ultimoDia(p) >= desde && p.fecha < hasta).forEach((p) => r.push(deCita(p)));
   return r;
 }
 
@@ -243,12 +250,16 @@ function enviadoDe(d) {
 
 function cuerpoEvento(c) {
   const inicio = new Date(`${c.iso}T${c.hora}:00`);
-  const fin = new Date(inicio.getTime() + c.duracion * 60000);
+  const fin = new Date(inicio);
+  fin.setMinutes(fin.getMinutes() + c.duracion); // hora de reloj
+  const entero = diasEnteros(c);
+  // El campo que no se usa va a null, por si el evento cambia de «con horas» a «todo el día» o al revés.
+  const momento = (f) => (entero ? { date: aISO(f), dateTime: null, timeZone: null } : { dateTime: local(f), timeZone: zona(), date: null });
   const id = c.clave.slice(2);
   return {
     summary: (c.hecha ? MARCA_HECHA : '') + c.texto,
-    start: { dateTime: local(inicio), timeZone: zona() },
-    end: { dateTime: local(fin), timeZone: zona() },
+    start: momento(inicio),
+    end: momento(fin),
     extendedProperties: { private: c.clave.startsWith('c:') ? { app: APP, cita: id } : { app: APP, tarea: id } },
   };
 }
@@ -307,18 +318,17 @@ async function cuadrar(d) {
     vistos.add(clave);
     const cambiadoEnGoogle = antes && antes.ev === ev.id && ev.updated !== antes.upd;
     const cambiadoAqui = !antes || antes.ev !== ev.id || firma(aqui) !== antes.firma;
-    if (cambiadoEnGoogle && ev.start?.dateTime) {
+    if (cambiadoEnGoogle && (ev.start?.dateTime || (ev.start?.date && clave.startsWith('c:')))) {
       // Gana Google: su día, hora, duración y texto pasan a la app.
-      const inicio = new Date(ev.start.dateTime);
-      const fin = new Date(ev.end.dateTime);
+      const inicio = ev.start.dateTime ? new Date(ev.start.dateTime) : desdeISO(ev.start.date);
+      const fin = ev.end.dateTime ? new Date(ev.end.dateTime) : desdeISO(ev.end.date);
       const titulo = ev.summary || aqui.texto;
       const hecha = clave.startsWith('t:') && titulo.startsWith(MARCA_HECHA);
       const nueva = {
         clave, iso: aISO(inicio), hora: hhmm(inicio),
-        duracion: Math.max(5, Math.round((fin - inicio) / 60000)),
+        duracion: Math.max(5, Math.round(deReloj(fin) - deReloj(inicio))),
         texto: (hecha ? titulo.slice(MARCA_HECHA.length) : titulo).trim() || aqui.texto, hecha,
       };
-      if (clave.startsWith('c:')) nueva.duracion = Math.min(nueva.duracion, 24 * 60 - aMinutos(nueva.hora)); // un evento acaba el mismo día
       cambios.push(nueva);
       enviado[clave] = { ev: ev.id, firma: firma(nueva), upd: ev.updated };
     } else if (cambiadoAqui) {
@@ -349,7 +359,13 @@ function aplicarCambios(d, cambios) {
       const i = lista.findIndex((x) => x.id === id);
       if (i < 0) return;
       if (c.borrar) { lista.splice(i, 1); return; }
-      Object.assign(lista[i], { fecha: c.iso, inicio: c.hora, fin: aHHMM(Math.min(24 * 60 - 1, aMinutos(c.hora) + c.duracion)), nombre: c.texto });
+      const total = aMinutos(c.hora) + c.duracion;
+      const mas = Math.floor((total - 1) / DIA); // días de más
+      delete lista[i].fechaFin;
+      Object.assign(lista[i], {
+        fecha: c.iso, inicio: c.hora, fin: aHHMM(total - mas * DIA), nombre: c.texto,
+        ...(mas ? { fechaFin: aISO(sumarDias(desdeISO(c.iso), mas)) } : {}),
+      });
       return;
     }
     for (const [iso, lista] of Object.entries(d.tareas || {})) {

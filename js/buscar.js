@@ -9,7 +9,7 @@ import { hoyISO, desdeISO, fechaCorta } from './fechas.js';
 import { anioDe } from './anio.js';
 import { todasLasNotas } from './notas.js';
 import { LISTAS, elementos } from './listas.js';
-import { hayNosotros, todosLosPlanes, todasLasFechas } from './nosotros.js';
+import { hayNosotros, todosLosPlanes, todasLasFechas, finDelPlan, cuandoEsPlan } from './nosotros.js';
 import { categoria, euros } from './dinero.js';
 
 let dialogo = null;
@@ -37,7 +37,7 @@ function todo() {
     r.push({ grupo: 'tareas', texto: x.texto, detalle: `${diaTexto(iso)}${x.hora ? ` · ${x.hora}` : ''}${x.hecha ? ' · ✓' : ''}`, orden: Math.abs(desdeISO(iso) - desdeISO(hoy)), ir: irDia(iso, `t:${x.id}`), extra: [x.nota, ...(x.pasos || []).map((p) => p.texto)].join(' ') });
   }));
   (d.sinDia || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.texto, detalle: x.algunDia ? t('Algún día') : t('Sin día'), orden: 0, ir: irDia(hoy, `s:${x.id}`), extra: x.nota }));
-  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${diaTexto(x.fecha)} · ${x.inicio}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha, `c:${x.id}`), extra: x.nota }));
+  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${finDelPlan(x) > x.fecha ? cuandoEsPlan(x) : `${diaTexto(x.fecha)} · ${x.inicio}`}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha, `c:${x.id}`), extra: x.nota }));
 
   d.objetivos.forEach((o) => {
     const ir = async () => { (await import('./secciones/objetivos.js')).abrirObjetivo(o.id, anioDe(o)); return '#/objetivos'; };
@@ -62,7 +62,7 @@ function todo() {
   (din.huchas || []).forEach((h) => r.push({ grupo: 'dinero', texto: h.nombre, detalle: t('Hucha'), ir: () => '#/dinero' }));
 
   if (hayNosotros()) {
-    todosLosPlanes().forEach((p) => r.push({ grupo: 'nosotros', texto: p.titulo, detalle: `♥ ${diaTexto(p.fecha)} · ${p.inicio}`, orden: Math.abs(desdeISO(p.fecha) - desdeISO(hoy)), ir: () => '#/nosotros', extra: p.nota }));
+    todosLosPlanes().forEach((p) => r.push({ grupo: 'nosotros', texto: p.titulo, detalle: `♥ ${finDelPlan(p) > p.fecha ? cuandoEsPlan(p) : `${diaTexto(p.fecha)} · ${p.inicio}`}`, orden: Math.abs(desdeISO(p.fecha) - desdeISO(hoy)), ir: () => '#/nosotros', extra: p.nota }));
     todasLasFechas().forEach((f) => r.push({ grupo: 'nosotros', texto: f.titulo, detalle: `⭐ ${fechaCorta(desdeISO(f.fecha))}`, ir: () => '#/nosotros' }));
   }
 

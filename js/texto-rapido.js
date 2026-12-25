@@ -3,10 +3,11 @@
 //  de lo que escribes: «Dentista mañana a las 10:30»,
 //  «cena con Haris el viernes 21h», «gimnasio lunes 18-19:30»,
 //  «llamar a mamá hoy 20:00 media hora».
+//  También varios días: «viaje del 3 al 6 de enero», «camping del viernes al domingo».
 //  En español, inglés y griego (lo básico).
 //
 //  entender(texto, hoy = hoyISO()) →
-//    { texto (sin lo entendido), fecha 'AAAA-MM-DD' | null, hora 'HH:MM' | null, duracion (min) | null }
+//    { texto (sin lo entendido), fecha 'AAAA-MM-DD' | null, fechaFin (varios días) | null, hora 'HH:MM' | null, duracion (min) | null }
 // =========================================================
 
 import { aISO, sumarDias, desdeISO, hoyISO } from './fechas.js';
@@ -60,6 +61,7 @@ export function entender(original, hoy = hoyISO()) {
   };
 
   let fecha = null;
+  let fechaFin = null;
   let hora = null;
   let duracion = null;
   let tarde = false;
@@ -68,9 +70,49 @@ export function entender(original, hoy = hoyISO()) {
   buscar(pal('por la manana|de la manana|in the morning|το πρωι'), () => {});
   buscar(pal('por la tarde|de la tarde|por la noche|de la noche|in the (?:afternoon|evening)|at night|tonight|το απογευμα|το βραδυ'), () => { tarde = true; });
 
-  // --- Día ---
+  // --- Varios días: «del 3 al 6 de enero», «from 3 to 6 January», «del viernes al domingo» ---
   const base = desdeISO(hoy);
-  buscar(pal('pasado manana|day after tomorrow|μεθαυριο'), () => { fecha = aISO(sumarDias(base, 2)); });
+  const meses = MESES.flat().join('|');
+  const mesDe = (x) => (x ? MESES.findIndex((l) => l.includes(x)) : null);
+  const exacta = (a, mes, dia) => { const f = new Date(a, mes, dia); return f.getDate() === dia ? f : null; };
+  const ponerDias = (d1, m1, d2, m2) => {
+    const anio = base.getFullYear();
+    let ini; let fin;
+    if (m1 === null && m2 === null) {
+      // Sin mes: este, o el que viene si ya han pasado.
+      const con = (k) => [exacta(anio, base.getMonth() + k, d1), exacta(anio, base.getMonth() + k + (d2 < d1 ? 1 : 0), d2)];
+      [ini, fin] = con(0);
+      if (!ini || !fin || aISO(fin) < hoy) [ini, fin] = con(1);
+    } else {
+      const mesFin = m2 ?? (d2 < d1 ? m1 + 1 : m1);
+      const mesIni = m1 ?? (d2 < d1 ? m2 - 1 : m2);
+      const antes = mesIni > mesFin ? 1 : 0; // de diciembre a enero
+      const con = (a) => [exacta(a - antes, mesIni, d1), exacta(a, mesFin, d2)];
+      [ini, fin] = con(anio);
+      if (!fin || aISO(fin) < hoy) [ini, fin] = con(anio + 1);
+    }
+    if (!ini || !fin || fin <= ini) return false;
+    fecha = aISO(ini);
+    fechaFin = aISO(fin);
+    return true;
+  };
+  const HASTA = '(?:\\s*(?:-|–)\\s*|\\s+(?:al?|hasta(?:\\s+el)?|to|until|εως|μεχρι)\\s+(?:τις\\s+|την\\s+)?)';
+  const DESDE = '(?:(?:del?|desde(?:\\s+el)?|from|απο(?:\\s+τις|\\s+την)?)\\s+)?';
+  const semana = DIAS.flat().join('|');
+  buscar(pal(`${DESDE}(\\d{1,2})/(\\d{1,2})${HASTA}(\\d{1,2})/(\\d{1,2})`), (m) => ponerDias(+m[1], m[2] - 1, +m[3], m[4] - 1))
+  || buscar(pal(`${DESDE}(\\d{1,2})(?:\\s+(?:de\\s+)?(${meses}))?${HASTA}(\\d{1,2})\\s+(?:de\\s+)?(${meses})`), (m) => ponerDias(+m[1], mesDe(m[2]), +m[3], mesDe(m[4])))
+  || buscar(pal(`(?:from\\s+)?(${meses})\\s+(\\d{1,2})${HASTA}(?:(${meses})\\s+)?(\\d{1,2})`), (m) => ponerDias(+m[2], mesDe(m[1]), +m[4], mesDe(m[3])))
+  || buscar(pal('del\\s+(\\d{1,2})\\s+al\\s+(\\d{1,2})'), (m) => ponerDias(+m[1], null, +m[2], null))
+  || buscar(pal(`${DESDE}(${semana})${HASTA}(${semana})`), (m) => {
+    const [a, b] = [m[1], m[2]].map((x) => DIAS.findIndex((d) => d.includes(x)));
+    const ini = sumarDias(base, (a - ((base.getDay() + 6) % 7) + 7) % 7);
+    fecha = aISO(ini);
+    fechaFin = aISO(sumarDias(ini, (b - a + 7) % 7 || 7));
+    return true;
+  });
+
+  // --- Día ---
+  if (!fecha) buscar(pal('pasado manana|day after tomorrow|μεθαυριο'), () => { fecha = aISO(sumarDias(base, 2)); });
   if (!fecha) buscar(pal('manana|tomorrow|αυριο'), () => { fecha = aISO(sumarDias(base, 1)); });
   if (!fecha) buscar(pal('hoy|today|σημερα'), () => { fecha = hoy; });
   if (!fecha) {
@@ -95,7 +137,6 @@ export function entender(original, hoy = hoyISO()) {
     buscar(pal('(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{2,4}))?'), (m) => { fecha = conAnio(Number(m[1]), Number(m[2]) - 1, m[3]); return !!fecha; });
   }
   if (!fecha) {
-    const meses = MESES.flat().join('|');
     buscar(pal(`(\\d{1,2})\\s*(?:de\\s+)?(${meses})`), (m) => {
       fecha = conAnio(Number(m[1]), MESES.findIndex((x) => x.includes(m[2])), null); return !!fecha;
     }) || buscar(pal(`(${meses})\\s+(\\d{1,2})`), (m) => {
@@ -180,5 +221,5 @@ export function entender(original, hoy = hoyISO()) {
     .replace(/^\s*(?:el|on|,|-)\s+/iu, '')
     .replace(/[\s,;-]+$/u, '')
     .trim();
-  return { texto: titulo, fecha, hora, duracion };
+  return { texto: titulo, fecha, fechaFin, hora, duracion };
 }

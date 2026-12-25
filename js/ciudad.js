@@ -9,14 +9,14 @@ import { escena, envolver, sombra } from './cubos.js';
 import { caja, girarPiezas } from './rio-cosas.js';
 import { COLORES_MUEBLE } from './muebles.js';
 import { EDIFICIOS } from './edificios.js';
-import { cubitosMonigote, miMonigote, suMonigote, temporadaDe } from './monigote.js';
+import { monigoteEn, alLado, miMonigote, suMonigote, temporadaDe } from './monigote.js';
 import { esDeNoche } from './rio.js';
 import { azar } from './azar.js';
 import { hoyISO } from './fechas.js';
 import { hayNosotros, ciudadComun, guardarEnCiudadComun, guardarTerrenoComun, yoSoy } from './nosotros.js';
 
 const A = 26;
-const TAM = 0.1; // un cubito del monigote
+const TAM = 0.12; // un cubito del monigote
 export const MAX_COSAS_CIUDAD = 400;
 // Cuántas casillas de lado tiene el terreno y lo que cuesta llegar a cada tamaño.
 export const TERRENOS = [{ lado: 6, precio: 0 }, { lado: 8, precio: 25 }, { lado: 10, precio: 50 }, { lado: 12, precio: 80 }, { lado: 14, precio: 120 }, { lado: 16, precio: 160 }];
@@ -251,9 +251,8 @@ export function ciudadSVG({ giro = 0, oculta = '', etiqueta = '', girando = fals
   libres.sort((a, b) => Math.hypot(a[0] + 0.5 - hogar.x - giroHogar[0], a[1] + 0.5 - hogar.y - giroHogar[1]) - Math.hypot(b[0] + 0.5 - hogar.x - giroHogar[0], b[1] + 0.5 - hogar.y - giroHogar[1]));
   const quienes = [['yo', miMonigote()], ...(hayNosotros() ? [['pareja', suMonigote()]] : [])];
   const gente = !libres.length ? [] : quienes.map(([id, m], i) => {
-    const x0 = libres[0][0] + (quienes.length > 1 ? 0.12 + i * 0.44 : 0.35);
-    const cajas = cubitosMonigote(m, { mascota: false })
-      .map((v) => ({ ...v, x: x0 + v.x * TAM, y: libres[0][1] + 0.4 + v.y * TAM, z: v.z * TAM, w: v.w * TAM, d: v.d * TAM, h: v.h * TAM }));
+    const [lx, ly] = alLado(e); const d = quienes.length > 1 ? (i ? 0.29 : -0.29) : 0;
+    const cajas = monigoteEn(m, [libres[0][0] + 0.5 + d * lx, libres[0][1] + 0.5 + d * ly, 0], TAM);
     return { ...envolver(cajas), cajas, clave: `${id}:0` };
   });
   const pasean = paseantes(lista, mapa, new Set(libres.slice(0, 1).map(([a, b]) => `${a},${b}`)));
