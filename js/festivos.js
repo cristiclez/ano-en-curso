@@ -11,7 +11,7 @@
 
 import { datos } from './store.js';
 import { t, locale } from './i18n.js';
-import { MUNICIPIOS_PT, ACORES, MADEIRA, CIUDADES_DE, SIN_ASUNCION, EXTRA_DE } from './ciudades-datos.js';
+import { MUNICIPIOS_PT, ACORES, MADEIRA, CIUDADES_DE, CIUDADES_ES, SIN_ASUNCION, EXTRA_DE } from './ciudades-datos.js';
 
 // ---------- Fechas que se mueven ----------
 
@@ -189,11 +189,12 @@ export const esProvisional = (pais, anio) => pais === 'ES' && !OFICIALES[anio];
 
 const CIUDADES = {
   PT: MUNICIPIOS_PT.flatMap(([regla, nombre, lista]) => lista.split('; ').map((ciudad) => ({
-    ciudad, region: ACORES.includes(ciudad) ? '20' : MADEIRA.includes(ciudad) ? '30' : 'CO', regla, nombre,
+    ciudad, region: ACORES.includes(ciudad) ? '20' : MADEIRA.includes(ciudad) ? '30' : 'CO', dias: [[regla, nombre]],
   }))),
   DE: Object.entries(CIUDADES_DE).flatMap(([region, lista]) => lista.split('; ').map((ciudad) => ({
-    ciudad, region, regla: EXTRA_DE[ciudad]?.[0], nombre: EXTRA_DE[ciudad]?.[1],
+    ciudad, region, dias: EXTRA_DE[ciudad] || [],
   }))),
+  ES: Object.entries(CIUDADES_ES).flatMap(([region, lista]) => Object.entries(lista).map(([ciudad, dias]) => ({ ciudad, region, dias }))),
 };
 Object.values(CIUDADES).forEach((l) => l.sort((a, b) => a.ciudad.localeCompare(b.ciudad)));
 // Las de ese país (y región, si se dice). Vacío: de ese país la ciudad se escribe a mano.
@@ -245,7 +246,8 @@ export function festivoDe(ficha, iso) {
   const c = v?.pais ? buscarCiudad(v) : null;
   let oficial = v?.pais ? delAnio(v.pais, v.region || c?.region || '', anio)[iso] : '';
   if (oficial === 'La Asunción' && v.pais === 'DE' && SIN_ASUNCION.includes(c?.ciudad)) oficial = '';
-  const municipal = c?.regla && !oficial && aTexto(fechaDe(c.regla, anio)) === iso ? t('Festivo de {x}', { x: `${c.ciudad} (${c.nombre})` }) : '';
+  const suyo = !oficial && c?.dias.find(([regla]) => aTexto(fechaDe(regla, anio)) === iso);
+  const municipal = suyo ? t('Festivo de {x}', { x: `${c.ciudad} (${suyo[1]})` }) : '';
   const local = (Array.isArray(ficha?.locales) ? ficha.locales : []).find((l) => localDe(l, iso));
   if (!oficial && !municipal && !local) return null;
   return { fecha: iso, nombre: [oficial ? t(oficial) : municipal, local?.nombre || ''].filter(Boolean).join(' · '), local: oficial || municipal ? '' : local.id };

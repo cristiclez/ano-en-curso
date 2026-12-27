@@ -2147,7 +2147,7 @@ export default {
   "Marcado: ese día libras, y no cuentan tu trabajo ni tus clases. Si un festivo trabajas, quítale la marca.": "Με τικ: έχεις ρεπό εκείνη τη μέρα και η δουλειά και τα μαθήματά σου δεν μετράνε. Αν δουλεύεις κάποια αργία, βγάλε το τικ.",
   "Los de los años sin calendario oficial son aproximados: en España se publica cada octubre.": "Όσες είναι σε έτη χωρίς επίσημο ημερολόγιο είναι κατά προσέγγιση: στην Ισπανία δημοσιεύεται κάθε Οκτώβριο.",
   "Añadir uno de tu ciudad": "Πρόσθεσε μια της πόλης σου",
-  "Las fiestas locales cambian en cada municipio, así que esas las pones tú.": "Οι τοπικές αργίες διαφέρουν σε κάθε δήμο, οπότε αυτές τις βάζεις εσύ.",
+  "Las fiestas locales cambian en cada ciudad, así que esas las pones tú.": "Οι τοπικές αργίες διαφέρουν σε κάθε δήμο, οπότε αυτές τις βάζεις εσύ.",
   "Por ejemplo: Fiesta del patrón": "Για παράδειγμα: Γιορτή του πολιούχου",
   "Es el mismo día cada año": "Είναι την ίδια μέρα κάθε χρόνο",
   "Añadir festivo": "Προσθήκη αργίας",
@@ -2173,6 +2173,6 @@ export default {
   "¿Cuál?": "Ποια;",
   "Añadir otro festivo": "Πρόσθεσε άλλη αργία",
   "Elige también tu ciudad: puede tener su propio festivo.": "Διάλεξε και την πόλη σου: μπορεί να έχει δική της αργία.",
-  "De esa ciudad no sé el festivo municipal: añádelo tú aquí abajo.": "Δεν ξέρω την τοπική αργία αυτής της πόλης: πρόσθεσέ την εσύ παρακάτω.",
-  "En algunos municipios de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.": "Σε ορισμένους δήμους της Βαυαρίας η 15η Αυγούστου δεν είναι αργία. Αν ισχύει για εσένα, βγάλε το τικ στη λίστα.",
+  "Aún no sé las fiestas de esa ciudad: añádelas tú aquí abajo.": "Δεν ξέρω ακόμα τις γιορτές αυτής της πόλης: πρόσθεσέ τις εσύ παρακάτω.",
+  "En algunas ciudades de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.": "Σε ορισμένους δήμους της Βαυαρίας η 15η Αυγούστου δεν είναι αργία. Αν ισχύει για εσένα, βγάλε το τικ στη λίστα.",
 };

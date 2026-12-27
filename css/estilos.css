@@ -37,6 +37,7 @@
   --verde-fuerte: #97B866;
   --lila-fuerte: #B597BF;
   --melocoton-fuerte: #E6A07A;
+  --gris-fuerte: #B9AEA8;
 
   /* Tipografías */
   --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
@@ -1288,7 +1289,7 @@ button.casilla-bingo:hover { border-color: var(--granate); }
   border: 1px dashed var(--linea);
   border-radius: var(--radio-peque);
 }
-.ocupado--cita { background: var(--lila); border-style: solid; border-color: transparent; color: var(--tinta); }
+.ocupado--cita { background: var(--rosa); border-style: solid; border-color: transparent; color: var(--tinta); }
 /* Horas ocupadas de la pareja (fase «Mi pareja») */
 .ocupado--pareja { background: var(--azul); border-style: dashed; border-color: var(--azul-fuerte); color: var(--tinta); }
 .punto--pareja { background: var(--azul-fuerte); }
@@ -1660,7 +1661,11 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .horas__bloque--hecha strong { text-decoration: line-through; }
 .horas__bloque--propuesta { background: var(--papel); border: 1.5px dashed var(--granate); border-left-width: 1.5px; box-shadow: none; }
 .horas__bloque--bloque { background: repeating-linear-gradient(135deg, var(--rayado-1) 0 6px, var(--rayado-2) 6px 12px); border-left-color: var(--tinta-tenue); }
-.horas__bloque--cita { background: var(--lila); border-left-color: var(--lila-fuerte); }
+.horas__bloque--trabajo { background: var(--melocoton); border-left-color: var(--melocoton-fuerte); }
+.horas__bloque--estudio { background: var(--lila); border-left-color: var(--lila-fuerte); }
+.horas__bloque--cita { background: var(--rosa); border-left-color: var(--rosa-fuerte); }
+.horas__pasado { position: absolute; top: 0; left: 48px; right: 0; background: var(--pista); opacity: .55; pointer-events: none; }
+.horas--columna .horas__pasado { left: 0; }
 .horas__bloque--plan { background: var(--granate-suave); border-left-color: var(--granate); }
 .horas__bloque--pareja { background: transparent; border: 1.5px dashed var(--azul-fuerte); border-left-width: 1.5px; }
 .horas__ahora { position: absolute; left: -6px; right: 0; height: 0; border-top: 2px solid var(--granate); }
@@ -1845,6 +1850,7 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
   --verde-fuerte: #A5C673;
   --lila-fuerte: #C3A6CD;
   --melocoton-fuerte: #ECAC88;
+  --gris-fuerte: #6E6265;
 
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3), 0 16px 32px -16px rgba(0, 0, 0, 0.5);
   --sombra-peque: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.25);
@@ -2021,7 +2027,7 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
    ========================================================= */
 .marca-dia--pendiente { background: var(--granate); }
 .marca-dia--hecho { background: var(--verde-fuerte); }
-.marca-dia--cita { background: var(--lila-fuerte); }
+.marca-dia--cita { background: var(--rosa-fuerte); }
 .cal__pie { display: flex; justify-content: space-between; gap: 4px; margin-top: auto; font-size: 10.5px; color: var(--tinta-tenue); }
 .cal__habitos { color: var(--verde-fuerte); font-weight: 600; }
 .cal__dia--viaje { background: var(--rayado-1); }
@@ -2787,11 +2793,11 @@ button.solar__celda:focus-visible { outline: 2px solid var(--granate); outline-o
   .seccion--planner .cal__cosas { display: grid; gap: 2px; min-width: 0; }
   .seccion--planner .cal__marcas { display: none; }
   .cal__cosa { display: block; padding: 1px 6px; border-left: 3px solid var(--linea-fuerte); border-radius: 4px; font-size: 11.5px; line-height: 1.5; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinta); background: var(--pista); }
-  .cal__cosa--tarea { border-left-color: var(--granate); }
+  .cal__cosa--tarea { background: var(--amarillo); border-left-color: var(--amarillo-fuerte); }
   .cal__cosa--hecha { border-left-color: var(--verde-fuerte); color: var(--tinta-suave); text-decoration: line-through; }
-  .cal__cosa--cita { border-left-color: var(--lila-fuerte); }
-  .cal__cosa--plan { border-left-color: var(--granate); }
-  .cal__cosa--google { border-left-color: var(--azul-fuerte); }
+  .cal__cosa--cita { background: var(--rosa); border-left-color: var(--rosa-fuerte); }
+  .cal__cosa--plan { background: var(--granate-suave); border-left-color: var(--granate); }
+  .cal__cosa--google { background: var(--azul); border-left-color: var(--azul-fuerte); }
   .cal__cosa--fecha { border-left-color: var(--amarillo-fuerte); }
   .cal__mas { font-size: 11px; color: var(--tinta-suave); text-align: left; padding-left: 6px; }
 }
@@ -3008,3 +3014,49 @@ button.toca { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .dia-de-dos .horas__bloque--pareja { background: var(--azul); border: 0; border-left: 3px solid var(--azul-fuerte); }
 .horas__libre { position: absolute; left: 0; right: 0; background: var(--verde); opacity: .38; pointer-events: none; }
 .muestra-libre { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; border-radius: 3px; background: var(--verde); }
+
+/* La agenda, con el día antes: una línea de resumen que se abre, y puntitos de color en cada día */
+.agenda-barra__mas { display: flex; align-items: center; gap: 14px; }
+.agenda-organizar { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-organizar .icono { width: 15px; height: 15px; }
+.dia__puntos { display: flex; justify-content: center; gap: 3px; height: 6px; }
+.dia__puntos i { width: 6px; height: 6px; border-radius: 50%; }
+.dia--elegido .dia__puntos i { box-shadow: 0 0 0 1px rgba(255, 255, 255, .75); }
+details.reparto { margin: 0 0 12px; }
+details.reparto > summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; border-radius: 8px; }
+details.reparto > summary::-webkit-details-marker { display: none; }
+details.reparto > summary::after { content: "⌄"; grid-column: 2; font-size: 17px; line-height: 1; color: var(--tinta-suave); transition: transform .15s; }
+details.reparto[open] > summary::after { transform: rotate(180deg); }
+details.reparto > summary:focus-visible { outline: 2px solid var(--granate); outline-offset: 3px; }
+details.reparto .reparto__barra { grid-column: 1 / -1; height: 12px; }
+details.reparto > summary .dia-info { margin: 0; min-width: 0; }
+details.reparto .reparto__titulo { margin-top: 10px; }
+details.reparto .dia-info--pareja { margin: 10px 0 0; }
+.horas__bloque--bajo { gap: 8px; }
+.horas__bloque--bajo strong { min-width: 0; }
+.horas__bloque--bajo small { flex: none; }
+.horas--columna .horas__bloque--bajo small { display: none; }
+.agenda-foco { margin: 10px 0 14px; }
+.tarjeta--dia > .agenda-habitos { margin-top: 14px; }
+.tarjeta--dia .horas__bloque, .tarjeta--dia .horas__linea span { font-size: 13px; }
+.tarjeta--dia .horas__linea span { font-size: 11.5px; }
+.seccion--planner .cabecera { margin-bottom: 18px; }
+@media (max-width: 860px) {
+  .seccion--planner .cabecera { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .seccion--planner { margin-top: -14px; }
+  .agenda-barra { gap: 8px; margin-bottom: 10px; }
+  .agenda-barra__mas { width: 100%; justify-content: space-between; }
+  .seccion--planner .semana { margin-bottom: 12px; padding: 8px 8px 10px; }
+  .seccion--planner .semana__barra { margin-bottom: 6px; }
+  .seccion--planner .semana__numero { display: none; }
+  .seccion--planner .dia { padding: 5px 0 6px; }
+}
+
+/* Al abrir la app: se va sola, sin depender de JavaScript */
+.apertura { position: fixed; inset: 0; z-index: 999; overflow: hidden; display: grid; place-items: center; background-color: #7A2638;
+  background-image: linear-gradient(rgba(255, 255, 255, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .055) 1px, transparent 1px);
+  background-size: 22px 22px; pointer-events: none; animation: apertura .4s ease .8s forwards; }
+.apertura__nombre { position: relative; margin: 0 0 22vh; padding: 0 20px; text-align: center; font-family: var(--serif); font-size: clamp(44px, 13vw, 84px); line-height: 1.1; color: #FBF7F0; }
+.apertura__nombre em { color: #F7CFB4; }
+.apertura__olas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; }
+@keyframes apertura { to { opacity: 0; visibility: hidden; } }

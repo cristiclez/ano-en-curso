@@ -2147,7 +2147,7 @@ export default {
   "Marcado: ese día libras, y no cuentan tu trabajo ni tus clases. Si un festivo trabajas, quítale la marca.": "Ticked: you have that day off, and your work and classes don't count. If you work on a holiday, untick it.",
   "Los de los años sin calendario oficial son aproximados: en España se publica cada octubre.": "Those for years without an official calendar are approximate: in Spain it's published every October.",
   "Añadir uno de tu ciudad": "Add one from your city",
-  "Las fiestas locales cambian en cada municipio, así que esas las pones tú.": "Local holidays are different in every town, so you add those yourself.",
+  "Las fiestas locales cambian en cada ciudad, así que esas las pones tú.": "Local holidays are different in every town, so you add those yourself.",
   "Por ejemplo: Fiesta del patrón": "For example: Patron saint's day",
   "Es el mismo día cada año": "It's the same day every year",
   "Añadir festivo": "Add holiday",
@@ -2173,6 +2173,6 @@ export default {
   "¿Cuál?": "Which one?",
   "Añadir otro festivo": "Add another holiday",
   "Elige también tu ciudad: puede tener su propio festivo.": "Choose your city too: it may have its own holiday.",
-  "De esa ciudad no sé el festivo municipal: añádelo tú aquí abajo.": "I don't know that city's local holiday: add it yourself below.",
-  "En algunos municipios de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.": "In some towns in Bavaria, 15 August isn't a holiday. If that's your case, untick it in the list.",
+  "Aún no sé las fiestas de esa ciudad: añádelas tú aquí abajo.": "I don't know that city's holidays yet: add them yourself below.",
+  "En algunas ciudades de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.": "In some towns in Bavaria, 15 August isn't a holiday. If that's your case, untick it in the list.",
 };

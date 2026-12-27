@@ -179,6 +179,12 @@ export const MUNICIPIOS_PT = [
 export const ACORES = 'Angra do Heroísmo; Calheta (Açores); Horta; Lagoa (Açores); Lajes do Pico; Madalena (Açores); Nordeste (Açores); Ponta Delgada; Povoação (Açores); Praia da Vitória; Ribeira Grande; Santa Cruz da Graciosa; Santa Cruz das Flores; São Roque do Pico; Velas; Vila Franca do Campo; Vila Nova do Corvo; Vila do Porto'.split('; ');
 export const MADEIRA = 'Calheta (Madeira); Câmara de Lobos; Funchal; Machico; Ponta do Sol (Madeira); Porto Moniz; Porto Santo; Ribeira Brava (Madeira); Santa Cruz (Madeira); Santana (Madeira); São Vicente (Madeira)'.split('; ');
 
+// España: las dos fiestas locales de cada ciudad. Para añadir una: región → ciudad → [[regla, nombre], …].
+// Oviedo 2027: 18 de mayo y 21 de septiembre (BOPA n.º 110, 10-6-2026, según varios calendarios laborales).
+export const CIUDADES_ES = {
+  AS: { Oviedo: [['P51', 'Martes de Campo'], ['09-21', 'San Mateo']] },
+};
+
 // Alemania: las ciudades grandes de cada estado. Para añadir una, aquí.
 export const CIUDADES_DE = {
   BW: "Stuttgart; Mannheim; Karlsruhe; Freiburg im Breisgau; Heidelberg; Ulm; Heilbronn; Tübingen; Konstanz",
@@ -201,4 +207,4 @@ export const CIUDADES_DE = {
 // Lo que cambia por ciudad: el 15 de agosto no es festivo en las de mayoría protestante de Baviera;
 // Augsburg tiene la Fiesta de la Paz, y el Eichsfeld (Turingia), el Corpus.
 export const SIN_ASUNCION = ['Nürnberg', 'Fürth', 'Erlangen', 'Bayreuth', 'Coburg'];
-export const EXTRA_DE = { Augsburg: ['08-08', 'Augsburger Friedensfest'], 'Heilbad Heiligenstadt': ['P60', 'Fronleichnam'] };
+export const EXTRA_DE = { Augsburg: [['08-08', 'Augsburger Friedensfest']], 'Heilbad Heiligenstadt': [['P60', 'Fronleichnam']] };

@@ -240,6 +240,7 @@ contenido.addEventListener('focusout', () => {
 // Se ha apuntado, movido o borrado algo en la agenda: se vuelve a dibujar la sección.
 window.addEventListener('agenda-cambiada', () => mostrarSeccion({ mantenerScroll: true }));
 
+setTimeout(() => document.querySelector('.apertura')?.remove(), 1600);
 pintarMenu();
 pintarPie();
 actualizarAccesoMenu();

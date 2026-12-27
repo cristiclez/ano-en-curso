@@ -18,6 +18,7 @@ import { esc } from './ui.js';
 import { aMin, deMin, duracionDe, planDelDia, horasTexto } from './horario.js';
 import { tr } from './i18n.js';
 import { datosInfo } from './ficha.js';
+import { emojiDe } from './emoji.js';
 
 export const ALTO_HORA = 52; // px por hora
 
@@ -41,7 +42,7 @@ function enColumnas(bloques) {
 export function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
   return [
     ...plan.ocupados.map((o) => ({
-      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, mover: o.tipo === 'cita' && o.id && !o.cuando ? `c:${o.id}` : null, cuando: o.cuando,
+      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, clase: o.clase || '', mover: o.tipo === 'cita' && o.id && !o.cuando ? `c:${o.id}` : null, cuando: o.cuando,
       ficha: o.tipo === 'cita' && o.id && o.cuando ? `c:${o.id}` : null, // de varios días: se toca, pero no se arrastra
     })),
     ...plan.google.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'google' })),
@@ -70,6 +71,11 @@ function rango(todos, empieza = null) {
   };
 }
 
+const icono = (b) => {
+  const e = b.tipo === 'pareja' ? '' : emojiDe(b.texto, b);
+  return e ? `<span class="horas__emoji" aria-hidden="true">${e}</span> ` : '';
+};
+
 function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = true, clase = '', libres = [], dia = iso }) {
   const y = (min) => ((min - desde) / 60) * ALTO_HORA;
   let lineas = '';
@@ -78,15 +84,15 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
   }
   const huecos = libres.map((l) => `<div class="horas__libre" style="top:${y(l.inicio)}px;height:${y(l.fin) - y(l.inicio)}px"></div>`).join('');
   const enteros = bloques.filter(esEntero);
-  const tiras = enteros.map((b, i) => `<button type="button" class="horas__bloque horas__bloque--${b.tipo} horas__bloque--bajo" style="top:1px;height:24px;left:calc(${(i * 100) / enteros.length}% + 2px);width:calc(${100 / enteros.length}% - 4px)" title="${esc(b.texto)} · ${tr('todo el día')}" ${b.ficha ? `data-ficha="${b.ficha}"` : `data-info="${datosInfo(b, dia)}"`}><strong>${esc(b.texto)}</strong></button>`).join('');
+  const tiras = enteros.map((b, i) => `<button type="button" class="horas__bloque horas__bloque--${b.tipo} horas__bloque--bajo" style="top:1px;height:24px;left:calc(${(i * 100) / enteros.length}% + 2px);width:calc(${100 / enteros.length}% - 4px)" title="${esc(b.texto)} · ${tr('todo el día')}" ${b.ficha ? `data-ficha="${b.ficha}"` : `data-info="${datosInfo(b, dia)}"`}><strong>${icono(b)}${esc(b.texto)}</strong></button>`).join('');
   const piezas = enColumnas(bloques.filter((b) => !esEntero(b))).map((b) => {
     const arriba = Math.max(b.inicio, desde);
     const alto = Math.max(20, y(Math.min(b.fin, hasta)) - y(arriba) - 2);
     const ancho = 100 / b.cols;
     const etiqueta = `${deMin(b.inicio)}–${deMin(b.fin)} · ${esc(b.texto)}`;
-    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${esc(b.texto)}</strong>${alto >= 34 ? `<small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>` : ''}`;
+    const dentro = `<strong>${b.hecha ? '✓ ' : ''}${icono(b)}${esc(b.texto)}</strong><small data-horas-rango>${deMin(b.inicio)}–${deMin(b.fin)}${b.tipo === 'propuesta' ? ` · ${tr('propuesta')}` : ''}</small>`;
     const estilo = `top:${y(arriba) + 1}px;height:${alto}px;left:calc(${b.col * ancho}% + 2px);width:calc(${ancho}% - 4px)`;
-    const clases = `horas__bloque horas__bloque--${b.tipo} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 34 ? 'horas__bloque--bajo' : ''}`;
+    const clases = `horas__bloque horas__bloque--${b.tipo} ${b.clase ? `horas__bloque--${b.clase}` : ''} ${b.hecha ? 'horas__bloque--hecha' : ''} ${alto < 42 ? 'horas__bloque--bajo' : ''}`;
     return b.mover
       ? `<button type="button" class="${clases} horas__bloque--movible" style="${estilo}" data-agenda-mover="${b.mover}" data-inicio="${b.inicio}" data-fin="${b.fin}" title="${etiqueta}">${dentro}<span class="horas__estirar" aria-hidden="true"></span></button>`
       : `<button type="button" class="${clases}" style="${estilo}" title="${etiqueta}" ${b.ficha ? `data-ficha="${b.ficha}"` : `data-info="${datosInfo(b, dia)}"`}>${dentro}</button>`;
@@ -97,6 +103,7 @@ function columna(bloques, { desde, hasta, ahora = null, iso = null, etiquetas = 
     <div class="horas ${iso ? 'horas--tocable' : ''} ${clase}" style="height:${y(hasta) + 8}px" ${iso ? `data-agenda-dia="${iso}" data-desde="${desde}"` : ''}
       role="group" aria-label="${tr('El día por horas')}">
       ${lineas}
+      ${ahora !== null && ahora > desde ? `<div class="horas__pasado" style="height:${y(Math.min(ahora, hasta))}px"></div>` : ''}
       <div class="horas__bloques">${huecos}${enteros.length ? `<div class="horas__entero"></div>` : ''}${piezas}${tiras}${marcaAhora}</div>
     </div>`;
 }

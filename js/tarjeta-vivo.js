@@ -41,7 +41,7 @@ function htmlLista(mio) {
       ${provisionales ? `<p class="nota-pie">${t('Los de los años sin calendario oficial son aproximados: en España se publica cada octubre.')}</p>` : ''}
       <form class="vivo__local" data-accion="festivo-local">
         ${buscarCiudad(mio.vivo) ? `<p class="campo-etiqueta">${t('Añadir otro festivo')}</p>` : `<p class="campo-etiqueta">${t('Añadir uno de tu ciudad')}</p>
-        <p class="nota-pie">${t('Las fiestas locales cambian en cada municipio, así que esas las pones tú.')}</p>`}
+        <p class="nota-pie">${t('Las fiestas locales cambian en cada ciudad, así que esas las pones tú.')}</p>`}
         <div class="form-plan__fila">
           <input class="campo campo--fecha" type="date" name="fecha" min="${hoy}" required aria-label="${t('Día')}">
           <input class="campo" name="nombre" maxlength="40" required placeholder="${t('Por ejemplo: Fiesta del patrón')}" aria-label="${t('Nombre')}">
@@ -95,8 +95,8 @@ export function htmlVivo({ conOcupacion = false } = {}) {
       ${!pais ? `<p class="nota-pie">${t('Dime dónde vives y pongo yo los festivos en tu agenda.')}</p>` : ''}
       ${regiones.length && !region ? `<p class="aviso aviso--ok">${t('Elige también tu región: cada una tiene festivos propios.')}</p>` : ''}
       ${ciudades.length && !ciudad && !escribir ? `<p class="aviso aviso--ok">${t('Elige también tu ciudad: puede tener su propio festivo.')}</p>` : ''}
-      ${pais === 'PT' && escribir ? `<p class="nota-pie">${t('De esa ciudad no sé el festivo municipal: añádelo tú aquí abajo.')}</p>` : ''}
-      ${pais === 'DE' && region === 'BY' && escribir ? `<p class="nota-pie">${t('En algunos municipios de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.')}</p>` : ''}
+      ${(pais === 'PT' || pais === 'ES') && escribir ? `<p class="nota-pie">${t('Aún no sé las fiestas de esa ciudad: añádelas tú aquí abajo.')}</p>` : ''}
+      ${pais === 'DE' && region === 'BY' && escribir ? `<p class="nota-pie">${t('En algunas ciudades de Baviera el 15 de agosto no es festivo. Si es tu caso, quítale la marca en la lista.')}</p>` : ''}
       ${pais === 'otro' ? `<p class="nota-pie">${t('De ese país aún no sé los festivos. Puedes añadirlos a mano aquí abajo.')}</p>` : ''}
       ${pais ? htmlLista(mio) : ''}
     </div>`;

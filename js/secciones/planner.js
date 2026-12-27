@@ -136,14 +136,25 @@ function nombreRelativo(iso) {
   return nombreDeDia(desdeISO(iso));
 }
 
-function selectorSemana(dias) {
+// Lo que hay cada día, en puntitos de su color (como en las horas): citas, planes, Google y tareas.
+function puntosDia(iso, ts) {
+  const plan = planDelDia(datos(), iso);
+  const colores = [
+    plan.ocupados.some((o) => o.tipo === 'plan') && 'granate',
+    plan.ocupados.some((o) => o.tipo === 'cita') && 'rosa-fuerte',
+    plan.google.length && 'azul-fuerte',
+    ts.length && (ts.some((x) => !x.hecha) ? 'amarillo-fuerte' : 'verde-fuerte'),
+  ].filter(Boolean);
+  return `<span class="dia__puntos">${colores.map((c) => `<i style="background: var(--${c})"></i>`).join('')}</span>`;
+}
+
+function selectorSemana(dias, { conDias = true } = {}) {
   const hoy = hoyISO();
 
   const botones = dias.map((f, i) => {
     const iso = aISO(f);
     const ts = tareasDe(iso);
     const pendientes = ts.filter((t) => !t.hecha).length;
-    const marca = !ts.length ? '' : pendientes ? 'dia__marca--pendiente' : 'dia__marca--hecho';
     const resumen = !ts.length ? tr('sin tareas') : `${tn(ts.length, '{n} tarea', '{n} tareas')}, ${tn(pendientes, '{n} pendiente', '{n} pendientes')}`;
     const festivo = miFestivo(iso);
     return `
@@ -151,23 +162,16 @@ function selectorSemana(dias) {
         data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(`${fechaLarga(f)}: ${festivo ? `${festivo.nombre}, ` : ''}${resumen}`)}">
         <span class="dia__nombre">${DIAS_CORTOS[i]}</span>
         <span class="dia__numero">${f.getDate()}</span>
-        <span class="dia__marca ${marca}"></span>
+        ${puntosDia(iso, ts)}
       </button>`;
   }).join('');
 
-  const p = periodo();
   // La intención que escribió en la revisión de la semana anterior.
   const intencion = datos().revisiones?.[aISO(sumarDias(dias[0], -7))]?.siguiente?.trim();
   return `
     <section class="tarjeta semana" aria-label="${tr('Elegir semana y día')}">
       ${barraSemana(dias[0], { mostrarHoy: elegido !== hoy })}
-      <div class="semana__dias">${botones}</div>
-      <div class="semana__organizar">
-        ${p
-          ? `<button class="boton" type="button" data-organizar>${icono('varita')} ${tr('Organizar mi semana')}</button>
-             <span class="semana__organizar-texto">${tr(p.desde === hoy ? 'Desde ahora hasta el domingo.' : 'La semana entera.')}</span>`
-          : `<span class="semana__organizar-texto">${tr('Esta semana ya pasó.')}</span>`}
-      </div>
+      ${conDias ? `<div class="semana__dias">${botones}</div>` : ''}
       ${mensaje ? `<p class="aviso aviso--ok" role="status">${esc(mensaje)}</p>` : ''}
       ${intencion ? `<p class="intencion-semana">${tr('Tu intención para esta semana:')} <em>«${esc(intencion)}»</em></p>` : ''}
     </section>`;
@@ -235,21 +239,34 @@ function tarjetaRepetidas() {
 // Cómo está repartido el día: una barra de colores con lo que ocupa cada cosa
 // entre las 7:00 y las 23:00 (o más, si hay algo antes o después) y lo que queda libre.
 const PARTES_DIA = [
-  { id: 'trabajo', emoji: '💼', nombre: 'Trabajo', color: 'azul' },
+  { id: 'trabajo', emoji: '💼', nombre: 'Trabajo', color: 'melocoton' },
   { id: 'estudio', emoji: '🎓', nombre: 'Estudios', color: 'lila' },
-  { id: 'fijas', emoji: '📌', nombre: 'Otras ocupaciones', color: 'melocoton' },
+  { id: 'fijas', emoji: '📌', nombre: 'Otras ocupaciones', color: 'gris' },
   { id: 'citas', emoji: '♥', nombre: 'Citas y planes', color: 'rosa' },
-  { id: 'tareas', emoji: '✓', nombre: 'Tareas', color: 'verde' },
-  { id: 'descansos', emoji: '☕', nombre: 'Descansos', color: 'amarillo' },
+  { id: 'tareas', emoji: '✓', nombre: 'Tareas', color: 'amarillo' },
+  { id: 'descansos', emoji: '☕', nombre: 'Descansos', color: 'verde' },
 ];
 
 // Dentro de la franja en la que haces tareas (hoy, desde ahora): lo ocupado, las tareas
 // pendientes, los descansos entre ellas y lo que queda sin planes. Cuadra con «Te quedan X libres».
-function resumenDia(d, ts, plan, desdeMin, libres) {
-  if (!plan.jornada) return '';
+// En una línea; al tocarla se abre lo que significa cada color y el horario de la pareja.
+let repartoAbierto = false;
+function resumenDia(d, ts, plan, desdeMin, libres, tiempo, extra) {
+  const { barra, leyenda } = partesDia(d, ts, plan, desdeMin, libres);
+  if (!leyenda && !extra) return tiempo;
+  return `
+    <details class="reparto" data-reparto ${repartoAbierto ? 'open' : ''}>
+      <summary>${barra}${tiempo}</summary>
+      ${leyenda}${extra}
+    </details>`;
+}
+
+function partesDia(d, ts, plan, desdeMin, libres) {
+  const nada = { barra: '', leyenda: '' };
+  if (!plan.jornada) return nada;
   const desde = Math.max(plan.jornada.inicio, desdeMin);
   const hasta = plan.jornada.fin;
-  if (hasta <= desde) return '';
+  if (hasta <= desde) return nada;
   const minutos = Object.fromEntries(PARTES_DIA.map((p) => [p.id, 0]));
   plan.ocupados.forEach((o) => {
     const parte = o.tipo === 'bloque' ? (o.clase === 'trabajo' ? 'trabajo' : o.clase === 'estudio' ? 'estudio' : 'fijas') : 'citas';
@@ -260,7 +277,7 @@ function resumenDia(d, ts, plan, desdeMin, libres) {
   minutos.descansos = pendientes.length > 1 ? (d.horario.descanso ?? 10) * (pendientes.length - 1) : 0;
   const libre = Math.max(0, libres - minutos.tareas - minutos.descansos);
   const usado = Object.values(minutos).reduce((s, m) => s + m, 0);
-  if (!usado) return '';
+  if (!usado) return nada;
   const escala = Math.max(hasta - desde, usado + libre);
   const trozo = (m, color, titulo) => (m ? `<span class="reparto__trozo" style="width:${(m / escala) * 100}%; background: var(--${color})" title="${titulo}"></span>` : '');
   const barra = PARTES_DIA.map((p) => trozo(minutos[p.id], `${p.color}-fuerte`, `${tr(p.nombre)} · ${durTexto(minutos[p.id])}`)).join('')
@@ -268,12 +285,11 @@ function resumenDia(d, ts, plan, desdeMin, libres) {
   const leyenda = PARTES_DIA.filter((p) => minutos[p.id]).map((p) => `
     <li><span class="punto" style="background: var(--${p.color}-fuerte)"></span>${p.emoji} ${tr(p.nombre)} <strong>${durTexto(minutos[p.id])}</strong></li>`).join('')
     + `<li><span class="punto" style="background: var(--linea-fuerte)"></span>🌿 ${tr('Sin planes')} <strong>${durTexto(libre)}</strong></li>`;
-  return `
-    <div class="reparto" aria-label="${tr('Cómo está repartido tu día')}">
-      <p class="reparto__titulo">${desdeMin ? tr('Lo que queda de hoy, de {a} a {b}', { a: deMin(desde), b: deMin(hasta) }) : tr('Tu día de {a} a {b}', { a: deMin(desde), b: deMin(hasta) })}</p>
-      <div class="reparto__barra" role="img" aria-label="${PARTES_DIA.filter((p) => minutos[p.id]).map((p) => `${tr(p.nombre)} ${durTexto(minutos[p.id])}`).join(', ')}, ${tr('Sin planes')} ${durTexto(libre)}">${barra}</div>
-      <ul class="reparto__leyenda">${leyenda}</ul>
-    </div>`;
+  return {
+    barra: `<div class="reparto__barra" role="img" aria-label="${PARTES_DIA.filter((p) => minutos[p.id]).map((p) => `${tr(p.nombre)} ${durTexto(minutos[p.id])}`).join(', ')}, ${tr('Sin planes')} ${durTexto(libre)}">${barra}</div>`,
+    leyenda: `<p class="reparto__titulo">${desdeMin ? tr('Lo que queda de hoy, de {a} a {b}', { a: deMin(desde), b: deMin(hasta) }) : tr('Tu día de {a} a {b}', { a: deMin(desde), b: deMin(hasta) })}</p>
+      <ul class="reparto__leyenda">${leyenda}</ul>`,
+  };
 }
 
 
@@ -287,7 +303,10 @@ const botonesVista = () => `
       ${[['horas', tr('Día')], ['semana', tr('Semana')], ['mes', tr('Mes')], ['lista', tr('Lista')]].map(([id, nombre]) => `
         <button class="agenda-vista" type="button" data-vista-dia="${id}" aria-pressed="${vistaDia === id}">${nombre}</button>`).join('')}
     </div>
-    <a class="enlace-suave" href="#/horario" title="${tr('Tus horas de trabajo, clases, viajes y festivos')}">${icono('reloj')} ${tr('Mi horario')}</a>
+    <div class="agenda-barra__mas">
+      ${vistaDia !== 'mes' && periodo() ? `<button class="boton-mini agenda-organizar" type="button" data-organizar>${icono('varita')} ${tr('Organizar mi semana')}</button>` : ''}
+      <a class="enlace-suave" href="#/horario" title="${tr('Tus horas de trabajo, clases, viajes y festivos')}">${icono('reloj')} ${tr('Mi horario')}</a>
+    </div>
   </div>`;
 
 // Los hábitos del día que se ve, para marcarlos aquí mismo (los de días futuros no salen).
@@ -452,7 +471,7 @@ function html() {
     return `
       ${cabecera({ etiqueta: 'Mi agenda', titulo: 'Tu tiempo, *en un solo sitio*' })}
       ${botonesVista()}
-      ${selectorSemana(dias)}
+      ${selectorSemana(dias, { conDias: false })}
       ${htmlPropuesta()}
       ${htmlSemana(d, dias)}
       ${htmlSinDia(d)}
@@ -467,14 +486,8 @@ function html() {
     <section class="tarjeta tarjeta--dia" aria-labelledby="titulo-dia">
       ${cabeceraDia}
       ${htmlFechas()}
-      ${htmlHabitos(d)}
-      ${tiempo}
       ${todoElDiaGoogle(d, elegido).length ? `<p class="dia-info">📅 ${todoElDiaGoogle(d, elegido).map(esc).join(' · ')} <small>· ${tr('todo el día')}</small></p>` : ''}
-      ${resumenDia(d, ts, plan, desdeMin, libres)}
-      ${lineaPareja}
-      ${lineaGoogle()}
-      ${esHoy ? htmlCerrarDia(d) : ''}
-      ${esHoy && ts.some((x) => !x.hecha) ? `<p class="dia-info"><button class="boton-mini" type="button" data-abrir-foco>⏱ ${tr('Concentrarme')}</button></p>` : ''}
+      ${resumenDia(d, ts, plan, desdeMin, libres, tiempo, lineaPareja)}
       ${esHoy ? htmlAtrasadas(d) : ''}
       ${vistaDia === 'horas' ? htmlPorHoras(d, ts, plan, ocupadosPareja, esHoy, ahoraMin) : htmlTareas(ts, {
         vacio: tr(esHoy ? 'Hoy aún está en blanco. Empieza por algo pequeño.' : 'Nada planeado para este día.'),
@@ -483,6 +496,10 @@ function html() {
         ocupados: [...plan.ocupados, ...plan.google, ...ocupadosPareja].sort((a, b) => a.inicio - b.inicio),
         dia: elegido,
       })}
+      ${esHoy && ts.some((x) => !x.hecha) ? `<p class="agenda-foco"><button class="boton-mini" type="button" data-abrir-foco>⏱ ${tr('Concentrarme')}</button></p>` : ''}
+      ${esHoy ? htmlCerrarDia(d) : ''}
+      ${htmlHabitos(d)}
+      ${lineaGoogle()}
     </section>
     ${htmlSinDia(d)}
     ${tarjetaRepetidas()}`;
@@ -504,6 +521,8 @@ export default {
     conectarAgenda(lienzo);
     if (editorPendiente) { abrirEditor(editorPendiente); editorPendiente = null; }
     conectarLineaGoogle(lienzo, pintar);
+
+    lienzo.addEventListener('toggle', (e) => { if (e.target.matches?.('[data-reparto]')) repartoAbierto = e.target.open; }, true);
 
     lienzo.addEventListener('submit', (e) => {
       if (e.target.dataset.accion !== 'sin-dia') return;
