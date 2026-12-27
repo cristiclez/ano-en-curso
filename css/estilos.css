@@ -1797,7 +1797,7 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .acertijo__texto { margin: 2px 0 4px; font-family: var(--serif); font-size: 21px; font-style: italic; line-height: 1.35; }
 .acertijo__pista { margin: 0; padding: 6px 10px; font-size: 14px; background: var(--amarillo); border-radius: var(--radio-peque); }
 .acertijo__ayudas { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.reto__form .campo:not(.campo--numero) { flex: 1; min-width: 0; }
+.reto__form .campo { flex: 1; min-width: 0; } /* el campo cede sitio: el botón de comprobar tiene que caber siempre */
 .resumen-reto { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
 .resumen-reto li { display: grid; gap: 3px; padding: 10px 12px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--radio-peque); }
 .resumen-reto .reto__ok, .resumen-reto .reto__mal { margin: 0; }
@@ -2043,7 +2043,7 @@ button.horas__bloque:focus-visible { outline: 2px solid var(--granate); outline-
 .reto__pista { display: block; margin-top: 6px; font-size: 13px; color: var(--granate); }
 .reto .texto-suave { margin-bottom: 12px; }
 .reto__form, .calculo__form { display: flex; align-items: center; gap: 8px; }
-.campo--numero { width: 110px; flex: none; font-variant-numeric: tabular-nums; }
+.campo--numero { width: 110px; font-variant-numeric: tabular-nums; }
 .campo--mal { animation: temblar 0.35s; border-color: var(--granate); }
 @keyframes temblar { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
