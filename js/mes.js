@@ -10,6 +10,7 @@ import { planesDelDia, fechasDelDia, hayNosotros } from './nosotros.js';
 import { cabezasDelDia } from './juegos.js';
 import { citasDelDia } from './varios-dias.js';
 import { eventosGoogle, todoElDiaGoogle } from './google.js';
+import { miFestivo } from './festivos.js';
 
 export const primerDia = (f) => new Date(f.getFullYear(), f.getMonth(), 1);
 const esteMes = () => primerDia(new Date());
@@ -23,6 +24,7 @@ function delDia(d, iso) {
     hechas: tareas.filter((x) => x.hecha).length,
     citas: citasDelDia(d.horario, iso),
     excepcion: excepcionDe(d.horario, iso),
+    festivo: miFestivo(iso, d),
     habitos: d.habitos.filter((h) => d.registrosHabitos[h.id]?.[iso]),
     planes: planesDelDia(iso, { soloAceptados: true }),
     fechas: fechasDelDia(iso),
@@ -34,6 +36,7 @@ function delDia(d, iso) {
 // En pantalla ancha, lo que hay ese día con su nombre (hasta 3); en el móvil, solo los puntos.
 function cosasDelDia(x) {
   const cosas = [
+    ...(x.festivo ? [{ h: -3, texto: `☀ ${x.festivo.nombre}`, clase: 'festivo' }] : []),
     ...x.fechas.map((f) => ({ h: -2, texto: f.titulo, clase: 'fecha' })),
     ...x.googleDia.map((g) => ({ h: -1, texto: g, clase: 'google' })),
     ...x.citas.map((c) => ({ h: c.dia > 1 || c.entero ? -1 : aMin(c.inicio), texto: `${c.dia > 1 || c.entero ? '' : `${c.inicio} `}${c.nombre}`, clase: 'cita' })),
@@ -62,7 +65,7 @@ export function htmlMes(d, mes, elegido) {
     x.planes.forEach(() => marcas.push('<span class="marca-dia marca-dia--plan" aria-hidden="true"></span>'));
     if (x.google.length || x.googleDia.length) marcas.push('<span class="marca-dia marca-dia--google"></span>');
     x.fechas.forEach(() => marcas.push('<span class="marca-dia marca-dia--fecha"></span>'));
-    const viaje = x.excepcion?.modo === 'nada' ? '<span class="cal__viaje" aria-hidden="true">✈</span>' : '';
+    const viaje = x.excepcion?.modo === 'nada' ? '<span class="cal__viaje" aria-hidden="true">✈</span>' : x.festivo ? '<span class="cal__viaje cal__sol" aria-hidden="true">☀</span>' : '';
     const pie = x.tareas.length ? `<span class="cal__cuenta">${x.hechas}/${x.tareas.length}</span>` : '';
     const habitos = x.habitos.length ? `<span class="cal__habitos" aria-hidden="true">✓${x.habitos.length}</span>` : '';
     const etiqueta = [
@@ -71,10 +74,11 @@ export function htmlMes(d, mes, elegido) {
       ...x.citas.map((c) => c.nombre),
       ...x.planes.map((p) => p.titulo),
       ...x.fechas.map((f) => f.titulo),
-      x.excepcion ? x.excepcion.nombre : '',
+      x.festivo ? `${t('festivo')}: ${x.festivo.nombre}` : '',
+      x.excepcion && !x.excepcion.auto ? x.excepcion.nombre : '',
     ].filter(Boolean).join(' · ');
     celdas.push(`
-      <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''} ${x.excepcion?.modo === 'nada' ? 'cal__dia--viaje' : ''}"
+      <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''} ${x.excepcion?.modo === 'nada' ? 'cal__dia--viaje' : x.festivo ? 'cal__dia--festivo' : ''}"
         type="button" data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(etiqueta)}">
         <span class="cal__num">${dia.getDate()}<span class="cal__iconos">${cabezasDelDia(iso)}${viaje}</span></span>
         <span class="cal__marcas">${marcas.slice(0, 5).join('')}</span>
@@ -101,6 +105,7 @@ export function htmlMes(d, mes, elegido) {
         <span><span class="marca-dia marca-dia--cita"></span> ${t('Cita')}</span>
         ${hayNosotros() ? `<span><span class="marca-dia marca-dia--plan"></span> ${t('Plan juntos')}</span>
         <span><span class="marca-dia marca-dia--fecha"></span> ${t('Fecha especial')}</span>` : ''}
+        ${d.perfil?.vivo?.pais ? `<span><span class="cal__sol" aria-hidden="true">☀</span> ${t('Festivo')}</span>` : ''}
         ${d.google ? `<span><span class="marca-dia marca-dia--google"></span> ${t('Google')}</span>` : ''}
       </p>
       ${hayNosotros() ? `<p class="nota-pie">${t('Este calendario es solo tuyo. Lo de los dos y cuándo estáis libres, en')} <a class="enlace-suave" href="#/nosotros">${t('Nosotros')}</a>.</p>` : ''}

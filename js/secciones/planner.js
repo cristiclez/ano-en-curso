@@ -22,6 +22,7 @@ import { todoElDiaGoogle } from '../google.js';
 import { lineaGoogle, conectarLineaGoogle } from '../tarjeta-google.js';
 import { htmlMes, primerDia } from '../mes.js';
 import { fechasDelDia, aniosDe } from '../nosotros.js';
+import { miFestivo } from '../festivos.js';
 import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
 import { cuadroHabito } from './habitos.js';
 import {
@@ -144,9 +145,10 @@ function selectorSemana(dias) {
     const pendientes = ts.filter((t) => !t.hecha).length;
     const marca = !ts.length ? '' : pendientes ? 'dia__marca--pendiente' : 'dia__marca--hecho';
     const resumen = !ts.length ? tr('sin tareas') : `${tn(ts.length, '{n} tarea', '{n} tareas')}, ${tn(pendientes, '{n} pendiente', '{n} pendientes')}`;
+    const festivo = miFestivo(iso);
     return `
-      <button class="dia ${iso === elegido ? 'dia--elegido' : ''} ${iso === hoy ? 'dia--hoy' : ''}" type="button"
-        data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${fechaLarga(f)}: ${resumen}">
+      <button class="dia ${festivo ? 'dia--festivo' : ''} ${iso === elegido ? 'dia--elegido' : ''} ${iso === hoy ? 'dia--hoy' : ''}" type="button"
+        data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(`${fechaLarga(f)}: ${festivo ? `${festivo.nombre}, ` : ''}${resumen}`)}">
         <span class="dia__nombre">${DIAS_CORTOS[i]}</span>
         <span class="dia__numero">${f.getDate()}</span>
         <span class="dia__marca ${marca}"></span>
@@ -310,8 +312,9 @@ function htmlHabitos(d) {
 const EMOJI_FECHA = { cumple: '🎂', aniversario: '💞', otra: '⭐' };
 function htmlFechas() {
   const fechas = fechasDelDia(elegido);
-  if (!fechas.length) return '';
-  return `<ul class="dia-fechas">${fechas.map((f) => {
+  const festivo = miFestivo(elegido);
+  if (!fechas.length && !festivo) return '';
+  return `<ul class="dia-fechas">${festivo ? `<li>☀ <strong>${esc(festivo.nombre)}</strong> · ${tr('festivo')}</li>` : ''}${fechas.map((f) => {
     const anios = aniosDe(f, elegido);
     return `<li>${EMOJI_FECHA[f.tipo] || '⭐'} <strong>${esc(f.titulo)}</strong>${anios > 0 ? ` · ${tn(anios, '{n} año', '{n} años')}` : ''}</li>`;
   }).join('')}</ul>`;
@@ -331,6 +334,7 @@ function htmlSemana(d, dias) {
       cabecera: `
         <button class="semana-horas__boton ${iso === hoy ? 'semana-horas__boton--hoy' : ''}" type="button" data-ver-dia="${iso}" aria-label="${fechaLarga(f)}">
           <span>${DIAS_CORTOS[i]}</span><strong>${f.getDate()}</strong>
+          ${miFestivo(iso) ? `<small class="semana-horas__festivo">☀ ${esc(miFestivo(iso).nombre)}</small>` : ''}
           ${sinHora ? `<small>${tr('+{n} sin hora', { n: sinHora })}</small>` : ''}
         </button>`,
     };
@@ -406,7 +410,7 @@ function html() {
     tiempo = `<p class="dia-info">${tr('Según Mi horario, este día no haces tareas.')}</p>`;
   } else {
     const ex = plan.excepcion;
-    const motivo = ex ? `${ex.modo === 'nada' ? '✈' : '☀'} <strong>${esc(ex.nombre)}</strong>: ${ex.modo === 'nada'
+    const motivo = ex && !ex.auto ? `${ex.modo === 'nada' ? '✈' : '☀'} <strong>${esc(ex.nombre)}</strong>: ${ex.modo === 'nada'
       ? tr('tareas de {a} a {b}', { a: ex.horas.inicio, b: ex.horas.fin }) : tr('festivo')} · ` : '';
     tiempo = `<p class="dia-info ${carga > libres ? 'dia-info--sobrecarga' : ''}">${motivo}${esHoy ? tr('Te quedan {x} libres', { x: durTexto(libres) }) : tr('Libre {x}', { x: durTexto(libres) })} · ${carga ? tr('tareas {x}', { x: durTexto(carga) }) : tr('sin tareas pendientes')}${carga > libres ? ` · <strong>${tr('hay más tareas que tiempo')}</strong>` : ''}</p>`;
   }

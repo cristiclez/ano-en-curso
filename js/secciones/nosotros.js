@@ -16,6 +16,8 @@ import {
 import { htmlDiaDeDos, bloquesDelDia } from '../dia-horas.js';
 import { conectarAgenda } from '../agenda.js';
 import { conectarFichas } from '../ficha.js';
+import { miFestivo, festivoDe, textoSitio } from '../festivos.js';
+import { htmlVivo, conectarVivo } from '../tarjeta-vivo.js';
 import { sugerirDia } from '../apunte.js';
 import { enlaceGoogle, enlaceGoogleVarios } from '../calendario.js';
 import { cabezasDelDia } from '../juegos.js';
@@ -135,6 +137,14 @@ function htmlPropuestas() {
     </section>`;
 }
 
+// El festivo de cada uno ese día: si lo es para los dos, una línea; si no, de quién es.
+function festivosDia(iso) {
+  const mio = miFestivo(iso); const suyo = festivoDe(fichaPareja(), iso);
+  if (mio && suyo) return [{ nombre: mio.nombre === suyo.nombre ? mio.nombre : `${mio.nombre} / ${suyo.nombre}`, quien: '' }];
+  if (mio) return [{ nombre: mio.nombre, quien: fichaPareja()?.vivo?.pais ? t('solo yo') : '' }];
+  return suyo ? [{ nombre: suyo.nombre, quien: t('solo {nombre}', { nombre: otro() }) }] : [];
+}
+
 function htmlMes() {
   const hoy = hoyISO();
   const primero = mes;
@@ -146,6 +156,7 @@ function htmlMes() {
     const fuera = dia.getMonth() !== primero.getMonth();
     const planes = planesDelDia(iso);
     const fechas = fechasDelDia(iso);
+    const festivos = festivosDia(iso);
     const mio = ocupadoMio(iso);
     const sabe = hayDatosPareja(iso);
     const suyo = ocupadoPareja(iso);
@@ -153,15 +164,16 @@ function htmlMes() {
       ...planes.map((p) => `<span class="marca-dia marca-dia--plan ${p.estado === 'propuesto' ? 'marca-dia--propuesto' : ''}"></span>`),
       ...fechas.map(() => '<span class="marca-dia marca-dia--fecha"></span>'),
     ].slice(0, 4).join('');
-    const viaje = todoElDia(sinPlanes(iso)) || (sabe && todoElDia(suyo)) ? `<span class="cal__viaje" aria-hidden="true">✈</span>` : '';
+    const viaje = todoElDia(sinPlanes(iso)) || (sabe && todoElDia(suyo)) ? `<span class="cal__viaje" aria-hidden="true">✈</span>` : festivos.length ? '<span class="cal__viaje cal__sol" aria-hidden="true">☀</span>' : '';
     const barra = (lista, clase) => `<span class="cal__barra ${clase}"><span style="width:${Math.round(fraccion(lista) * 100)}%"></span></span>`;
     const etiqueta = [
       fechaLarga(dia),
+      ...festivos.map((f) => `${t('festivo')}: ${f.nombre}`),
       ...fechas.map((f) => f.titulo),
       ...planes.map((p) => `${p.titulo} ${textoHoras(p)}${p.estado === 'propuesto' ? ` (${t('propuesta')})` : ''}`),
     ].join(' · ');
     celdas.push(`
-      <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''}"
+      <button class="cal__dia ${fuera ? 'cal__dia--fuera' : ''} ${iso === hoy ? 'cal__dia--hoy' : ''} ${iso === elegido ? 'cal__dia--elegido' : ''} ${iso < hoy ? 'cal__dia--pasado' : ''} ${festivos.length ? 'cal__dia--festivo' : ''}"
         type="button" data-dia="${iso}" aria-pressed="${iso === elegido}" aria-label="${esc(etiqueta)}">
         <span class="cal__num">${dia.getDate()}<span class="cal__iconos">${cabezasDelDia(iso)}${viaje}</span></span>
         <span class="cal__marcas">${marcas}</span>
@@ -189,6 +201,7 @@ function htmlMes() {
         <span><span class="cal__barra cal__barra--yo cal__barra--muestra"><span style="width:100%"></span></span> ${t('Yo')}</span>
         <span><span class="cal__barra cal__barra--pareja cal__barra--muestra"><span style="width:100%"></span></span> ${otro()}</span>
         <span>✈ ${t('Fuera')}</span>
+        <span><span class="cal__sol" aria-hidden="true">☀</span> ${t('Festivo')}</span>
       </p>
       <p class="nota-pie">${t('Las barritas muestran cuánto está ocupado cada uno entre las 8:00 y las 23:00.')} ${t('Aquí sale lo de los dos; tus tareas y citas, con su nombre, están en')} <a class="enlace-suave" href="#/calendario">${t('Mi agenda')}</a>.</p>
     </section>`;
@@ -219,7 +232,8 @@ function htmlDia() {
   const iso = elegido;
   const dia = desdeISO(iso);
   const pasado = iso < hoyISO();
-  const fechas = fechasDelDia(iso).map((f) => {
+  const festivos = festivosDia(iso).map((f) => `<li class="dia-fecha">☀ <strong>${esc(f.nombre)}</strong> · ${t('festivo')}${f.quien ? ` (${f.quien})` : ''}</li>`).join('');
+  const fechas = festivos + fechasDelDia(iso).map((f) => {
     const anios = aniosDe(f, iso);
     const extra = anios > 0 ? ` · ${tn(anios, '{n} año', '{n} años')}` : '';
     return `<li class="dia-fecha">${TIPOS_FECHA[f.tipo]?.emoji || '⭐'} <strong>${esc(f.titulo)}</strong>${extra}</li>`;
@@ -348,6 +362,7 @@ function htmlFicha(f, nombre, esMia) {
     cumple,
     textoOcupacion(f) ? `💼 ${textoOcupacion(f)}` : '',
     f.lengua ? `🗣 ${t('Lengua materna: {x}', { x: nombreLenguaMaterna(f.lengua) })}` : '',
+    textoSitio(f.vivo) ? `🏠 ${esc(textoSitio(f.vivo))}` : '',
   ].filter(Boolean);
   return `
     <div class="persona">
@@ -366,6 +381,9 @@ function htmlSobreNosotros() {
         ${htmlFicha(fichaPropia(), t('Yo'), true)}
         ${htmlFicha(fichaPareja(), otro(), false)}
       </div>
+      <h3 class="subtitulo" id="donde-vivo" tabindex="-1">${t('Dónde vivo y mis festivos')}</h3>
+      ${htmlVivo({ conOcupacion: true })}
+      <p class="nota-pie">${t('{nombre} rellena lo suyo en su app. Si vivís juntos, le saldrá un botón para poner lo mismo que tú.', { nombre: otro() })}</p>
       <p class="campo-etiqueta">${t('Entre nosotros hablamos en…')}</p>
       <div class="filtros" role="group" aria-label="${t('Entre nosotros hablamos en…')}">
         ${IDIOMAS_COMUNES.map((x) => `<button class="filtro" type="button" data-idioma-comun="${x.id}" aria-pressed="${x.id === comun}">${nombreIdiomaComun(x.id)}</button>`).join('')}
@@ -384,6 +402,7 @@ function html() {
     ${cabecera({ etiqueta: 'Nosotros', titulo: 'Lo nuestro, *a dos*' })}
     ${avisoEnlace}
     ${htmlAviso()}
+    ${datos().perfil?.vivo?.pais ? '' : `<p class="aviso aviso--ok aviso-vivo">☀ ${t('Dime dónde vives y pongo yo los festivos en tu agenda.')} <button class="boton boton--mini" type="button" data-ir-vivo>${t('Decir dónde vivo')}</button></p>`}
     ${htmlGestos()}
     ${htmlPropuestas()}
     <div class="nosotros">
@@ -444,7 +463,11 @@ export default {
 
     lienzo.addEventListener('click', async (e) => {
       const b = (sel) => e.target.closest(sel);
-      if (b('[data-mes]')) {
+      if (b('[data-ir-vivo]')) {
+        const donde = lienzo.querySelector('#donde-vivo');
+        donde.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        donde.focus({ preventScroll: true });
+      } else if (b('[data-mes]')) {
         const paso = Number(b('[data-mes]').dataset.mes);
         mes = new Date(mes.getFullYear(), mes.getMonth() + paso, 1);
         pintar(`[data-mes="${paso}"]`);
@@ -482,6 +505,7 @@ export default {
       }
     });
 
+    conectarVivo(lienzo, pintar);
     conectarAgenda(lienzo);
     conectarFichas(lienzo);
     lienzo.addEventListener('change', (e) => {

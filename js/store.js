@@ -6,7 +6,7 @@
 //  sincronizar el portátil y el móvil, sin tocar las secciones.
 //
 //  Forma de los datos:
-//    perfil:            { nombre, idioma?, cumple?, trabaja?, estudia?, lengua? }   idioma: 'es' | 'en' | 'el' (si falta, el del dispositivo);
+//    perfil:            { nombre, idioma?, cumple?, trabaja?, estudia?, lengua?, vivo?, festivos? (js/festivos.js) }   idioma: 'es' | 'en' | 'el' (si falta, el del dispositivo);
 //                       el resto es la ficha «Sobre ti» (ver js/perfil.js)
 //    tareas:            { 'AAAA-MM-DD': [ { id, texto, hecha,
 //                         duracion (min, 30 si no hay), importancia ('alta'|'media'|'baja'),

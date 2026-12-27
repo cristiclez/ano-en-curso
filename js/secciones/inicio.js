@@ -1,6 +1,7 @@
 // INICIO · el día de un vistazo: «Tu día» (citas, eventos, planes y tareas por horas, y las
 // atrasadas), hábitos de hoy, «Hoy toca» (el juego), notas y objetivos en marcha.
 
+import { miFestivo } from '../festivos.js';
 import { cabecera, esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
 import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas } from '../tareas.js';
@@ -227,12 +228,13 @@ function html() {
   const enMarcha = objetivos.filter((o) => progresoObjetivo(o) < 100);
   const nombre = (d.perfil.nombre || '').trim().replace(/\*/g, '');
   const plan = planDelDia(d, hoy);
+  const festivo = miFestivo(hoy);
   // Los avisos, de uno en uno: el primero que toque.
   const aviso = htmlCerrarDia(d) || avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
 
   return `
     ${cabecera({
-      etiqueta: `${fechaLarga()} · ${cuentaAtras()}`,
+      etiqueta: `${fechaLarga()} · ${festivo ? `☀ ${t('festivo')}: ${esc(festivo.nombre)}` : cuentaAtras()}`,
       titulo: nombre ? `${saludo()}, *${esc(nombre)}*` : `${saludo()}, *${t('qué bien verte')}*`,
       traducir: false,
     })}

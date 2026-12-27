@@ -9,6 +9,8 @@ import { aMin, durTexto, restar, minutosLibres } from '../horario.js';
 import { ultimoDia, cuandoEs } from '../varios-dias.js';
 import { icono } from '../iconos.js';
 import { tr, locale } from '../i18n.js';
+import { textoSitio } from '../festivos.js';
+import { hayNosotros } from '../nosotros.js';
 
 // 'Lunes'… 'Domingo', en el idioma elegido
 const diasLargos = () => [0, 1, 2, 3, 4, 5, 6].map((i) => {
@@ -218,6 +220,9 @@ function excepciones(h) {
     <section class="tarjeta">
       <h2 class="tarjeta__titulo">${tr('Viajes, festivos y excepciones')}</h2>
       <p class="texto-suave">${tr('<strong>Viaje o vacaciones:</strong> no cuentan tus ocupaciones fijas y eliges si quieres hacer tareas y a qué horas. <strong>Festivo:</strong> eliges qué ocupaciones no tienes ese día (el trabajo y las clases ya vienen marcados).')}</p>
+      <p class="aviso aviso--ok">☀ ${datos().perfil?.vivo?.pais
+    ? tr('Los festivos de {sitio} ya salen solos.', { sitio: esc(textoSitio(datos().perfil.vivo) || tr('Otro país')) })
+    : tr('Dime dónde vives y los festivos se ponen solos.')} <a href="${hayNosotros() ? '#/nosotros' : '#/ajustes'}">${datos().perfil?.vivo?.pais ? tr('Ver mis festivos') : tr('Decir dónde vivo')}</a></p>
       ${lista ? `<ul class="elementos-horario">${lista}</ul>` : `<p class="vacio">${tr('No hay excepciones próximas.')}</p>`}
       <form class="form-horario" data-accion="excepcion">
         <input class="campo" name="nombre" maxlength="40" placeholder="${tr('Por ejemplo: Viaje a Lisboa')}" aria-label="${tr('Nombre')}" required>

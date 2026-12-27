@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { planesOcupados } from './nosotros.js';
 import { eventosGoogle } from './google.js';
 import { citasDelDia } from './varios-dias.js';
+import { excepcionFestivo } from './festivos.js';
 
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240];
 export const DURACION_POR_DEFECTO = 30;
@@ -40,8 +41,9 @@ export function durTexto(min) {
 // 0 = lunes … 6 = domingo
 export const diaSemana = (iso) => (desdeISO(iso).getDay() + 6) % 7;
 
+// La que puso ella o, si no hay, la del festivo de donde vive (con auto: true).
 export function excepcionDe(horario, iso) {
-  return horario.excepciones.find((e) => e.desde <= iso && iso <= (e.hasta || e.desde));
+  return horario.excepciones.find((e) => e.desde <= iso && iso <= (e.hasta || e.desde)) || excepcionFestivo(horario, iso);
 }
 
 // Ocupaciones fijas que cuentan ese día, según la excepción:

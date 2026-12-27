@@ -11,6 +11,7 @@ import { estadoCuenta, alCambiarCuenta, entrar, crearCuenta, recordarClave, sali
 import { htmlTarjetaPareja, conectarTarjetaPareja } from '../tarjeta-pareja.js';
 import { htmlTarjetaGoogle, conectarTarjetaGoogle } from '../tarjeta-google.js';
 import { htmlTarjetaAvisos, conectarTarjetaAvisos } from '../tarjeta-avisos.js';
+import { htmlVivo, conectarVivo } from '../tarjeta-vivo.js';
 import { apagarAvisos } from '../avisos.js';
 import {
   t, tn, IDIOMAS, idioma, locale,
@@ -109,6 +110,11 @@ function html() {
       </section>
 
       <section class="tarjeta">
+        <h2 class="tarjeta__titulo">${t('Dónde vivo y mis festivos')}</h2>
+        ${htmlVivo()}
+      </section>
+
+      <section class="tarjeta">
         <h2 class="tarjeta__titulo" id="titulo-idioma">${t('Idioma')}</h2>
         <div class="filtros" role="group" aria-labelledby="titulo-idioma">
           ${IDIOMAS.map((i) => `<button class="filtro" type="button" data-idioma="${i.id}" lang="${i.id}" aria-pressed="${i.id === idioma()}">${i.nombre}</button>`).join('')}
@@ -198,6 +204,7 @@ export default {
       if (campoEmail && email) campoEmail.value = email;
       if (enfocar) tarjeta.querySelector(enfocar)?.focus();
     };
+    conectarVivo(lienzo);
     conectarTarjetaPareja(lienzo);
     conectarTarjetaGoogle(lienzo);
     conectarTarjetaAvisos(lienzo);

@@ -1,7 +1,8 @@
 // =========================================================
 //  SOBRE MÍ · los datos personales de Ajustes.
 //  perfil: { nombre, idioma?, cumple: 'AAAA-MM-DD' | '', trabaja, estudia,
-//            lengua: 'es' | 'el' | 'en' | 'otra' | '' (lengua materna) }
+//            lengua: 'es' | 'el' | 'en' | 'otra' | '' (lengua materna),
+//            vivo?, festivos? (dónde vive y sus festivos: js/festivos.js) }
 //  - Con pareja enlazada, la ficha (sin el idioma de la app) se comparte
 //    en el documento común (nosotros.js, mapa `fichas`).
 //  - El cumpleaños sale solo como fecha especial (nosotros.js).
@@ -9,6 +10,7 @@
 
 import { datos } from './store.js';
 import { t } from './i18n.js';
+import { sitioPropio } from './festivos.js';
 
 // Lenguas maternas que se pueden elegir; el nombre va siempre en su propia lengua.
 export const LENGUAS_MATERNAS = [
@@ -28,6 +30,7 @@ export function fichaPropia(d = datos()) {
     trabaja: !!p.trabaja,
     estudia: !!p.estudia,
     lengua: LENGUAS_MATERNAS.some((l) => l.id === p.lengua) ? p.lengua : '',
+    ...sitioPropio(d), // vivo y locales
   };
 }
 

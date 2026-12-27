@@ -13,7 +13,7 @@
 //      monigotes: { uid: { piel, color, pelo, colorPelo, cara, accesorio } },
 //      validaciones: { 'uidJugador_AAAA-MM-DD_i': 'rara' | 'comun' | 'no' },   (lo decide la pareja)
 //      (frases e idiomas: de la sección Idiomas, quitada el 25-12-2026; si están, no se usan)
-//      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua } },   (js/perfil.js; cada uno sube la suya)
+//      fichas: { uid: { nombre, cumple, trabaja, estudia, lengua, vivo, locales } },   (js/perfil.js; cada uno sube la suya)
 //      acuerdos: { idioma: 'es' | 'el' | 'en' | 'otro' },   (en qué idioma habláis entre vosotros)
 //      notas: { id: { id, texto, color, fijada, por: uid, creado, editado } } }   (pósits compartidos, js/notas.js)
 //  Los cumpleaños de las fichas salen solos como fechas especiales (no se guardan en `fechas`).
@@ -253,13 +253,15 @@ export const guardarMonedas = (n) => escribir('acuerdos', `monedas_${yoSoy()}`, 
 
 // Mi ficha se sube sola cuando cambia (y al enlazar o conectar).
 let subiendo = null;
+// La nube puede devolver los campos en otro orden: se comparan ordenados.
+const enOrden = (x) => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 function subirFicha() {
   clearTimeout(subiendo);
   subiendo = setTimeout(() => {
     const p = par();
     if (!p || !nube || escuchando !== p.id) return;
     const mia = fichaPropia();
-    if (JSON.stringify(actual().fichas[p.yo] || null) === JSON.stringify(mia)) return;
+    if (enOrden(actual().fichas[p.yo] || null) === enOrden(mia)) return;
     escribir('fichas', p.yo, mia);
   }, 1500);
 }
