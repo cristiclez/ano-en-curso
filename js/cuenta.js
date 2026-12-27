@@ -1,65 +1,83 @@
 // =========================================================
-//  LA CUENTA ESCONDIDA (juego del viernes).
+//  LA CUENTA ESCONDIDA. Se ve y se toca en js/cuenta-vista.js.
 //
-//  Hay una cuenta de 8 símbolos escondida, por ejemplo 12+35=47.
+//  Desde el 27-12-2026: una cuenta de 10 símbolos con dos o más
+//  operaciones y a veces paréntesis, por ejemplo (5+7)×4=48.
 //  Se adivina en 6 intentos; cada intento tiene que ser una cuenta
 //  que dé bien. Tras cada intento, cada casilla dice:
 //    ok   → ese símbolo está en su sitio
 //    casi → está en la cuenta, pero en otro sitio
 //    no   → no está (o ya están todos los que hay)
-//  Multiplicar y dividir va antes que sumar y restar.
+//  Cada día hay 4 casillas tapadas, que no dicen nada: hay que deducirlas.
+//  Los paréntesis van primero; luego × y ÷, y al final + y −.
 //
 //  Por dentro se escribe con + - * / (en pantalla, + − × ÷).
-//  Partida: cuenta: { intentos: ['12+35=47', …], acertado }
+//  Partida: cuenta: { intentos: ['(5+7)*4=48', …], acertado }
+//  Antes eran 8 símbolos sin paréntesis: cuentaDeAntes se conserva
+//  para los puntos de los días ya jugados.
 // =========================================================
 
 import { azar, entre, uno } from './azar.js';
 
-export const LARGO_CUENTA = 8;
+export const CUENTA_NUEVA = '2026-12-27';
+export const LARGO_CUENTA = 10;
+const LARGO_ANTES = 8;
 export const INTENTOS_CUENTA = 6;
-export const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '-', '*', '/', '='];
+export const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '-', '*', '/', '(', ')', '='];
 const VER = { '-': '−', '*': '×', '/': '÷' };
 export const verSimbolo = (c) => VER[c] || c;
 export const verCuenta = (texto) => [...texto].map(verSimbolo).join('');
 
 // Lo que se teclea con el teclado del ordenador → símbolo del juego.
 export function deTecla(tecla) {
-  if (/^[0-9]$/.test(tecla) || ['+', '-', '*', '/', '='].includes(tecla)) return tecla;
+  if (/^[0-9]$/.test(tecla) || ['+', '-', '*', '/', '(', ')', '='].includes(tecla)) return tecla;
   return { x: '*', X: '*', '×': '*', '÷': '/', '−': '-', ':': '/' }[tecla] || null;
 }
 
-// Valor de la parte izquierda (sin paréntesis; × y ÷ primero). null si no se puede leer.
-function evaluar(expr) {
-  const trozos = expr.match(/\d+|[+\-*/]/g);
-  if (!trozos || trozos.join('') !== expr || !/^\d/.test(expr) || !/\d$/.test(expr)) return null;
-  const nums = []; const ops = [];
-  for (let i = 0; i < trozos.length; i += 1) {
+// Valor de una cuenta sin el «=»: { v, exacta (toda división da entero), ops } o null si no se puede leer.
+export function evaluar(expr) {
+  const trozos = expr.match(/\d+|[+\-*/()]/g);
+  if (!trozos || trozos.join('') !== expr) return null;
+  let i = 0; let exacta = true; let ops = 0; let mal = false;
+  const factor = () => {
     const x = trozos[i];
-    if (i % 2 === 0) {
-      if (!/^\d+$/.test(x) || (x.length > 1 && x[0] === '0')) return null;
-      nums.push(Number(x));
-    } else {
-      if (!/^[+\-*/]$/.test(x)) return null;
-      ops.push(x);
+    if (x === '(') {
+      i += 1;
+      const v = suma();
+      if (trozos[i] !== ')') mal = true;
+      i += 1;
+      return v;
     }
+    if (!x || !/^\d+$/.test(x) || (x.length > 1 && x[0] === '0')) { mal = true; return NaN; }
+    i += 1;
+    return Number(x);
+  };
+  const producto = () => {
+    let v = factor();
+    while (!mal && (trozos[i] === '*' || trozos[i] === '/')) {
+      const op = trozos[i]; i += 1; ops += 1;
+      const b = factor();
+      if (op === '*') v *= b;
+      else {
+        if (b === 0) mal = true;
+        if (v % b !== 0) exacta = false;
+        v /= b;
+      }
+    }
+    return v;
+  };
+  function suma() {
+    let v = producto();
+    while (!mal && (trozos[i] === '+' || trozos[i] === '-')) {
+      const op = trozos[i]; i += 1; ops += 1;
+      const b = producto();
+      v = op === '+' ? v + b : v - b;
+    }
+    return v;
   }
-  if (nums.length !== ops.length + 1) return null;
-  // Primero × y ÷
-  let exacta = true;
-  const n2 = [nums[0]]; const o2 = [];
-  ops.forEach((op, i) => {
-    const b = nums[i + 1];
-    if (op === '*') n2[n2.length - 1] *= b;
-    else if (op === '/') {
-      if (b === 0) { exacta = null; return; }
-      if (n2[n2.length - 1] % b !== 0) exacta = false;
-      n2[n2.length - 1] /= b;
-    } else { o2.push(op); n2.push(b); }
-  });
-  if (exacta === null) return null;
-  let v = n2[0];
-  o2.forEach((op, i) => { v = op === '+' ? v + n2[i + 1] : v - n2[i + 1]; });
-  return { v, exacta, ops: ops.length };
+  const v = suma();
+  if (mal || i !== trozos.length || Number.isNaN(v)) return null;
+  return { v, exacta, ops };
 }
 
 // ¿Vale como intento? null si vale; si no, el motivo:
@@ -78,34 +96,78 @@ export function revisarCuenta(texto) {
 }
 
 // Colores de un intento comparado con la cuenta escondida (los repetidos se cuentan bien).
-export function coloresCuenta(intento, secreta) {
-  const res = Array(LARGO_CUENTA).fill('no');
+// mudas: casillas tapadas; salen como 'muda' y no gastan símbolos de las demás.
+export function coloresCuenta(intento, secreta, mudas = []) {
+  const res = [...secreta].map((_, i) => (mudas.includes(i) ? 'muda' : 'no'));
   const quedan = {};
   [...secreta].forEach((c, i) => {
-    if (intento[i] === c) res[i] = 'ok';
+    if (intento[i] === c && res[i] !== 'muda') res[i] = 'ok';
     else quedan[c] = (quedan[c] || 0) + 1;
   });
   [...intento].forEach((c, i) => {
-    if (res[i] === 'ok') return;
+    if (res[i] !== 'no') return;
     if (quedan[c] > 0) { res[i] = 'casi'; quedan[c] -= 1; }
   });
   return res;
 }
 
 // El mejor color que ha salido de cada tecla (para pintar el teclado).
-export function coloresTeclado(intentos, secreta) {
+export function coloresTeclado(intentos, secreta, mudas = []) {
   const orden = { no: 1, casi: 2, ok: 3 };
   const mapa = {};
-  intentos.forEach((x) => coloresCuenta(x, secreta).forEach((col, i) => {
+  intentos.forEach((x) => coloresCuenta(x, secreta, mudas).forEach((col, i) => {
     const c = x[i];
-    if (!mapa[c] || orden[col] > orden[mapa[c]]) mapa[c] = col;
+    if (col !== 'muda' && (!mapa[c] || orden[col] > orden[mapa[c]])) mapa[c] = col;
   }));
   return mapa;
 }
 
-// La cuenta escondida de un día: siempre de 8 símbolos, con resultado entero y sin cosas tontas (×1, ÷1, +0).
+// Las casillas tapadas de un día: 4 de las 10. Sin ellas, 10 símbolos no son más
+// difíciles que 8 (más casillas, más pistas): medido simulando partidas.
+export const TAPADAS = 4;
+export function tapadasDelDia(iso) {
+  if (iso < CUENTA_NUEVA) return [];
+  const r = azar(`tapadas-${iso}`); const lista = new Set();
+  while (lista.size < TAPADAS) lista.add(Math.floor(r() * LARGO_CUENTA));
+  return [...lista].sort((a, b) => a - b);
+}
+
+// La cuenta de un día: 10 símbolos, dos operaciones o más, siempre con × o ÷,
+// sin cosas tontas (×1, ÷1, +0), sin paréntesis que sobren y con cifras variadas.
 const cache = new Map();
 export function cuentaDelDia(iso) {
+  if (iso < CUENTA_NUEVA) return cuentaDeAntes(iso);
+  if (cache.has(iso)) return cache.get(iso);
+  const r = azar(`cuenta2-${iso}`);
+  const n = () => { const x = r(); return x < 0.4 ? entre(r, 2, 9) : x < 0.88 ? entre(r, 10, 99) : entre(r, 100, 999); };
+  const op = () => uno(r, ['+', '-', '*', '/']);
+  const formas = [
+    () => `(${n()}${op()}${n()})${op()}${n()}`,
+    () => `${n()}${op()}(${n()}${op()}${n()})`,
+    () => `${n()}${op()}${n()}${op()}${n()}`,
+    () => `${n()}${op()}${n()}${op()}${n()}`,
+    () => `${n()}${op()}${n()}${op()}${n()}${op()}${n()}`,
+  ];
+  const forma = uno(r, formas);
+  let hallada = '';
+  for (let k = 0; k < 60000 && !hallada; k += 1) {
+    const texto = forma();
+    if (!/[*/]/.test(texto)) continue;
+    const e = evaluar(texto);
+    if (!e || !e.exacta || e.v < 1) continue;
+    const cuenta = `${texto}=${e.v}`;
+    if (cuenta.length !== LARGO_CUENTA) continue;
+    if (texto.includes('(') && evaluar(texto.replace(/[()]/g, ''))?.v === e.v) continue;
+    if (new Set(cuenta.replace(/\D/g, '')).size < 4) continue;
+    if (/(\d+)[-/]\1(?!\d)/.test(cuenta)) continue;
+    hallada = cuenta;
+  }
+  cache.set(iso, hallada || '96/8+27=39');
+  return cache.get(iso);
+}
+
+// La cuenta de 8 símbolos de los días anteriores al cambio.
+function cuentaDeAntes(iso) {
   if (cache.has(iso)) return cache.get(iso);
   const r = azar(`cuenta-${iso}`);
   let hallada = null;
@@ -128,21 +190,22 @@ export function cuentaDelDia(iso) {
     const e = evaluar(texto);
     if (!e || !e.exacta || e.v < 0 || !Number.isInteger(e.v)) continue;
     const cuenta = `${texto}=${e.v}`;
-    if (cuenta.length !== LARGO_CUENTA) continue;
+    if (cuenta.length !== LARGO_ANTES) continue;
     if (/[*/]1(?!\d)|(^|[+\-*/])1\*|[+\-]0(?!\d)|(^|[+\-*/])0[+\-*/]/.test(cuenta)) continue;
-    if (revisarCuenta(cuenta) === null) hallada = cuenta;
+    hallada = cuenta;
   }
   cache.set(iso, hallada || '12+35=47');
   return cache.get(iso);
 }
 
-// Puntos: acertada al 1.º o 2.º intento 100, luego 90, 80, 70, 60.
-// Sin acertar: 4 por cada casilla verde del mejor intento (hasta 28).
-const PUNTOS = [100, 100, 90, 80, 70, 60];
-export function puntosCuenta(c, secreta) {
+// Puntos: hasta el 3.er intento 100; luego 85, 70 y 55. Sin acertar, 4 por cada verde del mejor intento.
+// (Los días de antes: 100, 100, 90, 80, 70, 60.)
+const PUNTOS = [100, 100, 100, 85, 70, 55];
+const PUNTOS_ANTES = [100, 100, 90, 80, 70, 60];
+export function puntosCuenta(c, secreta, mudas = []) {
   if (!c) return 0;
-  if (c.acertado) return PUNTOS[c.intentos.length - 1] || 60;
-  const mejor = Math.max(0, ...c.intentos.map((x) => coloresCuenta(x, secreta).filter((y) => y === 'ok').length));
-  return Math.min(28, mejor * 4);
+  if (c.acertado) return (secreta.length === LARGO_ANTES ? PUNTOS_ANTES : PUNTOS)[c.intentos.length - 1] || 55;
+  const mejor = Math.max(0, ...c.intentos.map((x) => coloresCuenta(x, secreta, mudas).filter((y) => y === 'ok').length));
+  return mejor * 4;
 }
 export const cuentaTerminada = (c) => !!c && (c.acertado || c.intentos.length >= INTENTOS_CUENTA);

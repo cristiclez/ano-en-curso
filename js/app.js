@@ -64,7 +64,7 @@ const buscarMovil = botonBuscar('boton-buscar--movil');
 document.querySelector('.barra-movil').append(buscarMovil);
 document.addEventListener('keydown', (e) => {
   const escribiendo = e.target.closest?.('input, textarea, select, [contenteditable]');
-  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo && !document.querySelector('dialog[open]'))) {
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo && !document.querySelector('dialog[open], [data-fila-actual]'))) {
     e.preventDefault();
     abrirBuscar();
   }

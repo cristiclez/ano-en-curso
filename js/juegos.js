@@ -25,8 +25,8 @@
 //    rara: rara: [ { intentos: [textos que no estaban], texto, nivel: 1|2|3|'fallo', v: 2 } × 4 ]
 //          (sin v, de antes: nivel 'fuera' = lo decidía la pareja; propia?: 'rara'|'no')
 //    porcentajes: porcentajes: [ { valor } × 5 ]
-//    cuenta: cuenta: { intentos: ['12+35=47'…], acertado }
-//    cerca: cerca: { vallas: [índice…], entregado, area }
+//    cuenta: cuenta: { intentos: ['(5+7)*4=48'…], acertado }
+//    cerca: cerca: { vallas: [índice…], mejor?: { vallas, area }, entregado, area }
 //    vistas: vistas: [ { alturas: [n…], entregado } × 3 ]
 //    orden: orden: [ { intentos: [[puestos]] } × 4 ]
 //    examen: examen: { lengua, preguntas: [ { tipo, frase, opciones?, palabras? } × 10 ], respuestas: [ { elegida | orden, ok } ] } (ya no se juega)
@@ -45,11 +45,11 @@ import {
   validaciones,
 } from './nosotros.js';
 import {
-  retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
+  ocurrencia, retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
   PREGUNTAS_RARA, PUNTOS_RARA, PUNTOS_RARA_ANTES, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
-import { cuentaDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
-import { pradoDelDia, puntosCorral } from './corral.js';
+import { cuentaDelDia, tapadasDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
+import { CORRAL_NUEVO, prado, puntosPrado, pradoDelDia, puntosCorral } from './corral.js';
 import { puntosVistas } from './vistas.js';
 import { retoOrden, puntosRonda, rondaAcabada, RONDAS_ORDEN } from './orden.js';
 
@@ -132,6 +132,7 @@ export const acertijosDe = (iso) => retoAcertijos(iso, TRAMOS);
 export const raraDe = (iso) => retoRara(iso, TRAMOS);
 export const porcentajesDe = (iso) => retoPorcentajes(iso, TRAMOS);
 export const ordenDe = (iso) => retoOrden(iso, TRAMOS);
+export const pradoDe = (iso) => prado(ocurrencia(iso, 'cerca', TRAMOS)); // desde CORRAL_NUEVO
 
 // ---------- Secuencias ----------
 
@@ -331,11 +332,13 @@ export function puntosDe(p) {
     return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: true };
   }
   if (p.juego === 'cuenta') {
-    const total = puntosCuenta(p.cuenta, cuentaDelDia(p.fecha));
+    const total = puntosCuenta(p.cuenta, cuentaDelDia(p.fecha), tapadasDelDia(p.fecha));
     return { total, partes: [total], terminado: cuentaTerminada(p.cuenta) };
   }
   if (p.juego === 'cerca') {
-    const total = p.cerca?.entregado ? puntosCorral(pradoDelDia(p.fecha).meta, p.cerca.area) : 0;
+    // En el de ahora puntúa la mejor cerca, aunque aún no se haya entregado.
+    const total = p.fecha >= CORRAL_NUEVO ? puntosPrado(pradoDe(p.fecha), p.cerca?.mejor?.area)
+      : p.cerca?.entregado ? puntosCorral(pradoDelDia(p.fecha).meta, p.cerca.area) : 0;
     return { total, partes: [total], terminado: !!p.cerca?.entregado };
   }
   if (p.juego === 'vistas') {

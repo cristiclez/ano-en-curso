@@ -1,25 +1,73 @@
 // =========================================================
-//  EL CORRAL (juego del sábado).
+//  EL CORRAL (juego de algunos sábados y viernes: ROTACION en js/juegos.js).
 //
-//  Un prado de 8 × 10 casillas con charcas (agua) y una oveja.
-//  Tienes unas cuantas vallas: ponlas en la hierba para que la oveja
-//  no pueda llegar al borde del prado. Los puntos van por el tamaño del
-//  corral (las casillas que le quedan a la oveja para moverse), comparado
-//  con el mejor que encontró la app: igualarlo = 100 puntos.
-//  La oveja anda en cruz (arriba, abajo, izquierda, derecha), no en diagonal,
-//  y no cruza el agua.
+//  Desde el 27-12-2026: un prado de 10 × 11 (js/prados-datos.js) con dos
+//  ovejas, uno o dos lobos, charcas y tréboles. Con unas pocas vallas hay que
+//  encerrar a las dos ovejas (juntas o cada una en su corral) sin que puedan
+//  salir del prado ni llegar hasta un lobo. Cada casilla de dentro vale 1 y
+//  cada trébol 4. La meta es el máximo exacto. Se ve y se toca en
+//  js/corral-vista.js.
+//    Partida: cerca: { vallas: [índice…], mejor?: { vallas, area }, entregado, area }
 //
-//  Partida: cerca: { vallas: [índice…], entregado, area }
+//  Antes: un prado de 8 × 10 al azar con una oveja. Se conserva
+//  (pradoDelDia, puntosCorral) para los puntos de los días ya jugados.
 // =========================================================
 
 import { azar, entre } from './azar.js';
+import { PRADOS } from './prados-datos.js';
 
-export const ANCHO_CORRAL = 8;
-export const ALTO_CORRAL = 10;
+export const CORRAL_NUEVO = '2026-12-27';
+
+// El prado que toca (n = cuántas veces ha salido ya el juego).
+export function prado(n) {
+  const [mapa, vallas, meta, solucion] = PRADOS[((n % PRADOS.length) + PRADOS.length) % PRADOS.length];
+  return { ancho: 10, alto: mapa.length / 10, mapa, vallas, meta, solucion };
+}
+
+// Hasta dónde llegan las ovejas con estas vallas:
+// { cerrado, salida (alguna se escapa), lobo (alguna llega a él), zona: Set, valor, fugas: [camino más corto por el que falla] }
+export function analizar(p, vallas) {
+  const { ancho, alto, mapa } = p;
+  const valla = new Set(vallas); const zona = new Set(); const fugas = [];
+  let salida = false; let lobo = false;
+  [...mapa].forEach((c, inicio) => {
+    if (c !== 'o' || zona.has(inicio)) return;
+    const viene = new Map([[inicio, -1]]); const cola = [inicio]; let fallo = -1;
+    for (let k = 0; k < cola.length; k += 1) {
+      const i = cola[k]; const x = i % ancho; const y = Math.floor(i / ancho);
+      const borde = x === 0 || y === 0 || x === ancho - 1 || y === alto - 1;
+      if (borde) salida = true;
+      if (mapa[i] === 'L') lobo = true;
+      if (fallo < 0 && (borde || mapa[i] === 'L')) fallo = i;
+      zona.add(i);
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => {
+        const a = x + dx; const b = y + dy; const j = b * ancho + a;
+        if (a < 0 || b < 0 || a >= ancho || b >= alto || viene.has(j) || mapa[j] === '~' || valla.has(j)) return;
+        viene.set(j, i); cola.push(j);
+      });
+    }
+    if (fallo >= 0) {
+      const camino = [];
+      for (let i = fallo; i >= 0; i = viene.get(i)) camino.unshift(i);
+      fugas.push(camino);
+    }
+  });
+  let valor = 0;
+  zona.forEach((i) => { valor += mapa[i] === '*' ? 4 : 1; });
+  return { cerrado: !salida && !lobo, salida, lobo, zona, valor, fugas };
+}
+
+// Puntos: 100 solo con el máximo; quedarse corto cuesta (con la mitad, 35).
+export const puntosPrado = (p, area) => (area >= p.meta ? 100 : Math.min(99, Math.round(100 * ((area || 0) / p.meta) ** 1.5)));
+
+// ---------- El corral de antes ----------
+
+const ANCHO_CORRAL = 8;
+const ALTO_CORRAL = 10;
 const N = ANCHO_CORRAL * ALTO_CORRAL;
 const fila = (i) => Math.floor(i / ANCHO_CORRAL);
 const col = (i) => i % ANCHO_CORRAL;
-export const enBorde = (i) => fila(i) === 0 || col(i) === 0 || fila(i) === ALTO_CORRAL - 1 || col(i) === ANCHO_CORRAL - 1;
+const enBorde = (i) => fila(i) === 0 || col(i) === 0 || fila(i) === ALTO_CORRAL - 1 || col(i) === ANCHO_CORRAL - 1;
 function vecinas(i) {
   const v = [];
   if (fila(i) > 0) v.push(i - ANCHO_CORRAL);
@@ -30,7 +78,7 @@ function vecinas(i) {
 }
 
 // Hasta dónde llega la oveja con estas vallas: { cerrado, zona: [índices] }
-export function recorrido(prado, vallas) {
+function recorrido(prado, vallas) {
   const bloqueo = new Set(vallas);
   const vistas = new Set([prado.oveja]);
   const cola = [prado.oveja];
