@@ -3090,3 +3090,16 @@ details.reparto .dia-info--pareja { margin: 10px 0 0; }
 .apertura__nombre em { color: #F7CFB4; }
 .apertura__olas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; }
 @keyframes apertura { to { opacity: 0; visibility: hidden; } }
+
+/* ---------- Copias automáticas (Ajustes) ---------- */
+.copias { margin-top: 14px; border-top: 1px solid var(--linea); }
+.copias summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; color: var(--granate); font-weight: 500; }
+.copias summary::before { content: '›'; margin-right: 8px; transition: transform .15s; }
+.copias[open] summary::before { transform: rotate(90deg); }
+.copias ul { list-style: none; margin: 8px 0; padding: 0; }
+.copias li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.copias li strong { display: block; font-weight: 500; }
+.copias li strong::first-letter { text-transform: uppercase; }
+.copias li small { color: var(--tinta-suave, inherit); }
+.copias li .boton { flex: none; min-height: 44px; }
+.copias .enlace-boton { min-height: 44px; }

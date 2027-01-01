@@ -54,7 +54,7 @@
 
 const CLAVE = 'ano-en-curso:v1';
 
-const vacio = () => ({
+export const vacio = () => ({
   perfil: { nombre: '' },
   tareas: {},
   sinDia: [],
@@ -89,17 +89,37 @@ const vacio = () => ({
   },
 });
 
-function cargar() {
+// Lo que había guardado al abrir la app, antes de tocar nada (texto o null).
+export const copiaAlArrancar = localStorage.getItem(CLAVE);
+
+function leer(texto) {
   try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE));
-    return { ...vacio(), ...guardado };
+    return { ...vacio(), ...JSON.parse(texto) };
   } catch {
     return vacio();
   }
 }
 
-let estado = cargar();
+let guardado = copiaAlArrancar; // el texto que esta pestaña leyó o escribió por última vez
+let estado = leer(guardado);
 const oyentes = new Set();
+let sinPintar = false; // ha llegado algo de otra pestaña y aún no se ha dibujado
+
+// Si la app está abierta en otra pestaña y ha guardado algo, se coge lo suyo
+// (cada pestaña guarda al momento, así que aquí no hay nada pendiente).
+export function refrescar() {
+  const ahora = localStorage.getItem(CLAVE);
+  if (ahora === null || ahora === guardado) return false;
+  guardado = ahora;
+  estado = leer(ahora);
+  sinPintar = true;
+  return true;
+}
+window.addEventListener('storage', (e) => {
+  if (e.key !== CLAVE) return;
+  refrescar();
+  if (sinPintar) { sinPintar = false; avisar('remoto'); }
+});
 
 // Devuelve los datos actuales (solo para leer).
 export function datos() {
@@ -108,6 +128,7 @@ export function datos() {
 
 // Cambia los datos y los guarda: cambiar((d) => { d.perfil.nombre = 'Ana'; })
 export function cambiar(modificar) {
+  refrescar();
   modificar(estado);
   estado.modificado = Date.now();
   avisar(guardarLocal());
@@ -115,7 +136,9 @@ export function cambiar(modificar) {
 
 function guardarLocal() {
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(estado));
+    const texto = JSON.stringify(estado);
+    localStorage.setItem(CLAVE, texto);
+    guardado = texto;
     return 'guardado';
   } catch (error) {
     console.error(error);

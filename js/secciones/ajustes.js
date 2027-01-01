@@ -13,6 +13,7 @@ import { htmlTarjetaGoogle, conectarTarjetaGoogle } from '../tarjeta-google.js';
 import { htmlTarjetaAvisos, conectarTarjetaAvisos } from '../tarjeta-avisos.js';
 import { htmlVivo, conectarVivo } from '../tarjeta-vivo.js';
 import { apagarAvisos } from '../avisos.js';
+import { copias, copiaAntes, borrarCopias } from '../copias.js';
 import {
   t, tn, IDIOMAS, idioma, locale,
 } from '../i18n.js';
@@ -152,11 +153,12 @@ function html() {
           </label>
         </div>
         <p class="nota-pie">${t('La copia es un archivo que se guarda en tu carpeta de Descargas. Al recuperarla, sustituye lo que hay ahora.')}</p>
+        <div id="copias-auto"></div>
       </section>
 
       <section class="tarjeta tarjeta--peligro">
         <h2 class="tarjeta__titulo">${t('Empezar de cero')}</h2>
-        <p class="texto-suave">${t('Borra todas tus tareas, hábitos, objetivos, notas y el bingo de este navegador. No se puede deshacer.')}</p>
+        <p class="texto-suave">${t('Borra todo lo tuyo de este dispositivo y de tu cuenta. Justo antes se guarda una copia aquí, por si te arrepientes.')}</p>
         <button class="boton boton--peligro" type="button" data-borrar-todo>${t('Borrar todos mis datos')}</button>
       </section>
     </div>
@@ -186,10 +188,42 @@ export function leerCopia(texto) {
   return Object.fromEntries(Object.entries(d).filter(([k]) => CLAVES.includes(k)));
 }
 
+// Pone los datos de una copia. El enlace con la pareja y Google se quedan como están ahora.
+async function recuperar(nuevos) {
+  await copiaAntes();
+  const { pareja, google } = datos();
+  reemplazar({ ...nuevos, pareja, ...(google ? { google } : {}) });
+}
+
+// Las copias que la app guarda sola (js/copias.js).
+let guardadas = [];
+let copiasAbiertas = false;
+function htmlCopias() {
+  if (!guardadas.length) return `<p class="nota-pie">${t('Además, la app guarda sola una copia al día en este dispositivo.')}</p>`;
+  return `<details class="copias" ${copiasAbiertas ? 'open' : ''}>
+    <summary>${t('Copias automáticas')} · ${guardadas.length}</summary>
+    <p class="nota-pie">${t('La app guarda sola una copia al día en este dispositivo, las 14 últimas, y otra antes de cambiar todos tus datos.')}</p>
+    <ul>${guardadas.map((c) => `<li>
+      <span><strong>${esc(new Date(c.cuando).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</strong>
+        <small>${c.motivo === 'antes' ? `${t('Antes de cambiarlo todo')} · ` : ''}${resumenDatos(c.datos)}</small></span>
+      <button class="boton boton--suave" type="button" data-copia="${esc(c.id)}">${t('Recuperar')}</button></li>`).join('')}</ul>
+    <button class="enlace-boton" type="button" data-borrar-copias>${t('Borrar estas copias')}</button>
+  </details>`;
+}
+
 export default {
   render(lienzo) {
+    const pintarCopias = async () => {
+      guardadas = (await copias()).flatMap((c) => {
+        try { return [{ ...c, datos: { tareas: {}, habitos: [], objetivos: [], ...JSON.parse(c.json) } }]; } catch { return []; }
+      });
+      const sitio = lienzo.querySelector('#copias-auto');
+      if (sitio) sitio.innerHTML = htmlCopias();
+    };
+    lienzo.addEventListener('toggle', (e) => { if (e.target.matches('.copias')) copiasAbiertas = e.target.open; }, true);
     const pintar = (enfocar) => {
       lienzo.innerHTML = html();
+      pintarCopias();
       if (enfocar) lienzo.querySelector(enfocar)?.focus();
     };
     const avisar = (tipo, texto, enfocar) => { aviso = { tipo, texto }; pintar(enfocar); };
@@ -282,8 +316,25 @@ export default {
         avisar('ok', t('Copia descargada. Guárdala en un sitio seguro.'), '[data-descargar]');
         return;
       }
+      const deCopia = e.target.closest('[data-copia]');
+      if (deCopia) {
+        const c = guardadas.find((x) => x.id === deCopia.dataset.copia);
+        if (!c || !confirm(t('Vas a sustituir tus datos actuales por los de la copia. ¿Seguimos?'))) return;
+        await recuperar(Object.fromEntries(Object.entries(c.datos).filter(([k]) => CLAVES.includes(k))));
+        avisar('ok', t('Copia recuperada. Ya tienes tus datos de vuelta.'));
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (e.target.closest('[data-borrar-copias]')) {
+        if (!confirm(t('¿Borrar las copias automáticas de este dispositivo? Tus datos de ahora no se tocan.'))) return;
+        await borrarCopias();
+        copiasAbiertas = false;
+        pintarCopias();
+        return;
+      }
       if (e.target.closest('[data-borrar-todo]')) {
-        if (!confirm(t('¿Seguro que quieres borrar TODOS tus datos de este navegador? No se puede deshacer.'))) return;
+        if (!confirm(t('¿Seguro que quieres borrar TODOS tus datos, aquí y en tu cuenta?'))) return;
+        if (!(await copiaAntes()) && !confirm(t('No he podido guardar la copia de ahora. ¿Seguimos igualmente?'))) return;
         reemplazar();
         avisar('ok', t('Listo: empiezas de cero.'));
       }
@@ -302,7 +353,7 @@ export default {
         e.target.value = '';
         return;
       }
-      reemplazar(nuevos);
+      await recuperar(nuevos);
       avisar('ok', t('Copia recuperada. Ya tienes tus datos de vuelta.'));
     });
 

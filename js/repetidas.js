@@ -53,9 +53,10 @@ export function describir(r) {
   return r.cada > 1 ? tr('cada {n} semanas: {dias}', { n: r.cada, dias: nombres }) : tr('cada {dias}', { dias: nombres });
 }
 
-function nuevaTarea(r) {
+// El id sale de la regla y del día: si el móvil y el portátil crean la misma, es la misma.
+function nuevaTarea(r, id) {
   const t = {
-    id: nuevoId(), texto: r.texto, hecha: false, duracion: r.duracion, importancia: r.importancia, repetidaId: r.id,
+    id, texto: r.texto, hecha: false, duracion: r.duracion, importancia: r.importancia, repetidaId: r.id,
   };
   if (r.hora) { t.hora = r.hora; t.fija = true; }
   return t;
@@ -67,13 +68,16 @@ function generar(d, hasta) {
   const tope = aISO(sumarDias(new Date(), MAX_DIAS));
   if (hasta > tope) hasta = tope;
   let cambio = false;
+  const usados = new Set([...Object.values(d.tareas).flat(), ...(d.sinDia || [])].map((t) => t.id));
   (d.repetidas || []).forEach((r) => {
     if (r.generadoHasta && r.generadoHasta >= hasta) return;
     let iso = [r.desde, hoy, r.generadoHasta ? siguiente(r.generadoHasta) : ''].sort().at(-1);
     for (; iso <= hasta; iso = siguiente(iso)) {
       if (!tocaEl(r, iso)) continue;
       const lista = (d.tareas[iso] ||= []);
-      if (!lista.some((t) => t.repetidaId === r.id)) lista.push(nuevaTarea(r));
+      if (lista.some((t) => t.repetidaId === r.id)) continue;
+      const id = `${r.id}.${iso}`;
+      lista.push(nuevaTarea(r, usados.has(id) ? nuevoId() : id));
     }
     r.generadoHasta = hasta;
     cambio = true;
