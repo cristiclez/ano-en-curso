@@ -42,8 +42,8 @@ function enColumnas(bloques) {
 export function bloquesDelDia(d, iso, plan = planDelDia(d, iso)) {
   return [
     ...plan.ocupados.map((o) => ({
-      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, clase: o.clase || '', mover: o.tipo === 'cita' && o.id && !o.cuando ? `c:${o.id}` : null, cuando: o.cuando,
-      ficha: o.tipo === 'cita' && o.id && o.cuando ? `c:${o.id}` : null, // de varios días: se toca, pero no se arrastra
+      inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: o.tipo, clase: o.clase || '', mover: o.tipo === 'cita' && o.id && !o.cuando && !o.serie ? `c:${o.id}` : null, cuando: o.cuando,
+      ficha: o.tipo === 'cita' && o.id && (o.cuando || o.serie) ? `c:${o.id}` : null, // de varios días o que se repite: se toca, pero no se arrastra
     })),
     ...plan.google.map((o) => ({ inicio: o.inicio, fin: o.fin, texto: o.nombre, tipo: 'google' })),
     ...(d.tareas[iso] || []).filter((x) => x.hora).map((x) => ({

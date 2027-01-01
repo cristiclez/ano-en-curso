@@ -27,7 +27,7 @@ botonMas.type = 'button';
 botonMas.className = 'boton-mas';
 botonMas.innerHTML = '<span aria-hidden="true">+</span>';
 botonMas.addEventListener('click', () => {
-  abrirApunte({ avisar: seccionActual() !== 'planner' });
+  abrirApunte({ avisar: seccionActual() !== 'planner', seccion: seccionActual() });
 });
 
 // En el móvil, cinco botones abajo: Inicio, Agenda, «+», Juegos y Menú. En pantalla ancha solo se ve el «+», flotando.

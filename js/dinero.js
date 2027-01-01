@@ -16,10 +16,10 @@
 //  Se guarda en céntimos (números enteros) para que las sumas no fallen.
 // =========================================================
 
-import { datos } from './store.js';
+import { datos, cambiar, nuevoId } from './store.js';
 import { t, locale } from './i18n.js';
 import { hoyISO } from './fechas.js';
-import { gastosCompartidos, yoSoy, hayNosotros } from './nosotros.js';
+import { gastosCompartidos, yoSoy, hayNosotros, guardarGastoCompartido } from './nosotros.js';
 
 // Categorías de gasto, en el orden en que salen los botones.
 export const CATEGORIAS = [
@@ -54,6 +54,32 @@ export function aCentimos(texto) {
 export const euros = (centimos, { sinDecimales = false } = {}) => new Intl.NumberFormat(locale(), {
   style: 'currency', currency: 'EUR', minimumFractionDigits: sinDecimales ? 0 : 2, maximumFractionDigits: sinDecimales ? 0 : 2,
 }).format((centimos || 0) / 100);
+
+// Rellena lo que falte (dentro de cambiar()).
+export const asegurar = (d) => {
+  d.dinero ||= { gastos: [], huchas: [] };
+  d.dinero.sueldos ||= [];
+  d.dinero.ingresos ||= [];
+  d.dinero.fijos ||= [];
+  d.dinero.limites ||= {};
+  return d.dinero;
+};
+
+// Apunta un gasto: suelto, «fijo» (cada mes) o «medias» (con la pareja).
+// Devuelve { deshacer: clave para borrarlo, g (si es a medias), promesa → null o el error de la nube }.
+export function apuntarGasto({ importe, cat, fecha = hoyISO(), nota = '', fijo = false, medias = false }) {
+  const id = nuevoId();
+  if (fijo) {
+    cambiar((d) => { asegurar(d).fijos.push({ id, nombre: nota || categoria(cat).nombre, importe, categoria: cat, dia: Number(fecha.slice(8)), desde: mesDe(fecha) }); });
+    return { deshacer: `f:${id}`, promesa: Promise.resolve(null) };
+  }
+  if (medias) {
+    const g = { id, tipo: 'gasto', fecha, importe, categoria: cat, nota, por: yoSoy(), creado: Date.now() };
+    return { deshacer: `m:${id}`, g, promesa: guardarGastoCompartido(g) };
+  }
+  cambiar((d) => { asegurar(d).gastos.push({ id, fecha, importe, categoria: cat, nota }); });
+  return { deshacer: id, promesa: Promise.resolve(null) };
+}
 
 // 'AAAA-MM' de una fecha.
 export const mesDe = (iso) => iso.slice(0, 7);

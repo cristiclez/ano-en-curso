@@ -11,7 +11,6 @@ import { sinMovimiento } from '../monigote.js';
 import { cosaCerca, mover, soltar, lluvia } from '../rio-vivo.js';
 import { paleta } from '../paleta.js';
 import { EDIFICIOS, GRUPOS_CIUDAD, colorCiudad, admiteColor } from '../edificios.js';
-import { misMonedas, susMonedas, REGALO } from '../monedas.js';
 import { saldo } from '../casa.js';
 import {
   cosas, lado, nivelTerreno, TERRENOS, vecinos, rangoCiudad, valorDe, centroDe, ciudadSVG, zonasSVG, bocetoSVG, iconoCiudad, puntoEnCiudad,
@@ -110,7 +109,6 @@ function htmlRango() {
 
 function html() {
   const dos = hayNosotros();
-  const nombre = dos ? esc(nombrePareja()) : '';
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: dos ? 'Nuestra ciudad, *cubito a cubito*' : 'Mi ciudad, *cubito a cubito*' })}
     <p class="fila-gestos"><a class="enlace-suave" href="#/juegos">← ${t('Volver a Juegos')}</a></p>
@@ -122,25 +120,14 @@ function html() {
       ${htmlRango()}
       ${aviso && !construyendo ? htmlAviso() : ''}
       <div class="girar ${construyendo ? 'girar--decorando' : ''} ${cerca ? 'girar--cerca' : ''}" data-girar="ciudad" ${cerca ? 'data-cerca tabindex="0"' : ''}>${dibujo()}</div>
-      <div class="girar__botones">
+      <div class="girar__botones girar__botones--lados">
         <button type="button" class="boton-icono" data-vuelta="-1" aria-label="${t('Girar a la izquierda')}">↺</button>
         <span>${construyendo ? '' : cerca ? t('Arrastra para pasear') : t('Arrastra para girarlo')}</span>
         <button type="button" class="boton-icono" data-vuelta="1" aria-label="${t('Girar a la derecha')}">↻</button>
+        <button type="button" class="boton-mini rio-cerca" data-acercar aria-pressed="${cerca}">🔍 ${cerca ? t('Verlo entero') : t('Acercar')}</button>
       </div>
-      <button type="button" class="boton-mini rio-cerca" data-acercar aria-pressed="${cerca}">🔍 ${cerca ? t('Verlo entero') : t('Acercar')}</button>
-      ${construyendo ? `<div class="obra">${htmlObra()}</div>` : `<button class="boton boton--mini" type="button" data-construir>🏗 ${t('Construir y ampliar')}</button>
+      ${construyendo ? `<div class="obra">${htmlObra()}</div>` : `<button class="boton ciudad__construir" type="button" data-construir>🏗 ${t('Construir y ampliar')}</button>
       <p class="nota-pie">${t('Toca lo que quieras: casi todo hace algo. Toca vuestra casa para entrar.')}</p>`}
-    </section>
-    <section class="tarjeta" aria-labelledby="titulo-monedas">
-      <h2 class="tarjeta__titulo" id="titulo-monedas">${t('Cómo se ganan las monedas')}</h2>
-      <ul class="lista-monedas">
-        <li>🎲 ${t('Juego del día: 1 moneda por cada 10 puntos.')}</li>
-        <li>✓ ${t('Tareas hechas: 1 cada una, hasta 5 al día.')}</li>
-        <li>✦ ${t('Hábitos marcados: 1 cada uno, hasta 5 al día.')}</li>
-      </ul>
-      <p class="texto-suave">${dos
-    ? t('Tú has ganado {a} y {nombre}, {b}. Con las {r} de regalo, son de los dos.', { a: misMonedas(), b: susMonedas(), nombre, r: REGALO })
-    : t('Has ganado {a}, más {r} de regalo.', { a: misMonedas(), r: REGALO })} ${t('Si quitas algo, recuperas todas sus monedas.')}</p>
     </section>`;
 }
 

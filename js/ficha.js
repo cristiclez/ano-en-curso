@@ -52,6 +52,7 @@ function htmlFicha() {
   const d = datos();
   const { tipo, iso, x } = buscarAqui(d);
   const evento = tipo === 'evento';
+  const serie = evento && !!x.repite;
   const hoy = hoyISO();
   const lineas = [];
   if (tipo === 'sin-dia') lineas.push(linea('📅', x.algunDia ? t('Algún día') : t('Sin día: cuando haya hueco')));
@@ -59,7 +60,8 @@ function htmlFicha() {
   else lineas.push(linea('📅', diaTexto(iso)));
   if (evento && ultimoDia(x) > iso) lineas.push(linea('🕐', t('{n} días seguidos', { n: cuantosDias(x) })));
   else if (evento) lineas.push(linea('🕐', `${x.inicio}–${x.fin} · ${durTexto(aMin(x.fin) - aMin(x.inicio))}`));
-  else {
+  if (serie) lineas.push(linea('↻', t('Se repite: {x}', { x: describir(x.repite) })));
+  if (!evento) {
     const dur = duracionDe(x);
     lineas.push(x.hora
       ? linea('🕐', `${x.hora}–${deMin(Math.min(24 * 60, aMin(x.hora) + dur))} · ${durTexto(dur)}${x.fija ? ` · 📌 ${t('hora fija')}` : ''}`)
@@ -75,7 +77,7 @@ function htmlFicha() {
   const pasos = x.pasos || [];
   const boton = (accion, texto, clase = 'boton-mini') => `<button class="${clase}" type="button" data-ficha-${accion}>${texto}</button>`;
   return `
-    ${cabeza(evento ? t('Evento') : t('Tarea'), esc(evento ? x.nombre : x.texto), x.hecha)}
+    ${cabeza(evento ? t('Cita') : t('Tarea'), esc(evento ? x.nombre : x.texto), x.hecha)}
     ${tipo === 'tarea' ? `<button class="boton ${x.hecha ? 'boton--suave' : ''} ficha-tarea__hecha" type="button" data-ficha-hecha aria-pressed="${!!x.hecha}">${icono('check')} ${x.hecha ? t('Hecha · tocar para desmarcar') : t('Marcar como hecha')}</button>` : ''}
     <ul class="ficha-tarea__datos">${lineas.join('')}</ul>
     ${propuesta && !x.hora && tipo === 'tarea' ? `<p class="ficha-tarea__propuesta"><span>${t('Te cabría a las {h}.', { h: propuesta })}</span> ${boton('propuesta', t('Ponerla a esa hora'))}</p>` : ''}
@@ -100,7 +102,8 @@ function htmlFicha() {
       ${tipo === 'tarea' && !x.hecha && iso === hoy ? boton('foco', `⏱ ${t('Concentrarme')}`) : ''}
       ${tipo === 'tarea' && !x.hecha ? boton('siguiente', `→ ${iso < hoy ? t('Pasar a hoy') : t('Pasar al día siguiente')}`) : ''}
       ${tipo === 'tarea' && !x.hecha && !x.repetidaId ? boton('sin-dia', t('Quitarle el día')) : ''}
-      ${boton('borrar', `🗑 ${t('Borrar')}`)}
+      ${serie ? boton('solo-hoy', t('Quitar solo este día')) : ''}
+      ${boton('borrar', `🗑 ${serie ? t('Borrar todas las veces') : t('Borrar')}`)}
     </div>`;
 }
 
@@ -228,8 +231,11 @@ function crear() {
       const o = datos().objetivos.find((y) => y.id === r.x.objetivoId);
       dialogo.close();
       Promise.all([import('./secciones/objetivos.js'), import('./anio.js')]).then(([s, a]) => { s.abrirObjetivo(o.id, a.anioDe(o)); location.hash = '#/objetivos'; });
+    } else if (b('[data-ficha-solo-hoy]')) {
+      tocar((x) => { (x.saltar ||= []).push(r.iso); }, false);
+      dialogo.close();
     } else if (b('[data-ficha-borrar]')) {
-      if (!confirm(t('¿Borrar «{x}»?', { x: r.x.texto || r.x.nombre }))) return;
+      if (!confirm(t(r.x.repite ? '¿Borrar «{x}» todos los días que se repite?' : '¿Borrar «{x}»?', { x: r.x.texto || r.x.nombre }))) return;
       tocar((x, d, q) => {
         if (q.tipo === 'evento') d.horario.puntuales = d.horario.puntuales.filter((y) => y !== x);
         else if (q.tipo === 'sin-dia') d.sinDia = d.sinDia.filter((y) => y !== x);

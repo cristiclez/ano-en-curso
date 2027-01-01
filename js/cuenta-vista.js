@@ -4,14 +4,15 @@
 //  Al escribir solo cambia la fila, sin volver a pintar la página:
 //    · las casillas verdes ya sabidas pasan solas a la fila siguiente
 //    · se puede tocar cualquier casilla para corregir solo esa
+//    · lo que ya se sabe que ahí no va se marca con una raya roja
 //    · la app va diciendo cuánto da lo escrito, y al tocarlo lo pone
 // =========================================================
 
 import { t, tn, locale } from './i18n.js';
 import { esc } from './ui.js';
 import {
-  LARGO_CUENTA, INTENTOS_CUENTA, TECLAS, verSimbolo, verCuenta, deTecla, TAPADAS, revisarCuenta, coloresCuenta,
-  coloresTeclado, cuentaTerminada, evaluar,
+  LARGO_CUENTA, intentosCuenta, TECLAS, verSimbolo, verCuenta, deTecla, revisarCuenta, coloresCuenta,
+  coloresTeclado, cuentaTerminada, cuentaDelDia, evaluar,
 } from './cuenta.js';
 
 let fila = [];        // lo que se está escribiendo: un símbolo o '' por casilla
@@ -22,30 +23,38 @@ let aviso = '';
 
 export function reiniciarCuenta() { fila = []; cursor = 0; paraIntento = -1; recien = -1; aviso = ''; }
 
-const NOMBRES_COLOR = () => ({ ok: t('en su sitio'), casi: t('en otro sitio'), no: t('no está'), muda: t('tapada') });
+const NOMBRES_COLOR = () => ({ ok: t('en su sitio'), casi: t('en otro sitio'), no: t('no está') });
 
 // Las verdes que ya se saben, cada una en su casilla.
-function sabidas(c, secreta, mudas) {
-  return Array.from({ length: LARGO_CUENTA }, (_, i) => (!mudas.includes(i) && c.intentos.some((x) => x[i] === secreta[i]) ? secreta[i] : ''));
+function sabidas(c, secreta) {
+  return Array.from({ length: LARGO_CUENTA }, (_, i) => (c.intentos.some((x) => x[i] === secreta[i]) ? secreta[i] : ''));
 }
-function prepararFila(c, secreta, mudas) {
+function prepararFila(c, secreta) {
   if (paraIntento === c.intentos.length) return;
   paraIntento = c.intentos.length;
-  fila = sabidas(c, secreta, mudas);
+  fila = sabidas(c, secreta);
   cursor = Math.max(0, fila.indexOf(''));
 }
 
+// ¿Ya se sabe que ese símbolo no va ahí? (no está en la cuenta, o se probó en esa casilla y no era)
+const noVaAhi = (x, i, c, secreta, teclado) => !!x && (teclado[x] === 'no' || (x !== secreta[i] && c.intentos.some((y) => y[i] === x)));
+
 // ---------- Dibujar ----------
 
-function filaHecha(texto, secreta, mudas, destapar) {
+function filaHecha(texto, secreta, destapar) {
   const nombres = NOMBRES_COLOR();
-  return `<div class="cuenta__fila ${destapar ? 'cuenta__fila--destapar' : ''}" style="--n: ${secreta.length}">${coloresCuenta(texto, secreta, mudas).map((col, i) => `
+  return `<div class="cuenta__fila ${destapar ? 'cuenta__fila--destapar' : ''}" style="--n: ${secreta.length}">${coloresCuenta(texto, secreta).map((col, i) => `
     <span class="cuenta__casilla cuenta__casilla--${col}" style="--i: ${i}" role="img" aria-label="${esc(`${verSimbolo(texto[i])}: ${nombres[col]}`)}">${esc(verSimbolo(texto[i]))}</span>`).join('')}</div>`;
 }
 
-function casillasActuales(verdes, mudas) {
-  return fila.map((x, i) => `<button type="button" class="cuenta__casilla ${x ? 'cuenta__casilla--llena' : ''} ${x && x === verdes[i] ? 'cuenta__casilla--sabida' : ''} ${mudas.includes(i) ? 'cuenta__casilla--muda' : ''} ${i === cursor ? 'cuenta__casilla--cursor' : ''}"
-    data-casilla="${i}" tabindex="-1" aria-label="${esc(t('Casilla {n}: {x}', { n: i + 1, x: x ? verSimbolo(x) : t('vacía') }))}${mudas.includes(i) ? `, ${esc(t('tapada'))}` : ''}">${esc(verSimbolo(x))}</button>`).join('');
+function casillasActuales(c, secreta) {
+  const verdes = sabidas(c, secreta); const teclado = coloresTeclado(c.intentos, secreta);
+  return fila.map((x, i) => {
+    const mal = noVaAhi(x, i, c, secreta, teclado);
+    const clases = [x && 'llena', x && x === verdes[i] && 'sabida', mal && 'mal', i === cursor && 'cursor'].filter(Boolean).map((k) => `cuenta__casilla--${k}`).join(' ');
+    return `<button type="button" class="cuenta__casilla ${clases}" data-casilla="${i}" tabindex="-1"
+      aria-label="${esc(t('Casilla {n}: {x}', { n: i + 1, x: x ? verSimbolo(x) : t('vacía') }))}${mal ? `, ${esc(t('ahí no va'))}` : ''}">${esc(verSimbolo(x))}</button>`;
+  }).join('');
 }
 
 // Lo que da lo escrito hasta el «=» (o hasta el primer hueco): { texto, cifras?, desde? }
@@ -70,35 +79,35 @@ function htmlDa() {
   return d.cifras ? `<button type="button" class="cuenta__poner" data-poner-resultado>${esc(d.texto)} <small>${t('Ponerlo')}</small></button>` : `<span>${esc(d.texto)}</span>`;
 }
 
-export function htmlCuenta(secreta, mudas, c, { nuevo = false } = {}) {
-  prepararFila(c, secreta, mudas);
-  const teclado = coloresTeclado(c.intentos, secreta, mudas); const verdes = sabidas(c, secreta, mudas);
+// iso: el día (o la clave de una cuenta para practicar: entonces no da puntos).
+export function htmlCuenta(iso, c, { nuevo = false, practica = false } = {}) {
+  const secreta = cuentaDelDia(iso); const total = intentosCuenta(iso);
+  prepararFila(c, secreta);
+  const teclado = coloresTeclado(c.intentos, secreta);
   const tecla = (x) => `<button class="cuenta__tecla ${teclado[x] ? `cuenta__tecla--${teclado[x]}` : ''}" type="button" data-tecla="${x}" aria-label="${esc(verSimbolo(x))}${teclado[x] ? `, ${NOMBRES_COLOR()[teclado[x]]}` : ''}">${esc(verSimbolo(x))}</button>`;
-  const quedan = INTENTOS_CUENTA - c.intentos.length;
+  const quedan = total - c.intentos.length;
   const destapar = recien; recien = -1;
   return `
     <section class="tarjeta reto" aria-labelledby="titulo-cuenta">
       <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo" id="titulo-cuenta">${t('La cuenta escondida')}</h2>
+        <h2 class="tarjeta__titulo" id="titulo-cuenta" tabindex="-1">${practica ? t('Cuenta para practicar') : t('La cuenta escondida')}</h2>
         <span class="reto__puntos">${tn(quedan, 'Último intento', 'Te quedan {n} intentos')}</span>
       </div>
       <details class="como-se-juega" ${nuevo ? 'open' : ''}>
         <summary>${t('Cómo se juega')}</summary>
-        <p>${t('Hay una cuenta escondida de {n} símbolos, por ejemplo {e}. Tienes {m} intentos para adivinarla.', { n: LARGO_CUENTA, e: '<strong>(5+7)×4=48</strong>', m: INTENTOS_CUENTA })}</p>
+        <p>${t('Hay una cuenta escondida de {n} símbolos, por ejemplo {e}. Tienes {m} intentos para adivinarla.', { n: LARGO_CUENTA, e: '<strong>(5+7)×4=48</strong>', m: total })}</p>
         <p>${t('Cada intento tiene que ser una cuenta que dé bien. Primero van los paréntesis, luego × y ÷, y al final + y −.')}</p>
         <p class="como-se-juega__colores">
           <span><span class="cuenta__muestra cuenta__casilla--ok"></span>${t('en su sitio')}</span>
           <span><span class="cuenta__muestra cuenta__casilla--casi"></span>${t('está, pero en otro sitio')}</span>
           <span><span class="cuenta__muestra cuenta__casilla--no"></span>${t('no está')}</span>
-          <span><span class="cuenta__muestra cuenta__casilla--muda"></span>${t('tapada')}</span>
         </p>
-        <p>${t('Cada día hay {n} casillas tapadas, las rayadas: no te dicen nada de lo que pongas en ellas. Tendrás que deducirlas.', { n: TAPADAS })}</p>
-        <p>${t('Las verdes pasan solas a la fila siguiente. Toca una casilla para cambiar solo esa.')}</p>
-        <p>${t('Puntos: hasta el tercer intento, 100; luego 85, 70 y 55. Si no la sacas, 4 por cada casilla verde.')}</p>
+        <p>${t('Las verdes pasan solas a la fila siguiente. Toca una casilla para cambiar solo esa. Si sale una raya roja debajo, ya se sabe que ese símbolo ahí no va.')}</p>
+        ${practica ? '' : `<p>${t('Puntos: 100 si la sacas en uno o dos intentos; luego 90, 75 y 60. Si no la sacas, 4 por cada casilla verde.')}</p>`}
       </details>
       <div class="cuenta__tablero">
-        ${c.intentos.map((x, k) => filaHecha(x, secreta, mudas, k === destapar)).join('')}
-        <div class="cuenta__fila cuenta__fila--actual" style="--n: ${LARGO_CUENTA}" data-fila-actual>${casillasActuales(verdes, mudas)}</div>
+        ${c.intentos.map((x, k) => filaHecha(x, secreta, k === destapar)).join('')}
+        <div class="cuenta__fila cuenta__fila--actual" style="--n: ${LARGO_CUENTA}" data-fila-actual>${casillasActuales(c, secreta)}</div>
       </div>
       <p class="cuenta__da" role="status" data-da>${htmlDa()}</p>
       <div class="cuenta__teclado">
@@ -113,11 +122,11 @@ export function htmlCuenta(secreta, mudas, c, { nuevo = false } = {}) {
     </section>`;
 }
 
-// Acertada, se ve todo en verde; si no, las tapadas siguen tapadas y debajo sale la cuenta.
-export function resumenCuenta(secreta, mudas, c) {
+export function resumenCuenta(iso, c) {
+  const secreta = cuentaDelDia(iso);
   const destapar = recien; recien = -1;
   return `
-    <div class="cuenta__tablero">${c.intentos.map((x, k) => filaHecha(x, secreta, c.acertado ? [] : mudas, k === destapar)).join('')}</div>
+    <div class="cuenta__tablero">${c.intentos.map((x, k) => filaHecha(x, secreta, k === destapar)).join('')}</div>
     <p class="${c.acertado ? 'reto__ok' : 'reto__mal'}">${c.acertado
       ? tn(c.intentos.length, '¡La sacaste a la primera!', '¡La sacaste en {n} intentos!')
       : t('Era {x}.', { x: `<strong>${esc(verCuenta(secreta))}</strong>` })}</p>`;
@@ -125,15 +134,16 @@ export function resumenCuenta(secreta, mudas, c) {
 
 // ---------- Jugar ----------
 
-// secreta() y cuenta() dan lo de hoy (null si hoy no toca o ya está terminada);
+// dia() da el día (o la clave de practicar) que se está jugando, o null si no hay ninguna; cuenta(), su partida;
 // intentar(texto) lo apunta; pintar() vuelve a dibujar la sección.
-export function conectarCuenta(lienzo, { secreta, tapadas, cuenta, intentar, pintar }) {
-  const jugando = () => secreta() && !cuentaTerminada(cuenta());
+export function conectarCuenta(lienzo, { dia, cuenta, intentar, pintar }) {
+  const jugando = () => dia() && !cuentaTerminada(cuenta(), dia());
+  const secreta = () => cuentaDelDia(dia());
 
   function refrescar() {
     const zona = lienzo.querySelector('[data-fila-actual]');
     if (!zona) return;
-    zona.innerHTML = casillasActuales(sabidas(cuenta(), secreta(), tapadas()), tapadas());
+    zona.innerHTML = casillasActuales(cuenta(), secreta());
     lienzo.querySelector('[data-da]').innerHTML = htmlDa();
     lienzo.querySelector('[data-comprobar-cuenta]').disabled = fila.includes('');
   }
@@ -156,7 +166,7 @@ export function conectarCuenta(lienzo, { secreta, tapadas, cuenta, intentar, pin
   }
   function borrar() {
     aviso = '';
-    const verdes = sabidas(cuenta(), secreta(), tapadas());
+    const verdes = sabidas(cuenta(), secreta());
     if (!fila[cursor]) {
       // Hacia atrás, saltando las verdes que se pusieron solas.
       let k = cursor - 1;
@@ -179,8 +189,9 @@ export function conectarCuenta(lienzo, { secreta, tapadas, cuenta, intentar, pin
     }
     aviso = '';
     recien = cuenta().intentos.length;
+    const cual = dia();
     intentar(texto);
-    pintar(cuentaTerminada(cuenta()) ? '#titulo-fin' : '');
+    pintar(cuentaTerminada(cuenta(), cual) ? '#titulo-fin' : '');
   }
 
   // También con el teclado del ordenador.

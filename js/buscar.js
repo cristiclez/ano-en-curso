@@ -2,6 +2,7 @@
 // listas, gastos, eventos, planes juntos y fechas especiales. Al tocar un resultado, lleva a su sitio.
 // abrirBuscar() lo abre (botón en la barra lateral y en la del móvil; Ctrl+K o «/»).
 
+import { describir } from './repetidas.js';
 import { esc } from './ui.js';
 import { datos } from './store.js';
 import { t } from './i18n.js';
@@ -37,7 +38,7 @@ function todo() {
     r.push({ grupo: 'tareas', texto: x.texto, detalle: `${diaTexto(iso)}${x.hora ? ` · ${x.hora}` : ''}${x.hecha ? ' · ✓' : ''}`, orden: Math.abs(desdeISO(iso) - desdeISO(hoy)), ir: irDia(iso, `t:${x.id}`), extra: [x.nota, ...(x.pasos || []).map((p) => p.texto)].join(' ') });
   }));
   (d.sinDia || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.texto, detalle: x.algunDia ? t('Algún día') : t('Sin día'), orden: 0, ir: irDia(hoy, `s:${x.id}`), extra: x.nota }));
-  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${finDelPlan(x) > x.fecha ? cuandoEsPlan(x) : `${diaTexto(x.fecha)} · ${x.inicio}`}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha, `c:${x.id}`), extra: x.nota }));
+  (d.horario?.puntuales || []).forEach((x) => r.push({ grupo: 'tareas', texto: x.nombre, detalle: `📅 ${x.repite ? `${describir(x.repite)} · ${x.inicio}` : finDelPlan(x) > x.fecha ? cuandoEsPlan(x) : `${diaTexto(x.fecha)} · ${x.inicio}`}`, orden: Math.abs(desdeISO(x.fecha) - desdeISO(hoy)), ir: irDia(x.fecha, `c:${x.id}`), extra: x.nota }));
 
   d.objetivos.forEach((o) => {
     const ir = async () => { (await import('./secciones/objetivos.js')).abrirObjetivo(o.id, anioDe(o)); return '#/objetivos'; };

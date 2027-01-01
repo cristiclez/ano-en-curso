@@ -36,7 +36,7 @@ import { datos, cambiar, alCambiar } from './store.js';
 import { GOOGLE_CLIENT_ID, GOOGLE_SERVIDOR } from './google-config.js';
 import { tokenFirebase, estadoCuenta, alCambiarCuenta } from './sync.js';
 import { aISO, desdeISO, sumarDias, hoyISO } from './fechas.js';
-import { ultimoDia, cuantosDias } from './varios-dias.js';
+import { ultimoDia, cuantosDias, buscarCita, tocaRepetida, unaVez } from './varios-dias.js';
 
 const ALCANCE = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -218,8 +218,9 @@ const deCita = (p) => ({
 function buscar(d, clave) {
   const id = clave.slice(2);
   if (clave.startsWith('c:')) {
-    const p = (d.horario?.puntuales || []).find((x) => x.id === id);
-    return p ? deCita(p) : null;
+    const r = buscarCita(d.horario, id);
+    if (!r || (r.x.repite && !id.includes('@'))) return null; // las que se repiten van una a una
+    return deCita(r.x.repite ? unaVez(r.x, r.iso) : r.x);
   }
   for (const [iso, lista] of Object.entries(d.tareas || {})) {
     const t = lista.find((x) => x.id === id);
@@ -237,7 +238,10 @@ function cosasParaGoogle(d) {
   Object.entries(d.tareas || {}).forEach(([iso, lista]) => {
     if (dentro(iso)) lista.filter((t) => t.hora).forEach((t) => r.push(deTarea(iso, t)));
   });
-  (d.horario?.puntuales || []).filter((p) => p.id && ultimoDia(p) >= desde && p.fecha < hasta).forEach((p) => r.push(deCita(p)));
+  (d.horario?.puntuales || []).filter((p) => p.id && p.repite).forEach((p) => {
+    for (let iso = desde; iso < hasta; iso = aISO(sumarDias(desdeISO(iso), 1))) if (tocaRepetida(p, iso)) r.push(deCita(unaVez(p, iso)));
+  });
+  (d.horario?.puntuales || []).filter((p) => p.id && !p.repite && ultimoDia(p) >= desde && p.fecha < hasta).forEach((p) => r.push(deCita(p)));
   return r;
 }
 
@@ -356,7 +360,17 @@ function aplicarCambios(d, cambios) {
     const id = c.clave.slice(2);
     if (c.clave.startsWith('c:')) {
       const lista = d.horario?.puntuales || [];
-      const i = lista.findIndex((x) => x.id === id);
+      let i = lista.findIndex((x) => x.id === id);
+      const [serie, dia] = id.split('@');
+      if (i < 0 && dia) {
+        // Una vez de una cita que se repite: ese día sale de la serie y, si se ha cambiado, queda como cita suelta.
+        const s = lista.find((x) => x.id === serie);
+        if (!s) return;
+        (s.saltar ||= []).push(dia);
+        if (c.borrar) return;
+        lista.push({ id, ...(s.nota ? { nota: s.nota } : {}) });
+        i = lista.length - 1;
+      }
       if (i < 0) return;
       if (c.borrar) { lista.splice(i, 1); return; }
       const total = aMinutos(c.hora) + c.duracion;

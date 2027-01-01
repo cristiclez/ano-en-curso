@@ -7,7 +7,8 @@
 //  En español, inglés y griego (lo básico).
 //
 //  entender(texto, hoy = hoyISO()) →
-//    { texto (sin lo entendido), fecha 'AAAA-MM-DD' | null, fechaFin (varios días) | null, hora 'HH:MM' | null, duracion (min) | null }
+//    { texto (sin lo entendido), fecha 'AAAA-MM-DD' | null, fechaFin (varios días) | null, hora 'HH:MM' | null, duracion (min) | null,
+//      repite: 'dia' | 'laborables' | 'semana' | '2semanas' | 'mes' | null }  («gimnasio cada lunes a las 18:00»)
 // =========================================================
 
 import { aISO, sumarDias, desdeISO, hoyISO } from './fechas.js';
@@ -70,6 +71,21 @@ export function entender(original, hoy = hoyISO()) {
   buscar(pal('por la manana|de la manana|in the morning|το πρωι'), () => {});
   buscar(pal('por la tarde|de la tarde|por la noche|de la noche|in the (?:afternoon|evening)|at night|tonight|το απογευμα|το βραδυ'), () => { tarde = true; });
 
+  // --- Se repite: «cada lunes», «todos los días», «cada mes» ---
+  let repite = null;
+  const CADA = '(?:cada|todos los|every|καθε)';
+  buscar(pal(`${CADA}\\s+(?:dias?|day|μερα)|daily`), () => { repite = 'dia'; })
+  || buscar(pal('entre semana|every weekday|on weekdays|τις καθημερινες'), () => { repite = 'laborables'; })
+  || buscar(pal('cada (?:2|dos) semanas|cada quince dias|every (?:2|two|other) weeks?|καθε (?:2|δυο) εβδομαδες'), () => { repite = '2semanas'; })
+  || buscar(pal('cada semana|todas las semanas|every week|weekly|καθε εβδομαδα'), () => { repite = 'semana'; })
+  || buscar(pal(`${CADA}\\s+(?:mes|meses|month|μηνα)|monthly`), () => { repite = 'mes'; })
+  || buscar(pal(`${CADA}\\s+(${DIAS.flat().join('|')})s?`), (m) => {
+    const inicio = desdeISO(hoy);
+    const i = DIAS.findIndex((d) => d.includes(m[1]));
+    fecha = aISO(sumarDias(inicio, (i - ((inicio.getDay() + 6) % 7) + 7) % 7));
+    repite = 'semana';
+  });
+
   // --- Varios días: «del 3 al 6 de enero», «from 3 to 6 January», «del viernes al domingo» ---
   const base = desdeISO(hoy);
   const meses = MESES.flat().join('|');
@@ -99,7 +115,7 @@ export function entender(original, hoy = hoyISO()) {
   const HASTA = '(?:\\s*(?:-|–)\\s*|\\s+(?:al?|hasta(?:\\s+el)?|to|until|εως|μεχρι)\\s+(?:τις\\s+|την\\s+)?)';
   const DESDE = '(?:(?:del?|desde(?:\\s+el)?|from|απο(?:\\s+τις|\\s+την)?)\\s+)?';
   const semana = DIAS.flat().join('|');
-  buscar(pal(`${DESDE}(\\d{1,2})/(\\d{1,2})${HASTA}(\\d{1,2})/(\\d{1,2})`), (m) => ponerDias(+m[1], m[2] - 1, +m[3], m[4] - 1))
+  if (!repite) buscar(pal(`${DESDE}(\\d{1,2})/(\\d{1,2})${HASTA}(\\d{1,2})/(\\d{1,2})`), (m) => ponerDias(+m[1], m[2] - 1, +m[3], m[4] - 1))
   || buscar(pal(`${DESDE}(\\d{1,2})(?:\\s+(?:de\\s+)?(${meses}))?${HASTA}(\\d{1,2})\\s+(?:de\\s+)?(${meses})`), (m) => ponerDias(+m[1], mesDe(m[2]), +m[3], mesDe(m[4])))
   || buscar(pal(`(?:from\\s+)?(${meses})\\s+(\\d{1,2})${HASTA}(?:(${meses})\\s+)?(\\d{1,2})`), (m) => ponerDias(+m[2], mesDe(m[1]), +m[4], mesDe(m[3])))
   || buscar(pal('del\\s+(\\d{1,2})\\s+al\\s+(\\d{1,2})'), (m) => ponerDias(+m[1], null, +m[2], null))
@@ -221,5 +237,5 @@ export function entender(original, hoy = hoyISO()) {
     .replace(/^\s*(?:el|on|,|-)\s+/iu, '')
     .replace(/[\s,;-]+$/u, '')
     .trim();
-  return { texto: titulo, fecha, fechaFin, hora, duracion };
+  return { texto: titulo, fecha, fechaFin, hora, duracion, repite };
 }

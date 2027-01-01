@@ -70,7 +70,7 @@ export function planDelDia(d, iso) {
   const fijos = bloquesActivos(h, iso, excepcion)
     .map((b) => ({ nombre: b.nombre, inicio: aMin(b.inicio), fin: aMin(b.fin), tipo: 'bloque', clase: b.tipo || '' }));
   const citas = citasDelDia(h, iso)
-    .map((p) => ({ id: p.id, nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita', cuando: p.cuando }));
+    .map((p) => ({ id: p.id, nombre: p.nombre, inicio: aMin(p.inicio), fin: aMin(p.fin), tipo: 'cita', cuando: p.cuando, serie: p.serie }));
   // Planes juntos ya aceptados (js/nosotros.js)
   const planes = planesOcupados(iso).map((p) => ({ ...p, inicio: aMin(p.inicio), fin: aMin(p.fin) }));
 

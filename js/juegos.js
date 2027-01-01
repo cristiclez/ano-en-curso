@@ -48,7 +48,7 @@ import {
   ocurrencia, retoAcertijos, retoRara, retoPorcentajes, puntosAcertijo, INTENTOS_ACERTIJO,
   PREGUNTAS_RARA, PUNTOS_RARA, PUNTOS_RARA_ANTES, PREGUNTAS_PORCENTAJE, puntosPorcentaje,
 } from './retos.js';
-import { cuentaDelDia, tapadasDelDia, puntosCuenta, cuentaTerminada } from './cuenta.js';
+import { puntosCuenta, cuentaTerminada } from './cuenta.js';
 import { CORRAL_NUEVO, prado, puntosPrado, pradoDelDia, puntosCorral } from './corral.js';
 import { puntosVistas } from './vistas.js';
 import { retoOrden, puntosRonda, rondaAcabada, RONDAS_ORDEN } from './orden.js';
@@ -332,8 +332,8 @@ export function puntosDe(p) {
     return { total: partes.reduce((s, x) => s + x, 0), partes, terminado: true };
   }
   if (p.juego === 'cuenta') {
-    const total = puntosCuenta(p.cuenta, cuentaDelDia(p.fecha), tapadasDelDia(p.fecha));
-    return { total, partes: [total], terminado: cuentaTerminada(p.cuenta) };
+    const total = puntosCuenta(p.cuenta, p.fecha);
+    return { total, partes: [total], terminado: cuentaTerminada(p.cuenta, p.fecha) };
   }
   if (p.juego === 'cerca') {
     // En el de ahora puntúa la mejor cerca, aunque aún no se haya entregado.

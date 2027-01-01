@@ -3,7 +3,13 @@
 // Van de «fecha» a las «inicio» hasta «fechaFin» a las «fin». Días enteros: '00:00' y '24:00'.
 // Sin fechaFin (o si no es posterior), es algo de un solo día, como siempre.
 
+//
+// Los eventos también se pueden repetir: repite: { tipo, dias, cada, diaMes } (como las reglas de js/repetidas.js),
+// desde «fecha» y sin fin; saltar: ['AAAA-MM-DD'] son los días que se han quitado sueltos.
+// Cada vez sale como { …, fecha: ese día, serie: id, id: '<id>@<día>' }.
+
 import { desdeISO, aISO, sumarDias, diasEntre, fechaCorta, nombreMes } from './fechas.js';
+import { tocaEl } from './repetidas.js';
 
 export const ultimoDia = (x) => (x.fechaFin > x.fecha ? x.fechaFin : x.fecha);
 export const cuantosDias = (x) => diasEntre(desdeISO(x.fecha), desdeISO(ultimoDia(x))) + 1;
@@ -40,4 +46,18 @@ export function tramo({ fecha, fechaFin, inicio, fin }) {
 }
 
 // Los eventos (citas sueltas) de un día.
-export const citasDelDia = (horario, iso) => trozosDelDia(horario.puntuales, iso, 'nombre');
+export const tocaRepetida = (x, iso) => tocaEl({ ...x.repite, desde: x.fecha }, iso) && !x.saltar?.includes(iso);
+export const unaVez = (x, iso) => { const { repite, saltar, ...resto } = x; return { ...resto, fecha: iso, serie: x.id, id: `${x.id}@${iso}` }; };
+export const citasDelDia = (horario, iso) => [
+  ...trozosDelDia(horario.puntuales.filter((x) => !x.repite), iso, 'nombre'),
+  ...horario.puntuales.filter((x) => x.repite && tocaRepetida(x, iso)).map((x) => unaVez(x, iso)),
+];
+// De una clave '<id>' o '<id>@<día>' a la cita: { x (la guardada), iso (el día que se mira) } o null.
+export function buscarCita(horario, clave) {
+  const lista = horario?.puntuales || [];
+  const suelta = lista.find((y) => y.id === clave); // también las que salieron de una serie al cambiarlas en Google
+  if (suelta) return { x: suelta, iso: suelta.fecha };
+  const [id, dia] = clave.split('@');
+  const x = lista.find((y) => y.id === id);
+  return x?.repite && tocaRepetida(x, dia) ? { x, iso: dia } : null;
+}

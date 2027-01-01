@@ -5,7 +5,7 @@
 
 import { cabecera, esc } from '../ui.js';
 import { icono } from '../iconos.js';
-import { datos } from '../store.js';
+import { datos, nuevoId } from '../store.js';
 import { t, tn } from '../i18n.js';
 import { hoyISO } from '../fechas.js';
 import { nombrePareja } from '../pareja.js';
@@ -27,7 +27,7 @@ import {
 } from '../retos.js';
 import { fechaCorta, desdeISO, aISO, sumarDias } from '../fechas.js';
 import { locale } from '../i18n.js';
-import { cuentaDelDia, tapadasDelDia } from '../cuenta.js';
+import { cuentaDelDia, cuentaTerminada } from '../cuenta.js';
 import { htmlCuenta, resumenCuenta, conectarCuenta, reiniciarCuenta } from '../cuenta-vista.js';
 import { PUNTOS_VISTAS, edificiosDelDia, comparar, cubitos, puntosEdificio } from '../vistas.js';
 import { INTENTOS_ORDEN, fijas, rondaAcabada, puntosRonda } from '../orden.js';
@@ -642,7 +642,7 @@ function htmlRetoActual(iso, p, juego) {
     if (!pts.terminado) {
       if (juego === 'acertijos') return htmlAcertijo(iso, p);
       if (juego === 'rara') return htmlRara(iso, p);
-      if (juego === 'cuenta') return htmlCuenta(cuentaDelDia(iso), tapadasDelDia(iso), p?.cuenta || { intentos: [] }, { nuevo: esNuevo(iso, 'cuenta') });
+      if (juego === 'cuenta') return htmlCuenta(iso, p?.cuenta || { intentos: [] }, { nuevo: esNuevo(iso, 'cuenta') });
       if (juego === 'cerca') return htmlCorral(pradoDe(iso), p?.cerca, { nuevo: esNuevo(iso, 'cerca') });
       if (juego === 'vistas') return htmlVistas(iso, p);
       if (juego === 'orden') return htmlOrden(iso, p);
@@ -652,7 +652,7 @@ function htmlRetoActual(iso, p, juego) {
     if (juego === 'acertijos') resumen = htmlFinAcertijos(iso, p);
     if (juego === 'rara') resumen = `<ul class="resumen-reto">${raraDe(iso).map((r, k) => lineaRara(p, k, r)).join('')}</ul>`;
     if (juego === 'porcentajes') resumen = resumenPorcentajes(iso, p);
-    if (juego === 'cuenta') resumen = resumenCuenta(cuentaDelDia(iso), tapadasDelDia(iso), p.cuenta);
+    if (juego === 'cuenta') resumen = resumenCuenta(iso, p.cuenta);
     if (juego === 'cerca') resumen = resumenCorral(pradoDe(iso), p.cerca);
     if (juego === 'vistas') resumen = resumenVistas(iso, p);
     if (juego === 'orden') resumen = resumenOrden(iso, p);
@@ -711,6 +711,19 @@ function htmlMarcador(iso) {
       </table>
       ${total.empates ? `<p class="nota-pie">${tn(total.empates, '{n} empate', '{n} empates')}</p>` : ''}
       ${racha ? `<p class="marcador__racha">🔥 ${racha}</p>` : ''}
+    </section>`;
+}
+
+// Una cuenta escondida para practicar, sin puntos. No se guarda. Mientras se juega la del día, no sale.
+let practica = null;
+function htmlPractica(iso) {
+  if (juegoDelDia(iso) === 'cuenta' && !puntosDe(partida(iso)).terminado) { practica = null; return ''; }
+  if (practica && !cuentaTerminada(practica, practica.clave)) return htmlCuenta(practica.clave, practica, { practica: true });
+  return `
+    <section class="tarjeta ${practica ? 'reto--fin' : ''}" aria-labelledby="titulo-practica">
+      <h2 class="tarjeta__titulo" id="titulo-practica" tabindex="-1">${t('Cuenta para practicar')}</h2>
+      ${practica ? resumenCuenta(practica.clave, practica) : `<p class="texto-suave">${t('Una cuenta escondida cuando te apetezca. No da puntos.')}</p>`}
+      <button class="boton boton--suave" type="button" data-practicar>🔢 ${practica ? t('Otra cuenta') : t('Empezar')}</button>
     </section>`;
 }
 
@@ -891,6 +904,7 @@ function html() {
       ${htmlEscalera(iso, info)}
       <div class="juegos__lado">
         ${htmlMarcador(iso)}
+        ${htmlPractica(iso)}
         ${htmlHistorial(iso)}
       </div>
       ${htmlMonigote()}
@@ -1022,14 +1036,20 @@ export default {
     // La cuenta escondida y el corral se tocan sin volver a pintar la página.
     const toca = (juego) => juegoDelDia(hoyISO()) === juego && !puntosDe(partida(hoyISO())).terminado;
     conectarCuenta(lienzo, {
-      secreta: () => (toca('cuenta') ? cuentaDelDia(hoyISO()) : null),
-      tapadas: () => tapadasDelDia(hoyISO()),
-      cuenta: () => partida(hoyISO())?.cuenta || { intentos: [] },
-      intentar: (texto) => cambiarPartida(hoyISO(), (p) => {
-        p.cuenta.intentos.push(texto);
-        if (texto === cuentaDelDia(hoyISO())) p.cuenta.acertado = true;
-      }),
-      pintar,
+      dia: () => (toca('cuenta') ? hoyISO() : practica?.clave || null),
+      cuenta: () => (toca('cuenta') || !practica ? partida(hoyISO())?.cuenta || { intentos: [] } : practica),
+      intentar: (texto) => {
+        const apuntar = (c, clave) => { c.intentos.push(texto); if (texto === cuentaDelDia(clave)) c.acertado = true; };
+        if (toca('cuenta')) cambiarPartida(hoyISO(), (p) => apuntar(p.cuenta, hoyISO()));
+        else if (practica) apuntar(practica, practica.clave);
+      },
+      pintar: (foco) => pintar(foco && practica ? '#titulo-practica' : foco),
+    });
+    lienzo.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-practicar]')) return;
+      practica = { clave: `practica-${nuevoId()}`, intentos: [], acertado: false };
+      reiniciarCuenta();
+      pintar('#titulo-cuenta');
     });
     conectarCorral(lienzo, {
       prado: () => (toca('cerca') ? pradoDe(hoyISO()) : null),

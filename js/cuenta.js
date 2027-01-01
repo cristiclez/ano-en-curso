@@ -3,12 +3,14 @@
 //
 //  Desde el 27-12-2026: una cuenta de 10 símbolos con dos o más
 //  operaciones y a veces paréntesis, por ejemplo (5+7)×4=48.
-//  Se adivina en 6 intentos; cada intento tiene que ser una cuenta
+//  Se adivina en 5 intentos; cada intento tiene que ser una cuenta
 //  que dé bien. Tras cada intento, cada casilla dice:
 //    ok   → ese símbolo está en su sitio
 //    casi → está en la cuenta, pero en otro sitio
 //    no   → no está (o ya están todos los que hay)
-//  Cada día hay 4 casillas tapadas, que no dicen nada: hay que deducirlas.
+//  (Del 27-12-2026 al 1-1-2027 había 6 intentos y 4 casillas tapadas que no decían nada:
+//  a ella no le convenció. Sin taparlas hace falta un intento menos de media, medido
+//  simulando partidas; por eso ahora son 5 intentos.)
 //  Los paréntesis van primero; luego × y ÷, y al final + y −.
 //
 //  Por dentro se escribe con + - * / (en pantalla, + − × ÷).
@@ -22,7 +24,8 @@ import { azar, entre, uno } from './azar.js';
 export const CUENTA_NUEVA = '2026-12-27';
 export const LARGO_CUENTA = 10;
 const LARGO_ANTES = 8;
-export const INTENTOS_CUENTA = 6;
+const SIN_TAPAR = '2027-01-02'; // desde este día: sin casillas tapadas y con 5 intentos
+export const intentosCuenta = (iso) => (iso < SIN_TAPAR ? 6 : 5);
 export const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '-', '*', '/', '(', ')', '='];
 const VER = { '-': '−', '*': '×', '/': '÷' };
 export const verSimbolo = (c) => VER[c] || c;
@@ -96,7 +99,7 @@ export function revisarCuenta(texto) {
 }
 
 // Colores de un intento comparado con la cuenta escondida (los repetidos se cuentan bien).
-// mudas: casillas tapadas; salen como 'muda' y no gastan símbolos de las demás.
+// mudas: las casillas tapadas de antes; salen como 'muda' y no gastan símbolos de las demás.
 export function coloresCuenta(intento, secreta, mudas = []) {
   const res = [...secreta].map((_, i) => (mudas.includes(i) ? 'muda' : 'no'));
   const quedan = {};
@@ -112,27 +115,25 @@ export function coloresCuenta(intento, secreta, mudas = []) {
 }
 
 // El mejor color que ha salido de cada tecla (para pintar el teclado).
-export function coloresTeclado(intentos, secreta, mudas = []) {
+export function coloresTeclado(intentos, secreta) {
   const orden = { no: 1, casi: 2, ok: 3 };
   const mapa = {};
-  intentos.forEach((x) => coloresCuenta(x, secreta, mudas).forEach((col, i) => {
+  intentos.forEach((x) => coloresCuenta(x, secreta).forEach((col, i) => {
     const c = x[i];
-    if (col !== 'muda' && (!mapa[c] || orden[col] > orden[mapa[c]])) mapa[c] = col;
+    if (!mapa[c] || orden[col] > orden[mapa[c]]) mapa[c] = col;
   }));
   return mapa;
 }
 
-// Las casillas tapadas de un día: 4 de las 10. Sin ellas, 10 símbolos no son más
-// difíciles que 8 (más casillas, más pistas): medido simulando partidas.
-export const TAPADAS = 4;
-export function tapadasDelDia(iso) {
-  if (iso < CUENTA_NUEVA) return [];
+// Las casillas que estuvieron tapadas esos días (solo para no cambiar los puntos ya ganados).
+function tapadasDeAntes(iso) {
+  if (iso < CUENTA_NUEVA || iso >= SIN_TAPAR) return [];
   const r = azar(`tapadas-${iso}`); const lista = new Set();
-  while (lista.size < TAPADAS) lista.add(Math.floor(r() * LARGO_CUENTA));
-  return [...lista].sort((a, b) => a - b);
+  while (lista.size < 4) lista.add(Math.floor(r() * LARGO_CUENTA));
+  return [...lista];
 }
 
-// La cuenta de un día: 10 símbolos, dos operaciones o más, siempre con × o ÷,
+// La cuenta de un día (o de una clave cualquiera, para practicar): 10 símbolos, dos operaciones o más, siempre con × o ÷,
 // sin cosas tontas (×1, ÷1, +0), sin paréntesis que sobren y con cifras variadas.
 const cache = new Map();
 export function cuentaDelDia(iso) {
@@ -198,14 +199,14 @@ function cuentaDeAntes(iso) {
   return cache.get(iso);
 }
 
-// Puntos: hasta el 3.er intento 100; luego 85, 70 y 55. Sin acertar, 4 por cada verde del mejor intento.
-// (Los días de antes: 100, 100, 90, 80, 70, 60.)
-const PUNTOS = [100, 100, 100, 85, 70, 55];
-const PUNTOS_ANTES = [100, 100, 90, 80, 70, 60];
-export function puntosCuenta(c, secreta, mudas = []) {
+// Puntos según el intento en que se acierta. Sin acertar, 4 por cada verde del mejor intento.
+const puntosDeAcertar = (iso) => (iso < CUENTA_NUEVA ? [100, 100, 90, 80, 70, 60]
+  : iso < SIN_TAPAR ? [100, 100, 100, 85, 70, 55] : [100, 100, 90, 75, 60]);
+export function puntosCuenta(c, iso) {
   if (!c) return 0;
-  if (c.acertado) return (secreta.length === LARGO_ANTES ? PUNTOS_ANTES : PUNTOS)[c.intentos.length - 1] || 55;
+  if (c.acertado) return puntosDeAcertar(iso)[c.intentos.length - 1] || 55;
+  const secreta = cuentaDelDia(iso); const mudas = tapadasDeAntes(iso);
   const mejor = Math.max(0, ...c.intentos.map((x) => coloresCuenta(x, secreta, mudas).filter((y) => y === 'ok').length));
   return mejor * 4;
 }
-export const cuentaTerminada = (c) => !!c && (c.acertado || c.intentos.length >= INTENTOS_CUENTA);
+export const cuentaTerminada = (c, iso) => !!c && (c.acertado || c.intentos.length >= intentosCuenta(iso));

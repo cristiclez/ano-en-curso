@@ -10,7 +10,6 @@ import { sinMovimiento } from '../monigote.js';
 import { cosaCerca, mover, soltar, lluvia } from '../rio-vivo.js';
 import { MUEBLES, GRUPOS_CASA, colorDe } from '../muebles.js';
 import { paleta } from '../paleta.js';
-import { misMonedas, susMonedas, REGALO } from '../monedas.js';
 import {
   muebles, estilo, saldo, casaSVG, iconoMueble, puntoEnCasa, colocarMueble, colocarDondeQuepa, medidasDe,
   guardarMueble, quitarMueble, guardarEstilo, alternarLuzCasa, PAREDES, SUELOS, PAPELES, HABITACIONES, MAX_MUEBLES, abierta, abrirHabitacion, colorPared,
@@ -95,7 +94,6 @@ function htmlAbrir() {
 
 function html() {
   const dos = hayNosotros();
-  const nombre = dos ? esc(nombrePareja()) : '';
   return `
     ${cabecera({ etiqueta: 'Juegos', titulo: dos ? 'Nuestra casa, *cubito a cubito*' : 'Mi casa, *cubito a cubito*' })}
     <p class="fila-gestos"><a class="enlace-suave" href="#/ciudad">← ${t('Volver a la ciudad')}</a></p>
@@ -113,17 +111,6 @@ function html() {
       </div>
       ${!abierta(hab) ? htmlAbrir() : decorando ? `<div class="obra">${htmlObra()}</div>` : `<button class="boton boton--mini" type="button" data-decorar>🛋 ${t('Comprar y colocar')}</button>
       <p class="nota-pie">${t('Toca lo que quieras: casi todo hace algo.')}</p>`}
-    </section>
-    <section class="tarjeta" aria-labelledby="titulo-monedas">
-      <h2 class="tarjeta__titulo" id="titulo-monedas">${t('Cómo se ganan las monedas')}</h2>
-      <ul class="lista-monedas">
-        <li>🎲 ${t('Juego del día: 1 moneda por cada 10 puntos.')}</li>
-        <li>✓ ${t('Tareas hechas: 1 cada una, hasta 5 al día.')}</li>
-        <li>✦ ${t('Hábitos marcados: 1 cada uno, hasta 5 al día.')}</li>
-      </ul>
-      <p class="texto-suave">${dos
-    ? t('Tú has ganado {a} y {nombre}, {b}. Con las {r} de regalo, son de los dos.', { a: misMonedas(), b: susMonedas(), nombre, r: REGALO })
-    : t('Has ganado {a}, más {r} de regalo.', { a: misMonedas(), r: REGALO })} ${t('Si devuelves un mueble, recuperas todas sus monedas.')}</p>
     </section>`;
 }
 

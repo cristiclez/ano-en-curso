@@ -10,6 +10,7 @@ import { icono } from '../iconos.js';
 import {
   CATEGORIAS, categoria, dineroDe, aCentimos, euros, mesDe, gastosDelMes, suma, porCategoria, ahorradoEn, totalAhorrado,
   sueldoDe, ingresosSueltos, ganadoEn, proximosFijos, fijoActivo, limiteDe, gastadoEnCategoria, aMedias, miMitad, saldoConPareja,
+  asegurar, apuntarGasto,
 } from '../dinero.js';
 import { hayNosotros, yoSoy, otroEs, alCambiarNosotros, guardarGastoCompartido, borrarGastoCompartido } from '../nosotros.js';
 import { nombrePareja } from '../pareja.js';
@@ -20,14 +21,6 @@ let aviso = null;        // { texto, tipo: 'ok' | 'error', deshacer?: idGasto }
 let colorHucha = 'verde';
 let limitesAbiertos = false;
 
-const asegurar = (d) => {
-  d.dinero ||= { gastos: [], huchas: [] };
-  d.dinero.sueldos ||= [];
-  d.dinero.ingresos ||= [];
-  d.dinero.fijos ||= [];
-  d.dinero.limites ||= {};
-  return d.dinero;
-};
 const pareja = () => esc(nombrePareja() || t('tu pareja'));
 
 function moverMes(mes, paso) {
@@ -372,27 +365,17 @@ export default {
         if (!importe) { aviso = { tipo: 'error', texto: t('Escribe primero cuánto ha sido.') }; pintar('#gasto-importe'); return; }
         if (!cat) { aviso = { tipo: 'error', texto: t('Ahora toca una categoría para apuntarlo.') }; const v = f.importe.value; pintar(); lienzo.querySelector('#gasto-importe').value = v; return; }
         const fecha = f.fecha.value || hoyISO();
-        const id = nuevoId();
         const nota = f.nota.value.trim();
         const texto = t('Apuntado: {x} en {c}.', { x: euros(importe), c: categoria(cat).nombre });
         mesVisto = mesDe(fecha);
-        if (f.fijo.checked) {
-          cambiar((d) => {
-            asegurar(d).fijos.push({ id, nombre: nota || categoria(cat).nombre, importe, categoria: cat, dia: Number(fecha.slice(8)), desde: mesDe(fecha) });
-          });
-          aviso = { tipo: 'ok', texto: `${texto} ${t('Se contará solo cada mes, el día {n}.', { n: Number(fecha.slice(8)) })}`, deshacer: `f:${id}` };
-        } else if (f.medias?.checked) {
-          const g = { id, tipo: 'gasto', fecha, importe, categoria: cat, nota, por: yoSoy(), creado: Date.now() };
-          aviso = { tipo: 'ok', texto: `${texto} ${t('A medias: tu parte son {x}.', { x: euros(miMitad(g)) })}`, deshacer: `m:${id}` };
-          guardarGastoCompartido(g).then((error) => {
-            if (!error) return;
-            aviso = { tipo: 'error', texto: error === 'sin-nube' ? t('Para apuntar gastos a medias hace falta conexión.') : t('No se ha podido guardar. Inténtalo otra vez.') };
-            pintar();
-          });
-        } else {
-          cambiar((d) => { asegurar(d).gastos.push({ id, fecha, importe, categoria: cat, nota }); });
-          aviso = { tipo: 'ok', texto, deshacer: id };
-        }
+        const { deshacer, g, promesa } = apuntarGasto({ importe, cat, fecha, nota, fijo: f.fijo.checked, medias: !!f.medias?.checked });
+        const detalle = f.fijo.checked ? ` ${t('Se contará solo cada mes, el día {n}.', { n: Number(fecha.slice(8)) })}` : g ? ` ${t('A medias: tu parte son {x}.', { x: euros(miMitad(g)) })}` : '';
+        aviso = { tipo: 'ok', texto: `${texto}${detalle}`, deshacer };
+        promesa.then((error) => {
+          if (!error) return;
+          aviso = { tipo: 'error', texto: error === 'sin-nube' ? t('Para apuntar gastos a medias hace falta conexión.') : t('No se ha podido guardar. Inténtalo otra vez.') };
+          pintar();
+        });
         // ¿Lleva límite esa categoría? Cuánto llevas este mes.
         const lim = limiteDe(cat);
         if (lim) {
