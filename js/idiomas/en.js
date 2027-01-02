@@ -2227,4 +2227,13 @@ export default {
   'Recuperar': 'Restore',
   'Borrar estas copias': 'Delete these copies',
   '¿Borrar las copias automáticas de este dispositivo? Tus datos de ahora no se tocan.': 'Delete the automatic copies on this device? Your current data won\'t change.',
+  'Crear mi primer hábito': 'Create my first habit',
+  'hasta las {h}': 'until {h}',
+  'Queda {n} tarea': '{n} task left',
+  'Quedan {n} tareas': '{n} tasks left',
+  '{n} tarea de días anteriores': '{n} task from earlier days',
+  '{n} tareas de días anteriores': '{n} tasks from earlier days',
+  '{n} en marcha': '{n} in progress',
+  'Todos conseguidos': 'All achieved',
+  'Pon el primero': 'Add the first one',
 };

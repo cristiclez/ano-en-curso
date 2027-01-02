@@ -23,7 +23,18 @@ export function temaElegido() {
 export function aplicarTema(t = temaElegido()) {
   const oscuro = t === 'oscuro' || (t === 'auto' && oscuroDelSistema.matches);
   document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', oscuro ? '#1B1618' : '#FBF7F0');
+  pintarArriba();
+}
+
+// La franja del móvil donde salen la hora y la batería: granate en Inicio, como su portada; en lo demás, el fondo.
+let conPortada = false;
+function pintarArriba() {
+  const oscuro = document.documentElement.dataset.tema === 'oscuro';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', conPortada ? (oscuro ? '#4A1823' : '#7A2638') : oscuro ? '#1B1618' : '#FBF7F0');
+}
+export function colorDeArriba(portada) {
+  conPortada = portada;
+  pintarArriba();
 }
 
 export function elegirTema(t) {

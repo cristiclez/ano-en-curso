@@ -1,11 +1,15 @@
-// INICIO · el día de un vistazo: «Tu día» (citas, eventos, planes y tareas por horas, y las
-// atrasadas), hábitos de hoy, «Hoy toca» (el juego), notas y objetivos en marcha.
+// INICIO · el día de un vistazo. Arriba, la portada granate (saludo y hábitos de hoy en círculos);
+// luego «Tu día» en bloques de color (tocar el nombre abre la ficha: ahí se mueve y se borra) y, debajo,
+// fichas pequeñas (nosotros, el juego, las notas y los objetivos) que se abren al tocarlas.
 
 import { miFestivo } from '../festivos.js';
-import { cabecera, esc } from '../ui.js';
+import { esc } from '../ui.js';
 import { datos, cambiar } from '../store.js';
-import { htmlTareas, htmlAtrasadas, htmlCerrarDia, conectarTareas } from '../tareas.js';
-import { planDelDia } from '../horario.js';
+import { atrasadas, htmlAtrasadas, htmlCerrarDia, conectarTareas, textoLimite } from '../tareas.js';
+import { planDelDia, aMin, deMin, importanciaDe } from '../horario.js';
+import { datosInfo } from '../ficha.js';
+import { abrirApunte } from '../apunte.js';
+import { emojiDe } from '../emoji.js';
 import { nombrePareja } from '../pareja.js';
 import { JUEGOS, juegoDelDia, partida, puntosDe } from '../juegos.js';
 import { asegurarRepetidas } from '../repetidas.js';
@@ -22,14 +26,16 @@ import { listasParaTachar } from '../metas.js';
 import { TONOS } from '../ui.js';
 import { tocarHabito, conCantidad, estadoDia } from '../habitos.js';
 import { htmlRutina, conectarRutinas } from '../rutinas.js';
-import { cuadroHabito } from './habitos.js';
-import { htmlLosDos } from '../gestos.js';
+import { htmlLosDos, resumenLosDos } from '../gestos.js';
 
 // Pósits: cuál se está editando, el color del nuevo y el último error.
 let notaEditando = null;
 const rutinasAbiertas = new Set();
 let colorNota = 'amarillo';
 let errorNota = '';
+
+let abierta = '';                  // la ficha de abajo que está abierta: 'dos' | 'notas' | 'objetivos'
+const desplegados = new Set();     // los <details data-pliega> abiertos, para que no se cierren al redibujar
 
 // ---------- Piezas ----------
 
@@ -60,30 +66,121 @@ function avisoAnioNuevo(d) {
     </section>`;
 }
 
+// La portada: fecha, saludo y los hábitos de hoy, que se marcan tocando su círculo.
 function habito(d, h, hoy) {
   const e = estadoDia(d, h, hoy);
+  const cantidad = conCantidad(h);
+  const estado = e.hecho ? t('hecho') : e.descanso ? t('día de descanso') : cantidad ? t('{n} de {meta}', { n: e.n, meta: e.meta }) : t('sin hacer');
+  const dibujo = emojiDe(h.nombre) || esc([...h.nombre.trim()][0]?.toUpperCase() || '·');
   return `
-    <li class="habito-hoy">
-      <span class="punto" style="background: var(--${h.color}-fuerte)"></span>
-      <span class="habito-hoy__nombre">${esc(h.nombre)}${conCantidad(h) ? ` <small class="habito-hoy__n">${e.n}/${e.meta}${h.cantidad.unidad ? ` ${esc(h.cantidad.unidad)}` : ''}</small>` : ''}</span>
-      ${cuadroHabito(d, h, hoy, t('{x}: hecho hoy', { x: esc(h.nombre) }))}
+    <button class="habito-redondo ${e.hecho ? 'habito-redondo--hecho' : ''} ${e.descanso ? 'habito-redondo--descanso' : ''}" type="button"
+      data-marcar="${h.id}" aria-pressed="${e.hecho}" aria-label="${esc(h.nombre)}: ${estado}"
+      style="--tono: var(--${h.color}); --tono-fuerte: var(--${h.color}-fuerte); --lleno: ${Math.round((e.hecho ? 1 : Math.min(1, e.n / e.meta)) * 100)}%">
+      <span class="habito-redondo__aro"><span class="habito-redondo__dibujo" aria-hidden="true">${e.descanso ? '☾' : dibujo}</span>${e.hecho ? `<span class="habito-redondo__ok">${icono('check')}</span>` : ''}</span>
+      <span class="habito-redondo__nombre">${esc(h.nombre)}</span>
+      ${cantidad ? `<span class="habito-redondo__n">${e.n}/${e.meta}</span>` : ''}
+    </button>`;
+}
+
+function portada(d, hoy, nombre) {
+  const festivo = miFestivo(hoy);
+  return `
+    <header class="portada">
+      <div class="portada__arriba">
+        <div>
+          <p class="portada__fecha">${fechaLarga()} · ${festivo ? `☀ ${t('festivo')}: ${esc(festivo.nombre)}` : cuentaAtras()}</p>
+          <h1 class="portada__saludo">${saludo()}, <em>${nombre ? esc(nombre) : t('qué bien verte')}</em></h1>
+        </div>
+        <button class="portada__buscar" type="button" data-abrir-buscar aria-label="${t('Buscar')}">${icono('buscar')}</button>
+      </div>
+      ${d.habitos.length
+        ? `<div class="portada__habitos ${d.habitos.length > 5 ? 'portada__habitos--muchos' : ''}" role="group" aria-label="${t('Hábitos de hoy')}">${d.habitos.map((h) => habito(d, h, hoy)).join('')}</div>`
+        : `<a class="portada__crear" href="#/habitos">${icono('mas')} ${t('Crear mi primer hábito')}</a>`}
+    </header>`;
+}
+
+// ---------- «Tu día» ----------
+
+// Una fila: la hora, el nombre (abre la ficha) y, si es una tarea, su casilla.
+function filaTarea(x) {
+  const limite = x.limite && !x.hecha ? textoLimite(x.limite) : null;
+  const notas = [
+    limite?.urgente ? `⏰ ${limite.texto}` : '',
+    x.pasos?.length ? `☑ ${x.pasos.filter((p) => p.hecho).length}/${x.pasos.length}` : '',
+  ].filter(Boolean).join(' · ');
+  return `
+    <li class="hoy-fila ${x.hora ? 'hoy-fila--tarea' : 'hoy-fila--sin-hora'} ${x.hecha ? 'hoy-fila--hecha' : ''} ${importanciaDe(x) === 'alta' && !x.hecha ? 'hoy-fila--alta' : ''}">
+      <button class="hoy-fila__cuerpo" type="button" data-ficha="t:${x.id}">
+        ${x.hora ? `<span class="hoy-fila__hora">${x.hora}</span>` : ''}
+        <span class="hoy-fila__nombre">${esc(x.texto)}${notas ? `<small>${notas}</small>` : ''}</span>
+      </button>
+      <label class="hoy-fila__casilla">
+        <input type="checkbox" data-tarea="${x.id}" ${x.hecha ? 'checked' : ''} aria-label="${t('Hecha: {x}', { x: esc(x.texto) })}">
+        <span>${icono('check')}</span>
+      </label>
     </li>`;
+}
+
+function filaOcupada(o, hoy, ahora) {
+  const entero = o.inicio <= 0 && o.fin >= 24 * 60;
+  const clase = o.tipo === 'bloque' ? (o.clase || 'otra') : o.tipo;
+  return `
+    <li class="hoy-fila hoy-fila--${clase} ${!entero && o.fin <= ahora ? 'hoy-fila--pasada' : ''}">
+      <button class="hoy-fila__cuerpo" type="button" ${o.tipo === 'cita' && o.id ? `data-ficha="c:${o.id}"` : `data-info="${datosInfo(o, hoy)}"`}>
+        <span class="hoy-fila__hora">${entero ? '' : deMin(o.inicio)}</span>
+        <span class="hoy-fila__nombre">${esc(o.nombre)}<small>${entero ? t('todo el día') : t('hasta las {h}', { h: deMin(o.fin) })}</small></span>
+      </button>
+    </li>`;
+}
+
+const plegable = (id, titulo, cuerpo, clase = '') => `
+  <details class="pliegue ${clase}" data-pliega="${id}" ${desplegados.has(id) ? 'open' : ''}>
+    <summary>${titulo}</summary>
+    <div class="pliegue__cuerpo">${cuerpo}</div>
+  </details>`;
+
+function tuDia(d, hoy) {
+  const tareas = d.tareas[hoy] || [];
+  const quedan = tareas.filter((x) => !x.hecha).length;
+  const plan = planDelDia(d, hoy);
+  const reloj = new Date();
+  const ahora = reloj.getHours() * 60 + reloj.getMinutes();
+  const conHora = [
+    ...tareas.filter((x) => x.hora).map((x) => ({ inicio: aMin(x.hora), html: filaTarea(x) })),
+    ...[...plan.ocupados, ...plan.google].map((o) => ({ inicio: o.inicio, html: filaOcupada(o, hoy, ahora) })),
+  ].sort((a, b) => a.inicio - b.inicio);
+  const sinHora = tareas.filter((x) => !x.hora).sort((a, b) => !!a.hecha - !!b.hecha);
+  const filas = [...conHora.map((x) => x.html), ...sinHora.map(filaTarea)];
+  const viejas = atrasadas(d).length;
+  const cerrar = htmlCerrarDia(d);
+  return `
+    <section class="tu-dia" aria-labelledby="titulo-tu-dia">
+      <div class="tu-dia__cabeza">
+        <h2 class="titulo-llano" id="titulo-tu-dia">${t('Tu día')}</h2>
+        ${tareas.length ? `<span class="tu-dia__quedan">${quedan ? tn(quedan, 'Queda {n} tarea', 'Quedan {n} tareas') : `✓ ${t('Todo hecho')}`}</span>` : ''}
+      </div>
+      ${filas.length
+        ? `<ul class="hoy-filas">${filas.join('')}</ul>`
+        : `<div class="tu-dia__vacio"><p>${t('Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?')}</p><button class="boton" type="button" data-apuntar-hoy>${t('Apuntar algo')}</button></div>`}
+      ${viejas ? plegable('viejas', `⏳ ${tn(viejas, '{n} tarea de días anteriores', '{n} tareas de días anteriores')}`, htmlAtrasadas(d), 'pliegue--aviso') : ''}
+      ${cerrar ? plegable('cerrar', `🌙 ${t('Cerrar el día')}`, cerrar, 'pliegue--noche') : ''}
+      ${(d.rutinas || []).length ? `<div class="rutinas__lista rutinas__lista--inicio">${d.rutinas.map((r) => htmlRutina(d, r, hoy, { abierta: rutinasAbiertas.has(r.id) })).join('')}</div>` : ''}
+      <div class="tu-dia__pie">
+        <button class="tu-dia__enlace" type="button" data-abrir-foco>⏱ ${t('Concentrarme')}</button>
+        <a class="tu-dia__enlace" href="#/planner">${t('Ver mi agenda')} ${icono('flecha')}</a>
+      </div>
+    </section>`;
 }
 
 // «¿Cómo estás hoy?»: cinco caritas, se guarda en d.animos[hoy] (mapa en Progreso).
 function htmlAnimo(d, hoy) {
   const elegido = d.animos?.[hoy];
   return `
-    <section class="tarjeta animo-hoy" aria-labelledby="titulo-animo-hoy">
-      <h2 class="tarjeta__titulo" id="titulo-animo-hoy">${t('¿Cómo estás hoy?')}</h2>
-      <div class="animos" role="group" aria-labelledby="titulo-animo-hoy">
-        ${ANIMOS.map((a) => `
-          <button class="animo ${elegido === a.n ? 'animo--elegido' : ''}" type="button" data-animo-hoy="${a.n}" aria-pressed="${elegido === a.n}">
-            <span class="animo__cara" aria-hidden="true">${a.cara}</span>
-            <span class="animo__nombre">${a.nombre}</span>
-          </button>`).join('')}
+    <section class="animo-tira" aria-labelledby="titulo-animo-hoy">
+      <h2 class="animo-tira__titulo" id="titulo-animo-hoy">${t('¿Cómo estás hoy?')}${elegido ? ` <strong>${ANIMOS.find((a) => a.n === elegido)?.nombre || ''}</strong>` : ''}</h2>
+      <div class="animo-tira__caras" role="group" aria-labelledby="titulo-animo-hoy">
+        ${ANIMOS.map((a) => `<button type="button" data-animo-hoy="${a.n}" aria-pressed="${elegido === a.n}" aria-label="${a.nombre}" title="${a.nombre}">${a.cara}</button>`).join('')}
       </div>
-      ${elegido ? `<p class="nota-pie">${t('Apuntado. En <a href="#/progreso">Progreso</a> ves el mapa de tus días.')}</p>` : ''}
     </section>`;
 }
 
@@ -101,14 +198,6 @@ function objetivo(o) {
       </div>
       <p class="objetivo-mini__area">${a.nombre}</p>
     </li>`;
-}
-
-function cabeceraTarjeta(titulo, enlace, textoEnlace) {
-  return `
-    <div class="tarjeta__cabecera">
-      <h2 class="tarjeta__titulo">${titulo}</h2>
-      <a class="enlace-suave" href="#/${enlace}">${textoEnlace} ${icono('flecha')}</a>
-    </div>`;
 }
 
 // Domingo y lunes, si la semana aún no está revisada, una invitación a hacerlo.
@@ -136,22 +225,46 @@ function avisoBingo(d) {
     </section>`;
 }
 
-// El juego de hoy.
-function hoyToca(hoy) {
-  const id = juegoDelDia(hoy);
-  const j = JUEGOS[id];
+// ---------- Fichas de abajo ----------
+
+const ficha = (id, tono, dibujo, titulo, texto, ancha = false) => `
+  <button class="mosaico__uno ${ancha ? 'mosaico__uno--ancha' : ''}" type="button" data-abre="${id}" aria-expanded="${abierta === id}" style="--tono: var(--${tono})">
+    <span class="mosaico__dibujo" aria-hidden="true">${dibujo}</span>
+    <strong>${titulo}</strong>
+    <span class="mosaico__texto">${texto}</span>
+  </button>`;
+const panel = (id, contenido) => (abierta === id ? `<div class="mosaico__panel" data-panel="${id}">${contenido}</div>` : '');
+
+function mosaico(d, hoy) {
+  const j = JUEGOS[juegoDelDia(hoy)];
   const p = puntosDe(partida(hoy));
+  const dos = resumenLosDos();
+  const notas = todasLasNotas(d);
+  const objetivos = objetivosDelPlan(d);
+  const enMarcha = objetivos.filter((o) => progresoObjetivo(o) < 100);
   const juego = `
-    <a class="toca" href="#/juegos">
-      <span class="toca__emoji" aria-hidden="true">${j.emoji}</span>
-      <span class="toca__textos"><span class="toca__que">${t('Juego de hoy')}</span><strong>${j.nombre}</strong></span>
-      <span class="toca__estado">${p.terminado ? `✓ ${tn(p.total, '{n} punto', '{n} puntos')}` : partida(hoy) ? t('A medias') : t('Jugar')} ${icono('flecha')}</span>
+    <a class="mosaico__uno ${dos ? '' : 'mosaico__uno--ancha'}" href="#/juegos" style="--tono: var(--verde)">
+      <span class="mosaico__dibujo" aria-hidden="true">${j.emoji}</span>
+      <strong>${j.nombre}</strong>
+      <span class="mosaico__texto">${p.terminado ? `✓ ${tn(p.total, '{n} punto', '{n} puntos')}` : partida(hoy) ? t('A medias') : t('Juego de hoy')}</span>
     </a>`;
   return `
-    <section class="tarjeta" aria-labelledby="titulo-toca">
-      <h2 class="tarjeta__titulo" id="titulo-toca">${t('Hoy toca')}</h2>
-      <div class="tocas">${juego}</div>
-    </section>`;
+    <div class="mosaico">
+      ${dos ? ficha('dos', 'rosa', dos.dibujo, dos.titulo, dos.texto) : ''}
+      ${juego}
+      ${panel('dos', dos ? htmlLosDos() : '')}
+      ${ficha('notas', 'amarillo', '📌', t('Mis notas'), notas.length ? esc(notas[0].texto) : t('Apunta algo para no olvidarlo…'))}
+      ${ficha('objetivos', 'azul', '🎯', t('Objetivos'), enMarcha.length ? tn(enMarcha.length, '{n} en marcha', '{n} en marcha') : t(objetivos.length ? 'Todos conseguidos' : 'Pon el primero'))}
+      ${panel('notas', abierta === 'notas' ? htmlNotas(d) : '')}
+      ${panel('objetivos', `
+        <section class="tarjeta">
+          <h2 class="titulo-llano">${t('Objetivos en marcha')}</h2>
+          ${enMarcha.length
+            ? `<ul class="lista-objetivos">${enMarcha.slice(0, 3).map(objetivo).join('')}</ul>`
+            : `<p class="vacio">${t(objetivos.length ? '¡Has completado todos tus objetivos! 🎉' : 'Todavía no hay objetivos. Los crearás en <a href="#/objetivos">Mis objetivos</a>.')}</p>`}
+          <a class="tu-dia__enlace" href="#/objetivos">${t('Ver objetivos')} ${icono('flecha')}</a>
+        </section>`)}
+    </div>`;
 }
 
 // ---------- Notas (pósits) ----------
@@ -198,12 +311,7 @@ function postit(n) {
 
 function htmlNotas(d) {
   const notas = todasLasNotas(d);
-  return `
-    <section class="tarjeta tarjeta-postits" aria-labelledby="titulo-notas">
-      <div class="tarjeta__cabecera">
-        <h2 class="tarjeta__titulo" id="titulo-notas">${t('Mis notas')}</h2>
-        ${notas.length ? `<span class="contador">${notas.length}</span>` : ''}
-      </div>
+  const nueva = `
       <form class="nota-nueva" data-accion="nota" style="--tono: var(--${colorNota})">
         <textarea class="postit__campo" name="texto" maxlength="500" rows="2" placeholder="${t('Apunta algo para no olvidarlo…')}" aria-label="${t('Nueva nota')}"></textarea>
         <div class="nota-nueva__pie">
@@ -211,9 +319,12 @@ function htmlNotas(d) {
           ${casillaCompartir(false)}
           <button class="boton boton--mini" type="submit">${icono('mas')} ${t('Pegar nota')}</button>
         </div>
-        ${errorNota ? `<p class="aviso-gasto aviso-gasto--error" role="alert">${errorNota}</p>` : ''}
-      </form>
-      ${notas.length ? `<ul class="postits">${notas.map(postit).join('')}</ul>` : ''}
+      </form>`;
+  return `
+    <section class="tarjeta tarjeta-postits" aria-labelledby="titulo-notas">
+      <h2 class="titulo-llano" id="titulo-notas">${t('Mis notas')}</h2>
+      ${errorNota ? `<p class="aviso-gasto aviso-gasto--error" role="alert">${errorNota}</p>` : ''}
+      ${notas.length ? `<ul class="postits">${notas.map(postit).join('')}</ul>${plegable('nota-nueva', `+ ${t('Nueva nota')}`, nueva)}` : nueva}
     </section>`;
 }
 
@@ -222,22 +333,12 @@ function htmlNotas(d) {
 function html() {
   const d = datos();
   const hoy = hoyISO();
-  const tareas = d.tareas[hoy] || [];
-  const hechas = tareas.filter((x) => x.hecha).length;
-  const objetivos = objetivosDelPlan(d);
-  const enMarcha = objetivos.filter((o) => progresoObjetivo(o) < 100);
-  const nombre = (d.perfil.nombre || '').trim().replace(/\*/g, '');
-  const plan = planDelDia(d, hoy);
-  const festivo = miFestivo(hoy);
+  const nombre = (d.perfil.nombre || '').trim();
   // Los avisos, de uno en uno: el primero que toque.
-  const aviso = htmlCerrarDia(d) || avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
+  const aviso = avisoRevision(d) || avisoBingo(d) || avisoAnioNuevo(d);
 
   return `
-    ${cabecera({
-      etiqueta: `${fechaLarga()} · ${festivo ? `☀ ${t('festivo')}: ${esc(festivo.nombre)}` : cuentaAtras()}`,
-      titulo: nombre ? `${saludo()}, *${esc(nombre)}*` : `${saludo()}, *${t('qué bien verte')}*`,
-      traducir: false,
-    })}
+    ${portada(d, hoy, nombre)}
 
     ${nombre ? '' : `
       <form class="tarjeta aviso-nombre" data-accion="nombre">
@@ -246,52 +347,12 @@ function html() {
         <button class="boton" type="submit">${t('Guardar')}</button>
       </form>`}
 
-    ${aviso}
-
     <div class="inicio-rejilla">
+      <div class="columna">${tuDia(d, hoy)}</div>
       <div class="columna">
-        <section class="tarjeta" aria-labelledby="titulo-tu-dia">
-          <div class="tarjeta__cabecera">
-            <h2 class="tarjeta__titulo" id="titulo-tu-dia">${t('Tu día')}</h2>
-            <span class="contador">${tareas.length ? tn(hechas, '{n} hecha', '{n} hechas') + ` / ${tareas.length}` : ''}</span>
-          </div>
-          ${htmlAtrasadas(d)}
-          ${htmlTareas(tareas, {
-            vacio: plan.ocupados.length || plan.google.length ? '' : t('Nada apuntado para hoy todavía. ¿Qué te gustaría sacar adelante?'),
-            placeholder: t('Añade una tarea para hoy'),
-            ocupados: [...plan.ocupados, ...plan.google].sort((a, b) => a.inicio - b.inicio),
-          })}
-          <div class="tu-dia__pie">
-            <button class="boton-mini" type="button" data-abrir-foco>⏱ ${t('Concentrarme')}</button>
-            <a class="enlace-suave tu-dia__planner" href="#/planner">${t('Ver mi agenda')} ${icono('flecha')}</a>
-          </div>
-        </section>
-      </div>
-
-      <div class="columna">
-        ${htmlLosDos()}
+        ${aviso}
         ${htmlAnimo(d, hoy)}
-
-        <section class="tarjeta">
-          ${cabeceraTarjeta(t('Hábitos de hoy'), 'habitos', t('Ver hábitos'))}
-          ${d.habitos.length
-            ? `<ul class="lista-habitos">${d.habitos.map((h) => habito(d, h, hoy)).join('')}</ul>`
-            : (d.rutinas || []).length ? '' : `<p class="vacio">${t('Aún no tienes hábitos. Los crearás en la sección <a href="#/habitos">Hábitos</a>.')}</p>`}
-          ${(d.rutinas || []).length ? `<div class="rutinas__lista rutinas__lista--inicio">${d.rutinas.map((r) => htmlRutina(d, r, hoy, { abierta: rutinasAbiertas.has(r.id) })).join('')}</div>` : ''}
-        </section>
-
-        ${hoyToca(hoy)}
-
-        ${htmlNotas(d)}
-
-        <section class="tarjeta">
-          ${cabeceraTarjeta(t('Objetivos en marcha'), 'objetivos', t('Ver objetivos'))}
-          ${enMarcha.length
-            ? `<ul class="lista-objetivos">${enMarcha.slice(0, 3).map(objetivo).join('')}</ul>`
-            : `<p class="vacio">${objetivos.length
-                ? t('¡Has completado todos tus objetivos! 🎉')
-                : t('Todavía no hay objetivos. Los crearás en <a href="#/objetivos">Mis objetivos</a>.')}</p>`}
-        </section>
+        ${mosaico(d, hoy)}
       </div>
     </div>`;
 }
@@ -305,9 +366,18 @@ export default {
     // Vuelve a dibujar y devuelve el foco a donde estaba.
     const pintar = (enfocar) => {
       asegurarRepetidas(hoy);
+      const corrido = lienzo.querySelector('.portada__habitos')?.scrollLeft || 0;
       lienzo.innerHTML = html();
-      if (enfocar) lienzo.querySelector(enfocar)?.focus();
+      if (corrido) lienzo.querySelector('.portada__habitos').scrollLeft = corrido;
+      if (enfocar) lienzo.querySelector(enfocar)?.focus({ preventScroll: true });
     };
+
+    // «toggle» no sube por el documento: se escucha al bajar.
+    lienzo.addEventListener('toggle', (e) => {
+      const id = e.target.dataset?.pliega;
+      if (!id || !e.target.isConnected) return;
+      if (e.target.open) desplegados.add(id); else desplegados.delete(id);
+    }, true);
 
     conectarTareas(lienzo, () => hoy, pintar);
     conectarRutinas(lienzo, () => hoy, pintar, rutinasAbiertas);
@@ -357,6 +427,14 @@ export default {
 
     lienzo.addEventListener('click', async (e) => {
       const b = (sel) => e.target.closest(sel);
+      if (b('[data-apuntar-hoy]')) { abrirApunte({ iso: hoy }); return; }
+      if (b('[data-abre]')) {
+        const id = b('[data-abre]').dataset.abre;
+        abierta = abierta === id ? '' : id;
+        pintar(`[data-abre="${id}"]`);
+        if (abierta) lienzo.querySelector(`[data-abre="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return;
+      }
       if (b('[data-color-nota]')) {
         colorNota = b('[data-color-nota]').dataset.colorNota;
         const f = lienzo.querySelector('.nota-nueva');
@@ -396,6 +474,7 @@ export default {
           if (h) tocarHabito(d, h, hoy);
         });
         pintar(`[data-marcar="${id}"]`);
+        return;
       }
       const animo = e.target.closest('[data-animo-hoy]');
       if (animo) {

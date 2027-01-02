@@ -5,7 +5,7 @@ import { GRUPOS, SECCIONES } from './secciones.js';
 import { icono } from './iconos.js';
 import { datos, alCambiar } from './store.js';
 import { iniciarSync, estadoCuenta, alCambiarCuenta } from './sync.js';
-import { aplicarTema } from './tema.js';
+import { aplicarTema, colorDeArriba } from './tema.js';
 import { t, idioma } from './i18n.js';
 import { anioPlan } from './anio.js';
 import { abrirApunte, sugerirDia } from './apunte.js';
@@ -62,6 +62,7 @@ const buscarLateral = botonBuscar('boton-buscar--lateral');
 document.querySelector('.lateral__cabecera').append(buscarLateral);
 const buscarMovil = botonBuscar('boton-buscar--movil');
 document.querySelector('.barra-movil').append(buscarMovil);
+document.addEventListener('click', (e) => { if (e.target.closest('[data-abrir-buscar]')) abrirBuscar(); }); // la lupa de la portada de Inicio
 document.addEventListener('keydown', (e) => {
   const escribiendo = e.target.closest?.('input, textarea, select, [contenteditable]');
   if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo && !document.querySelector('dialog[open], [data-fila-actual]'))) {
@@ -135,7 +136,7 @@ document.addEventListener('keydown', (e) => {
     botonMenu.focus();
   }
 });
-esMovil.addEventListener('change', () => abrirMenu(false));
+esMovil.addEventListener('change', () => { abrirMenu(false); colorDeArriba(app.dataset.seccion === 'inicio' && esMovil.matches); });
 
 // ---------- Mostrar la sección elegida ----------
 
@@ -152,6 +153,8 @@ async function mostrarSeccion({ mantenerScroll = false } = {}) {
   const miTurno = ++turno;
 
   marcarActiva(seccion.id);
+  app.dataset.seccion = seccion.id; // Inicio lleva su propia portada en lugar de la barra de arriba
+  colorDeArriba(seccion.id === 'inicio' && esMovil.matches);
   if (!mantenerScroll) sugerirDia(null); // cada sección dice qué día está viendo
   document.title = `${seccion.nombre} · Año en curso`;
 

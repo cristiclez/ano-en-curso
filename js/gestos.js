@@ -114,6 +114,17 @@ export function htmlGestos() {
       <button type="button" class="boton" data-abrir-gestos>🤗 ${t('Mandarle un gesto')}</button>
     </section>`;
 }
+// Lo que sale en la ficha pequeña de Inicio: las dos caritas y lo último que te ha mandado.
+export function resumenLosDos() {
+  if (!hayNosotros()) return null;
+  const [x] = ultimos(1);
+  const cara = (m) => monigoteSVG(m, { tam: 44, soloCabeza: true });
+  return {
+    dibujo: cara(miMonigote()) + cara(suMonigote()),
+    titulo: t('Nosotros dos'),
+    texto: x ? `${gesto(x.tipo).emoji} ${x.mio ? t('Tú: {x}', { x: t(gesto(x.tipo).nombre) }) : t(gesto(x.tipo).llega, { nombre: esc(nombrePareja()) })}` : t('Mandarle un gesto'),
+  };
+}
 export function htmlLosDos() {
   if (!hayNosotros()) return '';
   const nombre = esc(nombrePareja());

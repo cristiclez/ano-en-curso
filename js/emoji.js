@@ -37,6 +37,12 @@ const PALABRAS = [
   ['🏖️', 'playa|beach|παραλια|praia|strand'],
   ['⛰️', 'monte|montana|ruta|senderismo|hike|hiking|βουνο|πεζοπορ|wandern'],
   ['💼', 'trabajo|trabajar|oficina|work|office|δουλεια|εργασια|trabalho|arbeit|buro'],
+  ['💧', 'agua|beber|water|νερο|wasser'],
+  ['💊', 'vitamin|pastilla|medicina|medicacion|pill|φαρμακ|βιταμιν|tablette'],
+  ['✍️', 'escribir|diario|journal|write|writing|γραψ|ημερολογι|schreiben|tagebuch'],
+  ['🎨', 'pintar|dibuj|paint|draw|ζωγραφ|malen|zeichnen'],
+  ['🪴', 'planta|regar|plants|φυτα|pflanzen'],
+  ['🍎', 'fruta|verdura|fruit|vegetable|φρουτ|λαχανικ|obst'],
   ['😴', 'dormir|siesta|sleep|nap|υπνο|schlaf'],
 ];
 const REGLAS = PALABRAS.map(([emoji, p]) => [emoji, new RegExp(`(^|[^\\p{L}])(${p.split('|').map((x) => (x.length <= 4 ? `${x}(?!\\p{L})` : x)).join('|')})`, 'u')]);

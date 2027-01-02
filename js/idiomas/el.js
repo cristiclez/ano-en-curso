@@ -2227,4 +2227,13 @@ export default {
   'Recuperar': 'Επαναφορά',
   'Borrar estas copias': 'Διαγραφή αυτών των αντιγράφων',
   '¿Borrar las copias automáticas de este dispositivo? Tus datos de ahora no se tocan.': 'Να διαγραφούν τα αυτόματα αντίγραφα αυτής της συσκευής; Τα τωρινά δεδομένα σου δεν αλλάζουν.',
+  'Crear mi primer hábito': 'Η πρώτη μου συνήθεια',
+  'hasta las {h}': 'έως τις {h}',
+  'Queda {n} tarea': 'Μένει {n} εργασία',
+  'Quedan {n} tareas': 'Μένουν {n} εργασίες',
+  '{n} tarea de días anteriores': '{n} εργασία από προηγούμενες μέρες',
+  '{n} tareas de días anteriores': '{n} εργασίες από προηγούμενες μέρες',
+  '{n} en marcha': '{n} σε εξέλιξη',
+  'Todos conseguidos': 'Όλοι επιτεύχθηκαν',
+  'Pon el primero': 'Βάλε τον πρώτο',
 };
